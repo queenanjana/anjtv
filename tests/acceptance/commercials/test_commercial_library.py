@@ -1,0 +1,41 @@
+"""[REQ-009][SPEC-001] Commercial library by folder."""
+import json
+
+import pytest
+
+pytestmark = [pytest.mark.spec("SPEC-001"), pytest.mark.pending]
+
+
+CONFIG = '''
+[commercials]
+root = "{root}"
+[[channels]]
+number = 92
+name = "Commercial Test"
+plex = {{ library = "TV Shows", collection = "anjtv: Acceptance" }}
+commercials = ["acc_toys"]
+'''
+
+
+def _build(cli, scratch_dir):
+    cli("sh", "-c", f"cat > {scratch_dir}/anjtv.toml <<'X'\n{CONFIG.format(root=scratch_dir + '/commercials')}\nX")
+    result = cli("anjtv-build", "--config", f"{scratch_dir}/anjtv.toml",
+                 "--out", f"{scratch_dir}/confs", "--report", "--json")
+    assert result.returncode == 0, result.stderr
+    return json.loads(result.stdout)
+
+
+@pytest.mark.req("REQ-009")
+def test_req009_subfolders_are_types_and_files_picked_up(cli, scratch_dir):
+    """[REQ-009][SPEC-001] Subfolders are types; added/removed files apply on next build."""
+    sample = "/opt/anjtv/tests/acceptance/fixtures/commercial_30s.mp4"
+    cli("mkdir", "-p", f"{scratch_dir}/commercials/acc_toys")
+    cli("cp", sample, f"{scratch_dir}/commercials/acc_toys/ad1.mp4")
+    report = _build(cli, scratch_dir)
+    assert report["commercial_types"]["acc_toys"]["file_count"] == 1
+
+    cli("cp", sample, f"{scratch_dir}/commercials/acc_toys/ad2.mp4")
+    assert _build(cli, scratch_dir)["commercial_types"]["acc_toys"]["file_count"] == 2
+
+    cli("rm", f"{scratch_dir}/commercials/acc_toys/ad1.mp4")
+    assert _build(cli, scratch_dir)["commercial_types"]["acc_toys"]["file_count"] == 1
