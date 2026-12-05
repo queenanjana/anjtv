@@ -1,0 +1,45 @@
+{
+  "enabled": true,
+  "requirements_file": "docs/REQUIREMENTS.md",
+  "specs_dir": "docs/specs",
+  "tests": {
+    "acceptance_dir": "tests/acceptance",
+    "unit_dir": "tests/unit",
+    "retired_dir": "tests/retired"
+  },
+  "approvers": {
+    "chat": [
+      "anjana.rajan@gmail.com"
+    ],
+    "github": [
+      "queenanjana"
+    ]
+  },
+  "non_behaviour_globs": [
+    "docs/**",
+    "**/*.md",
+    "**/test/**",
+    "**/tests/**",
+    "**/__tests__/**",
+    "t/**",
+    "**/*_test.*",
+    "**/test_*.py",
+    "**/*.test.*",
+    "**/*.spec.*",
+    ".github/**",
+    ".claude/**",
+    ".cursor/**",
+    ".vscode/**",
+    ".idea/**",
+    "**/.gitignore",
+    "**/.cursorignore",
+    "**/.editorconfig",
+    "**/package-lock.json",
+    "**/yarn.lock",
+    "**/pnpm-lock.yaml",
+    "**/poetry.lock",
+    "**/uv.lock",
+    "**/Pipfile.lock",
+    "**/cpanfile.snapshot"
+  ]
+}

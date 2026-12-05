@@ -1,0 +1,24 @@
+{
+  "source": "https://github.com/queenanjana/dev-standards",
+  "source_dir": "/Users/arajan/Anjana/programming/github-repos/queenanjana/dev-standards",
+  "source_commit": "b11faf7a745f5b4ff825bdb950373ff14b19537a",
+  "target": "claude-project",
+  "installed_at": "2026-12-05T22:42:05.247Z",
+  "files": [
+    "dev-standards/.gitignore",
+    "dev-standards/bin/req_impact.py",
+    "dev-standards/bin/requirements_gate.py",
+    "dev-standards/requirements-gate.json",
+    "dev-standards/templates/REQUIREMENTS.md",
+    "dev-standards/templates/SPEC.md",
+    "rules/dev-standards/api.md",
+    "rules/dev-standards/c-cpp.md",
+    "rules/dev-standards/core.md",
+    "rules/dev-standards/perl.md",
+    "rules/dev-standards/python.md",
+    "rules/dev-standards/react.md",
+    "rules/dev-standards/requirements-specs.md",
+    "rules/dev-standards/testing.md",
+    "skills/dev-standards/SKILL.md"
+  ]
+}
