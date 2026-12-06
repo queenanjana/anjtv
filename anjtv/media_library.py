@@ -36,9 +36,12 @@ class MediaLibrary:
                 real = os.path.realpath(path)  # FS42 may record a catalogue entry by its target
                 found.setdefault(media_id(real), real)
 
-        for folder, _, files in os.walk(self.catalog_root):
-            for name in files:
-                add(os.path.join(folder, name))
+        # In a release `catalog/` is a symlink into the state folder, and FS42's schedules record
+        # entries under the resolved path, so walk both spellings of the root.
+        for root in dict.fromkeys((str(self.catalog_root), str(self.catalog_root.resolve()))):
+            for folder, _, files in os.walk(root):
+                for name in files:
+                    add(os.path.join(folder, name))
         for extra in self.extra_files:
             add(str(extra))
         return found
