@@ -49,6 +49,7 @@ else
   in_vm sudo incus launch images:debian/13 "$CT"
   in_vm sudo incus config device add "$CT" media disk source="$MEDIA" path=/media readonly=true
   in_vm sudo incus config device add "$CT" api proxy listen=tcp:0.0.0.0:4242 connect=tcp:127.0.0.1:4242
+  in_vm sudo incus config device add "$CT" mtls proxy listen=tcp:0.0.0.0:4443 connect=tcp:127.0.0.1:4443
   say "Waiting for the container's network"
   for _ in $(seq 1 30); do
     in_vm sudo incus exec "$CT" -- getent hosts deb.debian.org >/dev/null 2>&1 && break
