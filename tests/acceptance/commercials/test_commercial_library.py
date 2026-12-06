@@ -26,7 +26,6 @@ def _build(cli, scratch_dir):
     return json.loads(result.stdout)
 
 
-@pytest.mark.pending  # needs anjtv-build --report (UC-008)
 @pytest.mark.req("REQ-009")
 def test_req009_subfolders_are_types_and_files_picked_up(cli, scratch_dir):
     """[REQ-009][SPEC-001] Subfolders are types; added/removed files apply on next build."""
