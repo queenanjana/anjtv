@@ -711,7 +711,7 @@ The tested commands are in [`docs/deployment.md`](../deployment.md) (UC-030-T05)
 | PHASE-06 | UC-027 | T01 | | Blocked |
 | PHASE-07 | UC-028 | T01 | | In progress |
 | PHASE-07 | UC-029 | T01 | | In review |
-| PHASE-07 | UC-029 | T02 | | In progress |
+| PHASE-07 | UC-029 | T02 | | In review |
 
 ## Risks and Open Questions
 - **UC-001-T01 is over 500 lines.** It merges FS42's upstream history, which can't be split meaningfully. It is the one planned size exception, and its PR will say why.

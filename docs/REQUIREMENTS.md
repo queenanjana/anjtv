@@ -254,7 +254,7 @@ See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
   - WHEN `ANJTV_CLIENT_CA_FILE` is set THE SYSTEM SHALL serve an additional TLS listener (`ANJTV_MTLS_ADDRESS`) that requires a client certificate signed by that CA, in addition to the device token.
   - WHEN the admin runs `anjtv-device-cert issue <device_name>` THE SYSTEM SHALL create a client key and certificate signed by the anjtv CA; `anjtv-device-cert revoke <device_name>` SHALL make that certificate fail the handshake.
 - Specs: [SPEC-001](specs/SPEC-001-plex-channels-guide-google-tv.md)
-- Tests: `tests/acceptance/access/test_mtls.py` (acceptance, pending)
+- Tests: `tests/acceptance/access/test_mtls.py` (acceptance), `tests/unit/test_mtls.py`, `tests/unit/test_device_cert.py` (unit)
 - Interfaces: `file:/etc/anjtv/anjtv.env` · `cli:anjtv-device-cert`
 
 ## Storage and media locations
