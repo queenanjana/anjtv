@@ -105,9 +105,9 @@ def test_req029_content_search_and_bulk_category(page, admin):
 
 @pytest.mark.req("REQ-029")
 @pytest.mark.parametrize("link, heading", [
-    pytest.param("Commercials", "Commercial types", marks=pytest.mark.pending(reason="SPEC-001-PHASE-06")),
+    ("Commercials", "Commercial types"),
     ("Devices", "Devices"),
-    pytest.param("Sync", "Sync runs", marks=pytest.mark.pending(reason="SPEC-001-PHASE-06"))])
+    ("Sync", "Sync runs")])
 def test_req029_other_pages(page, link, heading):
     """[REQ-029][SPEC-001] Commercials, devices and sync pages are reachable and load."""
     from playwright.sync_api import expect

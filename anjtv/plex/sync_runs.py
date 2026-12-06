@@ -35,6 +35,13 @@ def next_nightly(now: datetime | None = None) -> datetime:
     return today if today > now else today + timedelta(days=1)
 
 
+def recent(connection: sqlite3.Connection, limit: int) -> list[dict[str, Any]]:
+    """The newest runs first, with their summaries (REQ-029)."""
+    rows = connection.execute(f"SELECT {RUN_COLUMNS}, summary FROM anjtv_sync_runs "
+                              "ORDER BY sync_run_id DESC LIMIT ?", (limit,)).fetchall()
+    return [{**dict(row), "summary": json.loads(row["summary"]) if row["summary"] else None} for row in rows]
+
+
 def latest(connection: sqlite3.Connection, now: datetime | None = None) -> dict[str, Any]:
     """The last run (all None before the first), the total run count and the next nightly run."""
     row = connection.execute(f"SELECT {RUN_COLUMNS} FROM anjtv_sync_runs "

@@ -18,7 +18,7 @@ from anjtv.api.auth import admin_key_matches
 from anjtv.api.problems import problem
 
 STATIC = resources.files("anjtv.admin") / "static"
-STATIC_FILES = {"pure-min.css", "admin.css", "admin.js", "channels.js", "content.js", "categories.js"}
+STATIC_FILES = {"pure-min.css", "admin.css", "admin.js", "channels.js", "content.js", "categories.js", "sync.js"}
 NO_CACHE = {"Cache-Control": "no-cache"}
 
 router = APIRouter(prefix="/admin")
