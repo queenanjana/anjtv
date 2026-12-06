@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Run the acceptance (regression) suite against a deployed backend (testing rule; REQ-001).
+#
+#   scripts/dev/acceptance.sh local|staging [pytest args...]      (also: make acceptance TARGET=local)
+#
+# Settings come from ~/.config/anjtv/acceptance-<target>.env (outside the repo; see
+# docs/deployment.md). staging is the local container for now, so it uses the local file.
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+target=${1:-local}; shift || true
+[[ $target == staging ]] && target=local
+conf="$HOME/.config/anjtv/acceptance-$target.env"
+[[ -f $conf ]] || { echo "acceptance: missing $conf (see docs/deployment.md)" >&2; exit 2; }
+set -a; . "$conf"; set +a
+
+# Scratch folders on the backend host, writable by the anjtv user the CLI runs as.
+read -r -a cli <<< "${ACCEPTANCE_CLI:?}"
+"${cli[@]}" mkdir -p "${ACCEPTANCE_CONFIG_DIR:?}" "${ACCEPTANCE_MEDIA_DIR:?}"
+
+if [[ -z ${ACCEPTANCE_DEVICE_TOKEN:-} ]]; then
+  if token=$(scripts/dev/pair-test-device.sh); then
+    export ACCEPTANCE_DEVICE_TOKEN=$token
+  else
+    echo "acceptance: no device pairing API yet; tests needing a device token will fail" >&2
+  fi
+fi
+exec uv run --with-requirements tests/requirements.txt pytest tests/acceptance -p no:cacheprovider "$@"

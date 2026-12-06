@@ -70,3 +70,9 @@ else
 	@echo "Running field_player locally..."
 	python3 field_player.py $(ARGS)
 endif
+
+## anjtv: run the acceptance suite against a deployed backend (TARGET=local|staging)
+TARGET ?= local
+.PHONY: acceptance
+acceptance:
+	scripts/dev/acceptance.sh $(TARGET)

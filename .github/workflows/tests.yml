@@ -3,7 +3,7 @@ name: tests
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, "spec-*/**"]  # phase branches are tested after each squash merge too
 permissions:
   contents: read
 jobs:
