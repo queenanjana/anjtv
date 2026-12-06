@@ -15,7 +15,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 from anjtv import cli_support, db, fs42_runner
-from anjtv.channels import availability, catalog, stations, store
+from anjtv.channels import availability, catalog, commercials, stations, store
 from anjtv.channels.schema import Channel, ConfigError, commercial_types, load_lineup
 
 LIVE_CONFS = Path("confs")
@@ -32,6 +32,7 @@ class ChannelStatus:
     is_on_air: bool = False
     hidden: bool = False  # REQ-027: inactive with when_inactive = "hidden"; clients don't list it
     file_count: int = 0
+    commercial_count: int = 0  # commercial links in the channel's break folder (REQ-010)
     off_air_reasons: list[str] = field(default_factory=list)
 
 
@@ -49,10 +50,11 @@ def _lineup(args: argparse.Namespace, types: set[str] | None) -> list[Channel]:
 
 
 def build(channels: list[Channel], out: Path, days: int, run_fs42: bool,
-          reset: bool = True) -> list[ChannelStatus]:
+          reset: bool = True, types: dict[str, list[Path]] | None = None) -> list[ChannelStatus]:
     """Catalogues, station configs and (for the live confs/) FS42 schedules; one status each."""
     state = out.resolve().parent
     allowed = catalog.media_dirs(os.environ.get("ANJTV_MEDIA_DIRS"))
+    types = types or {}
     today = availability.local_today()
     statuses, confs = [], {}
     for channel in channels:
@@ -70,8 +72,11 @@ def build(channels: list[Channel], out: Path, days: int, run_fs42: bool,
                 status.off_air_reasons.append("no content matches the channel's rules")
         # Every channel gets a station (REQ-002); an off-air one shows FS42's off-air pattern (REQ-007).
         catalog.ensure_filler(state / "catalog", channel.number)
+        breaks = commercials.build_channel_commercials(channel, state / "catalog", types)
+        status.commercial_count = breaks.link_count
         confs[channel.number] = stations.station_conf(
-            channel, state / "catalog", on_air=not status.off_air_reasons, hidden=status.hidden)
+            channel, state / "catalog", on_air=not status.off_air_reasons, hidden=status.hidden,
+            commercial_dir=breaks.folder if breaks.link_count else None)
     catalog.remove_stale(state / "catalog", {c.number for c in channels})
     stations.write_station_confs(out, confs)
     errors = fs42_runner.build_stations(set(confs), days, reset) if run_fs42 and confs else {}
@@ -94,6 +99,7 @@ def _print(statuses: list[ChannelStatus], as_json: bool) -> None:
 
 
 def _run(args: argparse.Namespace) -> int:
+    library = commercials.library(os.environ.get("ANJTV_COMMERCIALS_DIR"))
     types = commercial_types(os.environ.get("ANJTV_COMMERCIALS_DIR"))
     try:
         if args.import_path:
@@ -117,7 +123,7 @@ def _run(args: argparse.Namespace) -> int:
               "\n".join(f"{c['channel_number']:>3}  {c['name']}" for c in listing))
         return 0
     run_fs42 = args.out.resolve() == LIVE_CONFS.resolve()
-    statuses = build(channels, args.out, args.days, run_fs42, reset=not args.extend)
+    statuses = build(channels, args.out, args.days, run_fs42, reset=not args.extend, types=library)
     _print(statuses, args.json)
     return 0
 
