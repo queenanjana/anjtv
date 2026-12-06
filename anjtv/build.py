@@ -15,7 +15,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 from anjtv import cli_support, db, fs42_runner
-from anjtv.channels import catalog, stations, store
+from anjtv.channels import availability, catalog, stations, store
 from anjtv.channels.schema import Channel, ConfigError, commercial_types, load_lineup
 
 LIVE_CONFS = Path("confs")
@@ -30,6 +30,7 @@ class ChannelStatus:
     channel_number: int
     name: str
     is_on_air: bool = False
+    hidden: bool = False  # REQ-027: inactive with when_inactive = "hidden"; clients don't list it
     file_count: int = 0
     off_air_reasons: list[str] = field(default_factory=list)
 
@@ -52,12 +53,15 @@ def build(channels: list[Channel], out: Path, days: int, run_fs42: bool,
     """Catalogues, station configs and (for the live confs/) FS42 schedules; one status each."""
     state = out.resolve().parent
     allowed = catalog.media_dirs(os.environ.get("ANJTV_MEDIA_DIRS"))
+    today = availability.local_today()
     statuses, confs = [], {}
     for channel in channels:
         status = ChannelStatus(channel.number, channel.name)
         statuses.append(status)
-        if not channel.enabled:
-            status.off_air_reasons.append("disabled")
+        inactive = availability.inactive_reason(channel, today)
+        if inactive:
+            status.off_air_reasons.append(inactive)
+            status.hidden = channel.when_inactive == "hidden"
             continue
         result = catalog.build_channel_catalog(channel, state / "catalog", allowed)
         status.file_count = result.file_count
