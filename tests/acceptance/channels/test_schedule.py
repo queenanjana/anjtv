@@ -20,7 +20,6 @@ def _programs(api, start, hours, channel):
     return next(c for c in guide["channels"] if c["channel_number"] == channel)["programs"]
 
 
-@pytest.mark.pending  # needs /v1/guide (PHASE-05)
 @pytest.mark.req("REQ-008")
 @pytest.mark.parametrize("channel", [2, 4])
 def test_req008_gapless_seven_days(api, channel):
@@ -35,7 +34,6 @@ def test_req008_gapless_seven_days(api, channel):
         assert _parse(programs[-1]["end_time"]) >= window + timedelta(hours=24)
 
 
-@pytest.mark.pending  # needs /v1/guide (PHASE-05)
 @pytest.mark.req("REQ-008")
 @pytest.mark.parametrize("channel", [2, 4])  # 2 = episodic, 4 = movies
 def test_req008_programs_start_on_slot_boundaries(api, channel):

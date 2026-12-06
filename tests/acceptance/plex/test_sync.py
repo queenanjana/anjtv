@@ -21,7 +21,6 @@ def _sync(cli):
     return json.loads(result.stdout)
 
 
-@pytest.mark.pending  # needs /v1/guide (PHASE-05)
 @pytest.mark.req("REQ-005")
 def test_req005_rules_select_items_with_metadata(cli, api):
     """[REQ-005][SPEC-001] Channel rules pull matching Plex items with their metadata."""
