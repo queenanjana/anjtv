@@ -41,7 +41,6 @@ def test_req002_invalid_config_names_field_and_changes_nothing(cli, scratch_dir,
     assert cli("test", "-e", f"{scratch_dir}/confs").returncode != 0
 
 
-@pytest.mark.pending  # needs the admin channels API (PHASE-06)
 @pytest.mark.req("REQ-002")
 def test_req002_export_import_round_trip(cli, admin, scratch_dir):
     """[REQ-002][SPEC-001] --export writes the DB line-up as TOML; --import restores it."""
@@ -52,7 +51,6 @@ def test_req002_export_import_round_trip(cli, admin, scratch_dir):
     assert admin("GET", "/v1/admin/channels").json()["channels"] == before
 
 
-@pytest.mark.pending  # needs the admin channels API (PHASE-06)
 @pytest.mark.req("REQ-002")
 def test_req002_invalid_import_changes_nothing(cli, admin, scratch_dir):
     """[REQ-002][SPEC-001] An invalid import is refused and the line-up is unchanged."""
