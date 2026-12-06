@@ -1,1 +1,3 @@
 pytest
+# starlette TestClient for anjtv API unit tests (REQ-004)
+httpx2
