@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FieldStation42</title>
+    <link rel="stylesheet" href="https://unpkg.com/purecss@3.0.0/build/pure-min.css">
+    <link rel="stylesheet" href="https://unpkg.com/purecss@3.0.0/build/grids-responsive-min.css">
+    <link rel="stylesheet" id="theme-css" href="/static/themes/default.css">
+</head>
+
+<body>
+    <script src="static/common.js"></script>
+    <script>
+        // Initialize page layout
+        document.addEventListener('DOMContentLoaded', async function () {
+            window.fs42Common.initTheme();
+
+            const content = `
+                <div class="pure-u-1" style="margin-bottom:2em;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1em;">
+                        <h2 style="margin:0;">On Now</h2>
+                        <a href="/static/guide.html" class="pure-button pure-button-primary" style="font-size:0.8em;">View Full Guide</a>
+                    </div>
+                    <iframe src="/static/guide_frame.html" 
+                            style="width:100%; height:200px; border:1px solid #666; border-radius:4px; display:block;"
+                            title="Current Programming">
+                        <p>Your browser does not support iframes. <a href="/static/guide.html">View Guide</a></p>
+                    </iframe>
+                </div>
+                
+                <div id="station-summary" class="pure-u-1">
+                    <h2>Station Summary</h2>
+                    <div id="stations-list">
+                        <p>Loading station data...</p>
+                    </div>
+                </div>
+                
+                <p class="pure-u-1" style="margin-top:1.5em;">Tickers and break-ins are on the <a href="/static/manage.html">Manage</a> tab.</p>
+                <div style="text-align:center; margin-top:1em;">
+                    <span style="font-size:1.5em;font-weight:bold;">FieldStation42</span>
+                    <span style="margin-left:1em; font-size:1.2em;">It's Up To You.</span>
+                </div>
+            `;
+
+            document.body.innerHTML = await window.fs42Common.createPageLayout('', content);
+        });
+    </script>
+    <script src="static/fs42_client.js"></script>
+    <script>
+
+        // Fetch and display summary from /summary API
+        async function loadStationSummary() {
+            try {
+                const resp = await window.fs42Api.get('summary');
+                const stations = resp.summary_data || [];
+                if (stations.length === 0) {
+                    document.getElementById('stations-list').innerHTML = '<p>No stations found.</p>';
+                    return;
+                }
+                let html = '<table class="pure-table pure-table-horizontal" style="width:100%;margin-top:1em;">';
+                html += '<thead><tr><th>Network</th><th>Channel</th><th>Catalog Entries</th><th>Total Duration</th><th>Schedule Start</th><th>Schedule End</th></tr></thead><tbody>';
+                for (const station of stations) {
+                    const name = station.network_name || 'N/A';
+                    const channel = station.channel_number || 'N/A';
+                    const entryCount = station.catalog_summary?.entry_count ?? 'N/A';
+                    let totalDuration = station.catalog_summary?.total_duration ?? 'N/A';
+                    // Convert totalDuration from seconds to hours (rounded to 2 decimals)
+                    if (typeof totalDuration === 'number') {
+                        totalDuration = (totalDuration / 3600).toFixed(2) + ' hrs';
+                    }
+
+                    const sched = station.schedule_summary || {};
+                    let start, end;
+
+                    // Check if station has schedule configured
+                    if (!station._has_schedule) {
+                        // No schedule configured for this station
+                        start = 'N/A';
+                        end = 'N/A';
+                    } else if (sched.start === 0 || sched.end === 0) {
+                        // Station has schedule configured but it's empty
+                        start = '-';
+                        end = '-';
+                    } else {
+                        // Station has schedule with data
+                        start = sched.start ?? '-';
+                        end = sched.end ?? '-';
+                        // Format start/end if they look like ISO strings
+                        if (typeof start === 'string' && start.length > 10) start = start.replace('T', ' ');
+                        if (typeof end === 'string' && end.length > 10) end = end.replace('T', ' ');
+                        // Remove last ':00' from start/end if present
+                        if (typeof start === 'string' && start.match(/:\d{2}$/)) start = start.replace(/:\d{2}$/, '');
+                        if (typeof end === 'string' && end.match(/:\d{2}$/)) end = end.replace(/:\d{2}$/, '');
+                    }
+
+                    html += `<tr>
+                        <td data-label='Network'><strong>${name}</strong></td>
+                        <td data-label='Channel'>${channel}</td>
+                        <td data-label='Catalog Entries'>${entryCount}</td>
+                        <td data-label='Total Duration'>${totalDuration}</td>
+                        <td data-label='Schedule Start'>${start}</td>
+                        <td data-label='Schedule End'>${end}</td>
+                    </tr>`;
+                }
+                html += '</tbody></table>';
+                document.getElementById('stations-list').innerHTML = html;
+            } catch (e) {
+                document.getElementById('stations-list').innerHTML = '<p style="color:red">Failed to load station data.</p>';
+            }
+        }
+        loadStationSummary();
+
+        function updateStationSummary(networkName) {
+            if (!networkName) {
+                document.getElementById('station-summary-table').innerHTML = '';
+                document.getElementById('catalog-table').innerHTML = '';
+                return;
+            }
+            const station = stations.find(s => s.network_name === networkName);
+            if (station) {
+                document.getElementById('station-summary-table').innerHTML = window.fs42Common.renderSummaryTable([station]);
+            } else {
+                document.getElementById('station-summary-table').innerHTML = '<p>No summary found.</p>';
+            }
+        }
+    </script>
+</body>
+
+</html>

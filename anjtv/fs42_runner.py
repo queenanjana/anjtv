@@ -1,0 +1,71 @@
+"""Run FS42's catalogue and schedule builders for anjtv's stations (REQ-002, REQ-008).
+
+FS42 reads `confs/` and `runtime/` relative to the working directory, so this runs from the
+release folder, like the service. Each station is built on its own: one failing channel goes
+off-air without stopping the others.
+"""
+from __future__ import annotations
+
+import datetime
+import logging
+import math
+import sqlite3
+
+from anjtv import fs42_bridge
+
+log = logging.getLogger(__name__)
+
+
+def days_to_add(end: datetime.datetime | None, now: datetime.datetime, days: int) -> int:
+    """Whole days FS42 must add so the schedule reaches at least `days` days past `now` (REQ-008)."""
+    if end is None:
+        return days + 1  # FS42 starts a new schedule at today's midnight
+    return max(0, math.ceil((now + datetime.timedelta(days=days) - end) / datetime.timedelta(days=1)))
+
+
+def _drop_orphan_schedules(db_path: str, station_names: set[str]) -> None:
+    """Remove schedule blocks of stations that no longer exist (a channel renamed or removed)."""
+    with sqlite3.connect(db_path) as connection:
+        names = [row[0] for row in connection.execute("SELECT DISTINCT station FROM liquid_blocks")]
+        orphans = [name for name in names if name not in station_names]
+        connection.executemany("DELETE FROM liquid_blocks WHERE station = ?", [(n,) for n in orphans])
+    if orphans:
+        log.info("removed schedules of stations that no longer exist: %s", ", ".join(orphans))
+
+
+def build_stations(numbers: set[int], days: int, reset: bool = True) -> dict[int, str]:
+    """Rebuild each station's catalogue and schedule; return errors by channel number.
+
+    `reset` starts the schedule again from today (after line-up changes); otherwise the existing
+    schedule is kept, so what's on air doesn't change, and only extended to `days` days ahead.
+    """
+    fs42_bridge.install()
+    from fs42.catalog import ShowCatalog
+    from fs42.liquid_api import LiquidAPI
+    from fs42.liquid_manager import LiquidManager
+    from fs42.liquid_schedule import LiquidSchedule
+    from fs42.station_manager import StationManager
+
+    manager = StationManager()
+    manager.reload()
+    errors: dict[int, str] = {}
+    for station in manager.stations:
+        number = station["channel_number"]
+        if number not in numbers:
+            continue
+        try:
+            ShowCatalog(station, rebuild_catalog=True, skip_chapter_scan=True)
+            if reset:
+                LiquidManager().reset_schedule(station)
+            # FS42 schedules in naive local time; the container runs in UTC.
+            end = LiquidAPI.get_extents(station)[1]
+            LiquidSchedule(station).add_days(days_to_add(end, datetime.datetime.now(), days))
+        except Exception as exc:  # FS42 raises many types; the channel goes off-air instead
+            log.exception("channel %d (%s): FS42 build failed", number, station["network_name"])
+            errors[number] = f"FS42 build failed: {exc}"
+    _drop_orphan_schedules(manager.server_conf["db_path"], {s["network_name"] for s in manager.stations})
+    if not reset:
+        LiquidAPI.prune_blocks(datetime.datetime.now() - datetime.timedelta(days=1))
+    for number in numbers - {s["channel_number"] for s in manager.stations}:
+        errors[number] = "FS42 did not load the station config"
+    return errors

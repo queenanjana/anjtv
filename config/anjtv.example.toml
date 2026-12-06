@@ -1,0 +1,52 @@
+# anjtv starter line-up (REQ-007). Seeds an empty database; after that, the database is the
+# source of truth (anjtv-build --export / --import, and later the admin console).
+# Copy to config/anjtv.toml to seed your own line-up instead of this one.
+#
+# Media folders, the commercials folder, Plex and secrets are set in /etc/anjtv/anjtv.env.
+# Folders below must be inside ANJTV_MEDIA_DIRS. Plex rules take effect once Plex sync
+# arrives (SPEC-001 PHASE-03); until then each channel plays its folders.
+#
+# Fields: number, name, enabled, availability = [{ start = "MM-DD", end = "MM-DD" }],
+# when_inactive = "off_air" | "hidden", plex = { library, collection, collections, labels,
+# genres, years, titles }, folders, title_patterns, exclude_title_patterns, categories,
+# exclude_categories, slot_minutes = 15 | 30 | 60, commercials = false | [types] | { type = weight }.
+
+[[channels]]
+number = 2
+name = "Sitcom Gold"
+plex = { library = "TV Shows", collection = "anjtv: Sitcoms" }
+folders = ["/media/shows/sitcoms"]
+slot_minutes = 30
+
+[[channels]]
+number = 3
+name = "Star Trek"
+plex = { library = "TV Shows", collection = "anjtv: Star Trek" }
+folders = ["/media/shows/star-trek"]
+title_patterns = ["*star trek*"]
+slot_minutes = 60
+
+[[channels]]
+number = 4
+name = "Christmas Movies"
+availability = [{ start = "11-15", end = "12-31" }]
+when_inactive = "hidden"
+plex = { library = "Movies", collection = "anjtv: Christmas Movies" }
+folders = ["/media/movies/christmas"]
+slot_minutes = 30
+
+[[channels]]
+number = 5
+name = "Christmas Specials"
+availability = [{ start = "11-15", end = "12-31" }]
+when_inactive = "hidden"
+plex = { library = "TV Shows", collection = "anjtv: Christmas Specials" }
+folders = ["/media/shows/christmas-specials"]
+slot_minutes = 30
+
+[[channels]]
+number = 6
+name = "Reality TV"
+plex = { library = "TV Shows", collection = "anjtv: Reality" }
+folders = ["/media/shows/reality"]
+slot_minutes = 60

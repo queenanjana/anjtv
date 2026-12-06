@@ -1,0 +1,64 @@
+# Deploying anjtv
+
+How to create the containers, deploy, test, upgrade, back up and roll back. This is the single place
+for these steps; [local-dev-mac.md](dev/local-dev-mac.md) explains the Mac setup choices, and
+[REQUIREMENTS.md](REQUIREMENTS.md) says what the deployed service must do.
+
+## Layout in a container
+- Code: `/opt/anjtv/releases/<sha>/`, with `/opt/anjtv/current` pointing at the live release.
+- Settings and secrets: `/etc/anjtv/anjtv.env` (`root:anjtv`, mode 640; variables in `.env.example`).
+- Data: `/var/lib/anjtv/` holds `anjtv.db`, `confs/`, `runtime/`, `catalog/` and `backups/`.
+- Services: `anjtv.service` (backend on port 4242) and `anjtv-schedule.timer` (daily at 04:00 UTC,
+  keeps schedules 7 days ahead).
+- Commands: `anjtv-build`, `anjtv-migrate` and `anjtv-server` are in `/usr/local/bin` and run as the `anjtv` user.
+
+## Local container on the Mac (also staging, for now)
+1. Once: `brew install lima uv`, then put a few sample files in `~/anjtv-media`. Each channel's
+   `folders` in [config/anjtv.example.toml](../config/anjtv.example.toml) is under `/media`, which is
+   `~/anjtv-media` in the container. For example, use `~/anjtv-media/shows/sitcoms/` for channel 2.
+2. Once: `scripts/dev/create-lxc.sh` (or `--media DIR` for another folder). It creates the Lima VM
+   `anjtv-host`, the Incus container `anjtv` and a `clean` snapshot.
+3. Deploy: `scripts/deploy.sh local [GIT_REF]` (default `HEAD`; a branch, tag or commit). The first
+   deploy creates `/etc/anjtv/anjtv.env` with a generated API key and webhook secret. Plex settings can
+   wait until PHASE-03. To edit the file:
+   `limactl shell anjtv-host sudo incus exec anjtv -- nano /etc/anjtv/anjtv.env`, then deploy again.
+4. Open `http://127.0.0.1:4242` and log in with `ANJTV_API_KEY` from the env file:
+   `limactl shell anjtv-host sudo incus exec anjtv -- grep ANJTV_API_KEY /etc/anjtv/anjtv.env`.
+5. Reset: `limactl shell anjtv-host sudo incus snapshot restore anjtv clean`. Stop: `limactl stop anjtv-host`.
+   Remove everything: `limactl delete anjtv-host`.
+
+## Acceptance tests
+- Once, create `~/.config/anjtv/acceptance-local.env` (`chmod 600`; it's outside the repo, so it's
+  never committed):
+  ```
+  ACCEPTANCE_BASE_URL=http://127.0.0.1:4242
+  ACCEPTANCE_CLI="limactl shell anjtv-host sudo incus exec anjtv -- runuser -u anjtv --"
+  ACCEPTANCE_CONFIG_DIR=/var/tmp/anjtv-acceptance
+  ACCEPTANCE_MEDIA_DIR=/var/tmp/anjtv-acceptance/media
+  ACCEPTANCE_ADMIN_KEY=            # ANJTV_API_KEY from the container's env file
+  ACCEPTANCE_WEBHOOK_SECRET=       # ANJTV_WEBHOOK_SECRET from the container's env file
+  ```
+- The schedule tests need channel 2 on air with episode-length videos (20–29 minutes, so one fills a
+  30-minute slot) in `~/anjtv-media/shows/sitcoms/` (step 1 above), then deploy again. Shorter clips are
+  packed several to a slot, so some start between slot boundaries.
+- Run: `make acceptance TARGET=local` (`TARGET=staging` is the same container for now). Pass pytest
+  options through the script, e.g. `scripts/dev/acceptance.sh local -k REQ-002`.
+- Every phase: deploy its branch locally and get a green run before opening the phase PR.
+
+## Production (Proxmox LXC)
+1. Once, as root on the Proxmox host: `scripts/proxmox/create-lxc.sh --id <ID> --media <host media folder>`.
+   It creates an unprivileged Debian 13 container with the media folders mounted read-only at
+   `/mnt/media`, `/mnt/media1` and so on, with SSH. Media must be readable by "other". Add your SSH key
+   to the container's `root`.
+2. First deploy: `ANJTV_PROD_SSH=root@<container address> scripts/deploy.sh prod <tag>`. Then set
+   `ANJTV_MEDIA_DIRS` (e.g. `/mnt/media`) and `ANJTV_COMMERCIALS_DIR` in `/etc/anjtv/anjtv.env` and deploy again.
+3. Release: tag the phase's merge commit on `main` (`v0.1.0` for PHASE-01, and so on), then
+   `scripts/deploy.sh prod v0.1.0`.
+
+## Upgrade, backup and rollback
+- Every deploy backs up `anjtv.db` with SQLite's `.backup` to
+  `/var/lib/anjtv/backups/anjtv-<17-digit UTC time>-<sha>.db` before switching releases, then runs
+  `anjtv-build` and restarts. The database schema is migrated when the backend starts.
+- Rollback: `scripts/deploy.sh <target> --rollback`. It switches back to the previous release and restores
+  the backup taken before the current one, so changes made since that deploy are lost.
+- Logs: `journalctl -u anjtv -u anjtv-schedule` inside the container.

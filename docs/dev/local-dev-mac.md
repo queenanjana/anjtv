@@ -19,7 +19,7 @@ macOS ── Lima VM (Debian 13) ── Incus ── LXC container "anjtv" (Debi
 
 ## Setup and deployment
 
-- Commands to install the tools, create the VM and container, deploy and run the tests: the *Local deployment (MacBook)* section of the [SPEC-001 plan](../plans/SPEC-001-plan.md). They move to `docs/deployment.md` once the scripts exist and have been tested (task SPEC-001-UC-030-T05).
+- Steps for the container, deploying, acceptance tests, backups and rollback: [deployment.md](../deployment.md).
 - What the deployed service must do (secrets and the env file, media locations, database, network exposure): [REQUIREMENTS.md](../REQUIREMENTS.md), REQ-003 and REQ-023 to REQ-026. The variables are listed in `.env.example`.
 
 ## Mac-specific notes

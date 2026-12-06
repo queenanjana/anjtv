@@ -1,0 +1,14 @@
+# Keeps every channel's schedule 7 days ahead (REQ-008). Started daily by anjtv-schedule.timer.
+[Unit]
+Description=anjtv: refresh catalogues and extend schedules
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=anjtv
+Group=anjtv
+EnvironmentFile=/etc/anjtv/anjtv.env
+WorkingDirectory=/opt/anjtv/current
+ExecStart=/opt/anjtv/current/.venv/bin/anjtv-build --no-env-file --extend
+# A channel coming into season needs the backend to reload its stations.
+ExecStartPost=+/bin/systemctl try-restart anjtv.service

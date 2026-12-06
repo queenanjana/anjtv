@@ -1,9 +1,9 @@
 {
   "source": "https://github.com/queenanjana/dev-standards",
   "source_dir": "/Users/arajan/Anjana/programming/github-repos/queenanjana/dev-standards",
-  "source_commit": "19169b982543ff880c86b07a580d91c6f4861658",
+  "source_commit": "2aeffcf510d5db44279c6da112744bf75a2957a9",
   "target": "claude-project",
-  "installed_at": "2026-12-06T07:48:44.883Z",
+  "installed_at": "2026-12-06T08:49:50.186Z",
   "files": [
     "dev-standards/.gitignore",
     "dev-standards/bin/gitignore_guard.py",

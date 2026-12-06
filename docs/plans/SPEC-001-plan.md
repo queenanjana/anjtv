@@ -22,7 +22,7 @@
   6. **PHASE-07: remote access** over the tailnet, plus optional mTLS. Only after the app works on the LAN.
 - No feature flags are needed: every phase has a real user-visible split.
 - New dependencies are the ones approved with the spec: `plexapi`, Compose for TV, Media3, and Retrofit (chosen over Ktor; see Risks). Test-only tools (Playwright, an adb driver) are added as dev dependencies when needed.
-- **Every phase is tried locally first:** before a phase PR opens, `scripts/deploy.sh local <phase branch>` and `make acceptance TARGET=local` must pass. The local LXC is also staging for now. Then `scripts/deploy.sh prod <tag>` after the merge. Commands are in *Local deployment* below.
+- **Every phase is tried locally first:** before a phase PR opens, `scripts/deploy.sh local <phase branch>` and `make acceptance TARGET=local` must pass. The local LXC is also staging for now. Then `scripts/deploy.sh prod <tag>` after the merge. Commands are in [`docs/deployment.md`](../deployment.md).
 - Acceptance tests already exist (pending) from the spec PR. Each use case's tasks remove the pending markers for the tests listed in its criteria.
 
 ```
@@ -65,12 +65,12 @@ PHASE-01 ─┬─ PHASE-02
 
 | # | Given | When | Then | Tests |
 |---|---|---|---|---|
-| 1 | a required variable is missing | any CLI or the service starts | it exits non-zero naming the variable | `platform/test_secrets.py::test_req003_missing_variable_named` |
+| 1 | a required variable is missing | any CLI or the service starts | it exits non-zero naming the variable | `platform/test_secrets.py::test_req003_missing_variable_named` (PHASE-03), `platform/test_secrets.py::test_req003_server_names_missing_api_key` |
 | 2–3 | (env file permissions and the systemd service: see SPEC-001-UC-030) | | | |
-| 4 | a CLI | it runs with `--env-file PATH` or `--no-env-file` | it loads that file, or none | `platform/test_secrets.py::test_req003_cli_env_file_option` |
-| 5 | secrets are set | logs and error responses are produced | no secret value appears | `platform/test_secrets.py::test_req003_secrets_never_printed` |
+| 4 | a CLI | it runs with `--env-file PATH` or `--no-env-file` | it loads that file, or none | `platform/test_secrets.py::test_req003_cli_env_file_option` (PHASE-03), `platform/test_secrets.py::test_req003_build_env_file_option` |
+| 5 | secrets are set | logs and error responses are produced | no secret value appears | `platform/test_secrets.py::test_req003_secrets_never_printed` (PHASE-03), `platform/test_secrets.py::test_req003_build_errors_never_print_secrets` |
 | 6 | the repo | tracked files are scanned | no secret values exist, and `.env.example` lists every variable empty | `platform/test_secrets.py::test_req003_repo_has_no_secrets_and_documents_them` |
-| 7 | `ANJTV_MEDIA_DIRS`, `ANJTV_COMMERCIALS_DIR`, `ANJTV_PLEX_PATH_MAP` set | the backend starts | it uses those locations | `platform/test_media_locations.py::test_req026_media_settings_read_from_env` |
+| 7 | `ANJTV_MEDIA_DIRS`, `ANJTV_COMMERCIALS_DIR`, `ANJTV_PLEX_PATH_MAP` set | the backend starts | it uses those locations | `platform/test_media_locations.py::test_req026_media_settings_read_from_env` (PHASE-03), `platform/test_media_locations.py::test_req026_build_uses_media_dirs_from_env` |
 
 - Tasks:
 
@@ -87,7 +87,7 @@ PHASE-01 ─┬─ PHASE-02
 | # | Given | When | Then | Tests |
 |---|---|---|---|---|
 | 1 | a fresh install | the backend starts | one file at `ANJTV_DB_PATH` holds FS42's tables and `anjtv_` tables | `platform/test_database.py::test_req025_single_db_with_fs42_and_anjtv_tables` |
-| 2 | channels are seeded or imported | the database is read | they are in `anjtv_channels` | `platform/test_database.py::test_req025_channels_stored_in_db` |
+| 2 | channels are seeded or imported | the database is read | they are in `anjtv_channels` | `platform/test_database.py::test_req025_channels_stored_in_db` (PHASE-06) |
 
 - Tasks:
 
@@ -104,11 +104,11 @@ PHASE-01 ─┬─ PHASE-02
 |---|---|---|---|---|
 | 1 | a valid `config/anjtv.toml` | `anjtv-build` runs | one FS42 station config per channel is generated, with catalogue and schedule | `platform/test_config_build.py::test_req002_valid_config_generates_station` |
 | 2 | an invalid config (missing field, duplicate number, unknown commercial type) | `anjtv-build` runs | it exits non-zero naming channel and field, and changes nothing | `platform/test_config_build.py::test_req002_invalid_config_names_field_and_changes_nothing` |
-| 3 | channels in the database | `--export` then `--import` run | the line-up round-trips unchanged; an empty DB is seeded from the TOML | `platform/test_config_build.py::test_req002_export_import_round_trip` |
-| 4 | an invalid import file | `--import` runs | nothing changes | `platform/test_config_build.py::test_req002_invalid_import_changes_nothing` |
+| 3 | channels in the database | `--export` then `--import` run | the line-up round-trips unchanged; an empty DB is seeded from the TOML | `platform/test_config_build.py::test_req002_export_import_round_trip` (PHASE-06) |
+| 4 | an invalid import file | `--import` runs | nothing changes | `platform/test_config_build.py::test_req002_invalid_import_changes_nothing` (PHASE-06) |
 | 5 | the example config | it is built | channels 2–6 exist with their starter names | `channels/test_starter_channels.py::test_req007_five_starter_channels` |
-| 6 | a channel whose rules match nothing | it is built | it stays listed as off-air and the build succeeds | `channels/test_starter_channels.py::test_req007_empty_channel_listed_off_air` |
-| 7 | a configured media folder is missing | the backend starts | an error names it and affected channels are off-air | `platform/test_media_locations.py::test_req026_missing_media_dir_marks_off_air` |
+| 6 | a channel whose rules match nothing | it is built | it stays listed as off-air and the build succeeds | `channels/test_starter_channels.py::test_req007_empty_channel_listed_off_air` (PHASE-04) |
+| 7 | a configured media folder is missing | the backend starts | an error names it and affected channels are off-air | `platform/test_media_locations.py::test_req026_missing_media_dir_marks_off_air` (PHASE-03), `platform/test_media_locations.py::test_req026_build_missing_media_dir_logged_off_air` |
 
 - Tasks:
 
@@ -126,8 +126,8 @@ PHASE-01 ─┬─ PHASE-02
 
 | # | Given | When | Then | Tests |
 |---|---|---|---|---|
-| 1 | built channels | the schedule is built (and rebuilt daily) | every channel is covered gaplessly for at least 7 days ahead | `channels/test_schedule.py::test_req008_gapless_seven_days` |
-| 2 | episodic or movie channels | the schedule is built | programs start on 30-minute (or `slot_minutes`) boundaries, with the rest filled | `channels/test_schedule.py::test_req008_programs_start_on_slot_boundaries` |
+| 1 | built channels | the schedule is built (and rebuilt daily) | every channel is covered gaplessly for at least 7 days ahead | `channels/test_schedule.py::test_req008_gapless_seven_days` (PHASE-05), `channels/test_schedule.py::test_req008_station_schedule_gapless_seven_days` |
+| 2 | episodic or movie channels | the schedule is built | programs start on 30-minute (or `slot_minutes`) boundaries, with the rest filled | `channels/test_schedule.py::test_req008_programs_start_on_slot_boundaries` (PHASE-05), `channels/test_schedule.py::test_req008_station_blocks_start_on_slot_boundaries` |
 
 - Tasks:
 
@@ -142,10 +142,10 @@ PHASE-01 ─┬─ PHASE-02
 
 | # | Given | When | Then | Tests |
 |---|---|---|---|---|
-| 1 | a channel with `enabled = false` | the schedule is built | it isn't scheduled | `channels/test_availability.py::test_req027_disabled_channel_not_scheduled` |
-| 2 | a date outside its windows and `when_inactive = "hidden"` | clients list channels | it is hidden (or off-air with `off_air`) | `channels/test_availability.py::test_req027_outside_window_hidden` |
-| 3 | a window that wraps the new year, judged in `ANJTV_LOCAL_TIMEZONE` | the schedule is built | it runs on both sides of 1 January | `channels/test_availability.py::test_req027_window_wrapping_new_year` |
-| 4 | no `availability` | the schedule is built | it runs year-round | `channels/test_availability.py::test_req027_no_availability_runs_year_round` |
+| 1 | a channel with `enabled = false` | the schedule is built | it isn't scheduled | `channels/test_availability.py::test_req027_disabled_channel_not_scheduled` (PHASE-06), `channels/test_availability.py::test_req027_build_disabled_channel_off_air` |
+| 2 | a date outside its windows and `when_inactive = "hidden"` | clients list channels | it is hidden (or off-air with `off_air`) | `channels/test_availability.py::test_req027_outside_window_hidden` (PHASE-06), `channels/test_availability.py::test_req027_build_outside_window_hidden` |
+| 3 | a window that wraps the new year, judged in `ANJTV_LOCAL_TIMEZONE` | the schedule is built | it runs on both sides of 1 January | `channels/test_availability.py::test_req027_window_wrapping_new_year` (PHASE-06), `channels/test_availability.py::test_req027_build_window_wrapping_new_year` |
+| 4 | no `availability` | the schedule is built | it runs year-round | `channels/test_availability.py::test_req027_no_availability_runs_year_round` (PHASE-06), `channels/test_availability.py::test_req027_build_no_availability_year_round` |
 
 - Tasks:
 
@@ -168,7 +168,7 @@ PHASE-01 ─┬─ PHASE-02
 
 | Task | Summary | Depends on | Est. lines |
 |---|---|---|---|
-| SPEC-001-UC-030-T01 | `scripts/dev/create-lxc.sh`: Lima VM + Incus container, media mount, port 4242 proxy, `clean` snapshot (steps in *Local deployment* below) | UC-001-T02 | ~150 |
+| SPEC-001-UC-030-T01 | `scripts/dev/create-lxc.sh`: Lima VM + Incus container, media mount, port 4242 proxy, `clean` snapshot (steps in `docs/deployment.md`) | UC-001-T02 | ~150 |
 | SPEC-001-UC-030-T02 | `scripts/install.sh` (runs inside the container): Debian packages, `anjtv` user, `/etc/anjtv` + `/var/lib/anjtv`, env file from `.env.example` if missing, venv, migrations, systemd units and timers, health check | UC-002-T01 | ~250 |
 | SPEC-001-UC-030-T03 | `scripts/deploy.sh <local\|staging\|prod> [git-ref]`: ships `git archive` of the ref into `/opt/anjtv/releases/<sha>`, backs up `anjtv.db`, runs `install.sh`, switches `current`, restarts; `--rollback` | T02 (stacked) | ~200 |
 | SPEC-001-UC-030-T04 | `make acceptance TARGET=<local\|staging>`: loads `~/.config/anjtv/acceptance-<target>.env`, pairs a test device (`scripts/dev/pair-test-device.sh`), runs `pytest tests/acceptance`; `tests/requirements.txt` | T03 (stacked) | ~150 |
@@ -612,86 +612,7 @@ PHASE-01 ─┬─ PHASE-02
 | SPEC-001-UC-029-T02 | `anjtv-device-cert issue/revoke` CLI | T01 (stacked) | ~300 |
 
 ## Local deployment (MacBook)
-What SPEC-001-UC-030 builds, as exact commands. Steps 1–2 are done once by hand. `create-lxc.sh` runs steps 3–5, and they are listed so each one can be checked or run manually. `docs/deployment.md` (UC-030-T05) will hold the final, tested version. Explanations, sample media tips and Google TV emulator/adb testing are in [`docs/dev/local-dev-mac.md`](../dev/local-dev-mac.md) only.
-
-**1. Install the tools on the Mac (once)**
-```bash
-# Homebrew (skip if `brew --version` works)
-/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
-
-brew install lima git uv ffmpeg      # VM manager, git, Python env + test runner, test clips
-limactl --version                    # expect 2.x
-
-# Needed from PHASE-04 (TV app):
-brew install --cask android-studio android-platform-tools   # emulator + Google TV images, adb
-```
-
-**2. Repo and a sample media folder (once)**
-```bash
-cd ~/Anjana/programming/github-repos/queenanjana/anjtv && git pull
-mkdir -p ~/anjtv-media/{shows,movies,commercials}
-chmod -R a+rX ~/anjtv-media          # must be world-readable (see local-dev-mac.md)
-```
-
-**3. Create the Lima VM (Debian 13) with the media folder shared read-only**
-```bash
-limactl start --name=anjtv-host --cpus=4 --memory=6 --disk=60 \
-  --mount ~/anjtv-media \
-  --set '.portForwards += [{"guestPort": 4242, "hostIP": "0.0.0.0"}]' \
-  --tty=false template:debian-13
-```
-- macOS may ask to allow incoming connections. That's expected, because a real Google TV reaches the backend through this forward.
-
-**4. Install Incus in the VM and create the container**
-```bash
-limactl shell anjtv-host sudo apt-get update
-limactl shell anjtv-host sudo apt-get install -y incus
-limactl shell anjtv-host sudo incus admin init --minimal
-limactl shell anjtv-host sudo incus launch images:debian/13 anjtv
-```
-
-**5. Media, port and a clean snapshot**
-```bash
-limactl shell anjtv-host sudo incus config device add anjtv media disk \
-  source="$HOME/anjtv-media" path=/media readonly=true
-limactl shell anjtv-host sudo incus config device add anjtv api proxy \
-  listen=tcp:0.0.0.0:4242 connect=tcp:127.0.0.1:4242
-limactl shell anjtv-host sudo incus snapshot create anjtv clean
-```
-- The code isn't mounted. `deploy.sh` copies a git snapshot into the container, the same way it deploys to production.
-
-**6. Deploy (every time)**
-```bash
-scripts/deploy.sh local                      # current HEAD
-scripts/deploy.sh local spec-001/phase-01-folder-channels
-# first deploy only: fill in secrets and media paths, then deploy again
-limactl shell anjtv-host sudo incus exec anjtv -- nano /etc/anjtv/anjtv.env
-curl -fsS http://127.0.0.1:4242/ >/dev/null && echo up
-```
-
-**7. Run the acceptance tests against it**
-```bash
-mkdir -p ~/.config/anjtv
-cat > ~/.config/anjtv/acceptance-local.env <<'CONF'
-ACCEPTANCE_BASE_URL=http://127.0.0.1:4242
-ACCEPTANCE_CLI=limactl shell anjtv-host sudo incus exec anjtv --
-ACCEPTANCE_CONFIG_DIR=/var/tmp/anjtv-acceptance
-ACCEPTANCE_MEDIA_DIR=/var/tmp/anjtv-acceptance/media
-ACCEPTANCE_ADMIN_KEY=          # same value as ANJTV_API_KEY in the container
-ACCEPTANCE_WEBHOOK_SECRET=     # same value as ANJTV_WEBHOOK_SECRET
-CONF
-chmod 600 ~/.config/anjtv/acceptance-local.env   # outside the repo, so it's never committed
-
-make acceptance TARGET=local     # pairs a test device, then: uv run pytest tests/acceptance
-```
-
-**8. Reset or remove**
-```bash
-limactl shell anjtv-host sudo incus snapshot restore anjtv clean   # back to a clean container
-limactl stop anjtv-host                                            # free the Mac's memory
-limactl delete anjtv-host                                          # remove everything
-```
-
+The tested commands are in [`docs/deployment.md`](../deployment.md) (UC-030-T05), the single source for creating the local LXC, deploying and running the acceptance tests. Background, sample media tips and Google TV emulator/adb testing are in [`docs/dev/local-dev-mac.md`](../dev/local-dev-mac.md).
 
 ## Production deployment (Proxmox)
 - Once: `scripts/proxmox/create-lxc.sh`, run as root on the Proxmox host over SSH. It creates the Debian 13 LXC with `pct create`, adds read-only media mount points (`mp0: <host path>,mp=/mnt/media,ro=1`) and UID mapping. From PHASE-07 it also adds `/dev/net/tun`.
@@ -735,22 +656,22 @@ limactl delete anjtv-host                                          # remove ever
 <!-- One row per task. States: Not started · Blocked · In progress · In review · Merged to phase · Released · Deprecated -->
 | Phase | Use case | Task | PR | State |
 |---|---|---|---|---|
-| PHASE-01 | UC-001 | T01 | | Not started |
-| PHASE-01 | UC-001 | T02 | | Not started |
-| PHASE-01 | UC-002 | T01 | | Not started |
-| PHASE-01 | UC-002 | T02 | | Not started |
-| PHASE-01 | UC-003 | T01 | | Not started |
-| PHASE-01 | UC-004 | T01 | | Not started |
-| PHASE-01 | UC-004 | T02 | | Not started |
-| PHASE-01 | UC-004 | T03 | | Not started |
-| PHASE-01 | UC-004 | T04 | | Not started |
-| PHASE-01 | UC-005 | T01 | | Not started |
-| PHASE-01 | UC-006 | T01 | | Not started |
-| PHASE-01 | UC-030 | T01 | | Not started |
-| PHASE-01 | UC-030 | T02 | | Not started |
-| PHASE-01 | UC-030 | T03 | | Not started |
-| PHASE-01 | UC-030 | T04 | | Not started |
-| PHASE-01 | UC-030 | T05 | | Not started |
+| PHASE-01 | UC-001 | T01 | #3 | Released |
+| PHASE-01 | UC-001 | T02 | #4 | Released |
+| PHASE-01 | UC-002 | T01 | #5 | Released |
+| PHASE-01 | UC-002 | T02 | #6 | Released |
+| PHASE-01 | UC-003 | T01 | #8 | Released |
+| PHASE-01 | UC-004 | T01 | #9 | Released |
+| PHASE-01 | UC-004 | T02 | #11 | Released |
+| PHASE-01 | UC-004 | T03 | #12 | Released |
+| PHASE-01 | UC-004 | T04 | #14 | Released |
+| PHASE-01 | UC-005 | T01 | #15 | Released |
+| PHASE-01 | UC-006 | T01 | #16 | Released |
+| PHASE-01 | UC-030 | T01 | #13 | Released |
+| PHASE-01 | UC-030 | T02 | #17 | Released |
+| PHASE-01 | UC-030 | T03 | #18 | Released |
+| PHASE-01 | UC-030 | T04 | #19 | Released |
+| PHASE-01 | UC-030 | T05 | #20 | Released |
 | PHASE-02 | UC-007 | T01 | | Blocked |
 | PHASE-02 | UC-008 | T01 | | Blocked |
 | PHASE-02 | UC-008 | T02 | | Blocked |
@@ -807,3 +728,4 @@ limactl delete anjtv-host                                          # remove ever
 <!-- Newest first. ISO 8601 UTC. Every plan change after approval: what changed, why, PR, approval, use cases added / changed / deprecated. -->
 | Date | Change | Reason | PR | Approved by | Use cases affected |
 |---|---|---|---|---|---|
+| 2026-12-06 | PHASE-01: status rows filled in. Criteria whose tests need a later phase's interface (`anjtv-sync`, `/v1/guide`, `/v1/channels`, the admin API) now also map to PHASE-01 tests through `anjtv-build` and FS42's API; the later-phase tests stay pending and are marked with that phase. *Local deployment* now points to `docs/deployment.md`. | PHASE-01 has no client or admin API yet, so its criteria needed tests it can pass; one source for deployment steps | #22 | anjana.rajan@gmail.com (chat, 2026-12-06T09:23:41.000Z) | UC-002, UC-003, UC-004, UC-005, UC-006 changed (test mapping only) |

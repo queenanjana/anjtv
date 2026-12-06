@@ -1,0 +1,30 @@
+# anjtv tests (REQ-001). Replaces FS42's unit_tests.yml: anjtv needs Python 3.11+ (see docs/upstream.md).
+name: tests
+on:
+  pull_request:
+  push:
+    branches: [main, "spec-*/**"]  # phase branches are tested after each squash merge too
+permissions:
+  contents: read
+jobs:
+  unit:
+    name: unit tests (FS42 + anjtv)
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r install/requirements.in -r install/requirements-dev.in
+          pip install -e .
+      - name: FS42 and anjtv unit tests
+        run: pytest
+      - name: Acceptance suite collects (runs against a deployed backend with `make acceptance`)
+        run: pytest tests/acceptance --collect-only -q
