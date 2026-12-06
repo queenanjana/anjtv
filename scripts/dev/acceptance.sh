@@ -25,6 +25,12 @@ if ! "${cli[@]}" grep -q '^number = 90$' "$lineup"; then
   "${cli[@]}" anjtv-build --import "$lineup"
   "${cli[@]}" anjtv-sync >/dev/null
 fi
+# Staging channel 93 matches nothing (REQ-007); its own check so hosts seeded with 90-92 get it too.
+if ! "${cli[@]}" grep -q '^number = 93$' "$lineup"; then
+  "${cli[@]}" sh -c "cat >> '$lineup'" < tests/acceptance/fixtures/staging-empty-channel.toml
+  "${cli[@]}" anjtv-build --import "$lineup"
+  "${cli[@]}" anjtv-build
+fi
 export ACCEPTANCE_PLEX_UNMOUNTED_TITLE=${ACCEPTANCE_PLEX_UNMOUNTED_TITLE:-Acceptance Unmounted Pilot}
 
 if [[ -z ${ACCEPTANCE_DEVICE_TOKEN:-} ]]; then
