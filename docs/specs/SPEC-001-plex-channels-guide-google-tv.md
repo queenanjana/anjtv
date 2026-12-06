@@ -1,11 +1,11 @@
 # SPEC-001: Plex-fed channels, commercials, Guide API and Google TV app (on a FieldStation42 fork)
 
-- Status: In Review
+- Status: Approved
 - Author: Claude (for Anjana)
 - Created: 2026-12-05T23:30:00.000Z
 - PR: #1
-- Approved by:
-- Approved at:
+- Approved by: anjana.rajan@gmail.com (chat)
+- Approved at: 2026-12-06T07:56:39.000Z
 - Requirements: adds REQ-001 to REQ-029 · changes none · retires none
 - Interfaces: `cli:station_42` · `cli:anjtv-build` · `cli:anjtv-sync` · `file:config/anjtv.toml` · `file:/etc/anjtv/anjtv.env` · `file:.env.example` · `file:/var/lib/anjtv/anjtv.db` · `table:anjtv_channels` · `table:anjtv_media_items` · `table:anjtv_sync_runs` · `table:anjtv_devices` · `table:anjtv_device_pairings` · `POST /v1/device-pairings` · `GET /v1/device-pairings` · `GET /v1/device-pairings/{pairing_id}` · `POST /v1/device-pairings/{pairing_id}/approval` · `GET /v1/devices` · `DELETE /v1/devices/{device_id}` · `screen:DevicesAdmin` · `cli:anjtv-device-cert` · `screen:AdminConsole` · `screen:AdminChannels` · `screen:AdminContent` · `GET /v1/admin/channels` · `POST /v1/admin/channels` · `PATCH /v1/admin/channels/{channel_number}` · `DELETE /v1/admin/channels/{channel_number}` · `GET /v1/admin/media-items` · `GET /v1/admin/categories` · `POST /v1/admin/categories` · `DELETE /v1/admin/categories/{category_name}` · `POST /v1/admin/category-assignments` · `GET /v1/admin/commercial-types` · `POST /v1/admin/rebuilds` · `table:anjtv_categories` · `table:anjtv_media_item_categories` · `field:availability` · `field:enabled` · `file:confs/*.json` · `POST /v1/plex/webhooks` · `GET /v1/sync-runs/latest` · `GET /v1/channels` · `GET /v1/guide` · `GET /v1/channels/{channel_number}/now-playing` · `GET /v1/media/{media_id}` · `screen:Setup` · `screen:LiveTv` · `screen:ChannelBanner` · `screen:Guide` · `screen:NoSignal`
 - Supersedes: none
