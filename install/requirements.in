@@ -1,0 +1,13 @@
+pillow
+python-mpv-jsonipc
+pyserial
+rich
+textual
+ffmpeg-python
+fastapi
+uvicorn
+PySide6>=6.8
+jsonschema
+requests
+mutagen
+evdev
