@@ -1,0 +1,45 @@
+"""`GET /v1/admin/media-items` (admin key): search and filter synced media, paged (REQ-029).
+
+Filters: `query` (title or show), `show`, `year`, `collection`, `genre`, `category` and
+`channel_number` (the items that channel's rules select). `page` counts from 1; `page_size`
+defaults to 50, at most 200.
+"""
+from __future__ import annotations
+
+import os
+from typing import Any
+
+from fastapi import APIRouter, Depends, Query
+
+from anjtv import db
+from anjtv.api.auth import require_admin_key
+from anjtv.api.problems import ProblemError
+from anjtv.channels import store
+from anjtv.channels.schema import ConfigError, commercial_types
+from anjtv.plex import media_search
+
+router = APIRouter(prefix="/v1/admin", dependencies=[Depends(require_admin_key)])
+
+
+def _channel(connection, number: int):
+    try:
+        channels = store.load_channels(connection, commercial_types(os.environ.get("ANJTV_COMMERCIALS_DIR")))
+    except ConfigError as exc:
+        raise ProblemError(409, "Line-up invalid", "fix the channel line-up first") from exc
+    channel = next((c for c in channels if c.number == number), None)
+    if channel is None:
+        raise ProblemError(404, "Unknown channel", f"there is no channel {number}")
+    return channel
+
+
+@router.get("/media-items")
+def list_media_items(query: str | None = None, show: str | None = None, year: int | None = None,
+                     collection: str | None = None, genre: str | None = None, category: str | None = None,
+                     channel_number: int | None = None, page: int = Query(1, ge=1),
+                     page_size: int = Query(50, ge=1, le=200)) -> dict[str, Any]:
+    with db.connect() as connection:
+        channel = _channel(connection, channel_number) if channel_number is not None else None
+        filters = media_search.Filters(query=query or None, show=show or None, year=year,
+                                       collection=collection or None, genre=genre or None,
+                                       category=category or None, channel=channel)
+        return media_search.search(connection, filters, page, page_size)

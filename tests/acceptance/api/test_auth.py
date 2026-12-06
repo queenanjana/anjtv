@@ -7,13 +7,11 @@ pytestmark = [pytest.mark.spec("SPEC-001")]
 
 # endpoints from later phases stay pending until those phases enable them
 PHASE_05 = pytest.mark.pending(reason="SPEC-001-PHASE-05")
-PHASE_06 = pytest.mark.pending(reason="SPEC-001-PHASE-06")
 CLIENT_ENDPOINTS = [("GET", "/v1/channels"), pytest.param("GET", "/v1/guide", marks=PHASE_05),
                     ("GET", "/v1/channels/2/now-playing"), ("GET", "/v1/media/x")]
 ADMIN_ENDPOINTS = [("GET", "/v1/devices"), ("GET", "/v1/sync-runs/latest"),
-                   ("GET", "/v1/admin/channels"),
-                   pytest.param("GET", "/v1/admin/media-items", marks=PHASE_06),
-                   pytest.param("GET", "/v1/admin/categories", marks=PHASE_06)]
+                   ("GET", "/v1/admin/channels"), ("GET", "/v1/admin/media-items"),
+                   ("GET", "/v1/admin/categories")]
 
 
 def _is_problem(response, status):
