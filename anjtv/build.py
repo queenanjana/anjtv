@@ -17,6 +17,8 @@ from pathlib import Path
 from anjtv import cli_support, db, fs42_runner
 from anjtv.channels import availability, catalog, stations, store
 from anjtv.channels.schema import Channel, ConfigError, commercial_types, load_lineup
+from anjtv.plex import catalogue as plex_catalogue
+from anjtv.plex import media_items
 
 LIVE_CONFS = Path("confs")
 SEED_CONFIGS = (Path("config/anjtv.toml"), Path("config/anjtv.example.toml"))
@@ -40,17 +42,29 @@ def _seed_config() -> Path:
 
 
 def _lineup(args: argparse.Namespace, types: set[str] | None) -> list[Channel]:
-    if args.config:
-        return load_lineup(args.config, types)
+    return load_lineup(args.config, types) if args.config else stored_lineup(types)
+
+
+def stored_lineup(types: set[str] | None) -> list[Channel]:
+    """The database's line-up, seeded from the TOML config when it's empty."""
     db.migrate()
     with db.connect() as connection:
         store.seed_if_empty(connection, _seed_config(), types)
         return store.load_channels(connection, types)
 
 
-def build(channels: list[Channel], out: Path, days: int, run_fs42: bool,
-          reset: bool = True) -> list[ChannelStatus]:
-    """Catalogues, station configs and (for the live confs/) FS42 schedules; one status each."""
+def stored_plex_items() -> list[media_items.MediaItem]:
+    """Plex items from the last sync (REQ-005)."""
+    db.migrate()
+    with db.connect() as connection:
+        return media_items.load_all(connection)
+
+
+def build(channels: list[Channel], out: Path, days: int, run_fs42: bool, reset: bool = True,
+          plex_items: list[media_items.MediaItem] = (),
+          excluded_titles: tuple[str, ...] = ()) -> list[ChannelStatus]:
+    """Catalogues (folder files plus matching Plex items), station configs and (for the live
+    confs/) FS42 schedules; one status each."""
     state = out.resolve().parent
     allowed = catalog.media_dirs(os.environ.get("ANJTV_MEDIA_DIRS"))
     today = availability.local_today()
@@ -63,7 +77,9 @@ def build(channels: list[Channel], out: Path, days: int, run_fs42: bool,
             status.off_air_reasons.append(inactive)
             status.hidden = channel.when_inactive == "hidden"
         else:
-            result = catalog.build_channel_catalog(channel, state / "catalog", allowed)
+            selected = plex_catalogue.select(channel, plex_items, excluded_titles)
+            result = catalog.build_channel_catalog(channel, state / "catalog", allowed,
+                                                   plex_catalogue.entries(selected))
             status.file_count = result.file_count
             status.off_air_reasons += result.problems
             if result.file_count == 0:
@@ -117,7 +133,8 @@ def _run(args: argparse.Namespace) -> int:
               "\n".join(f"{c['channel_number']:>3}  {c['name']}" for c in listing))
         return 0
     run_fs42 = args.out.resolve() == LIVE_CONFS.resolve()
-    statuses = build(channels, args.out, args.days, run_fs42, reset=not args.extend)
+    plex_items = [] if args.config else stored_plex_items()
+    statuses = build(channels, args.out, args.days, run_fs42, reset=not args.extend, plex_items=plex_items)
     _print(statuses, args.json)
     return 0
 

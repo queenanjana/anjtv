@@ -11,8 +11,10 @@ import hashlib
 import logging
 import os
 import shutil
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Protocol
 
 from anjtv.channels.schema import Channel
 from fs42.media_processor import MediaProcessor
@@ -24,6 +26,13 @@ FILLER_SOURCE = Path("runtime/static.mp4")
 VIDEO_SUFFIXES = {f".{ext}" for ext in MediaProcessor.VIDEO_FORMATS}
 
 log = logging.getLogger(__name__)
+
+
+class Entry(Protocol):
+    """A catalogue entry from another source (Plex items, REQ-005): file, link name, `.nfo` text."""
+    source: Path
+    name: str
+    nfo: str
 
 
 @dataclass
@@ -88,8 +97,14 @@ def _link_name(path: Path, used: set[str]) -> str:
     return name
 
 
-def build_channel_catalog(channel: Channel, catalog_root: Path, allowed: list[Path]) -> CatalogResult:
-    """Rebuild `chNNN/content/` for one channel; a channel with problems or no files gets none."""
+def _readable(path: Path) -> bool:
+    return path.is_file() and os.access(path, os.R_OK)
+
+
+def build_channel_catalog(channel: Channel, catalog_root: Path, allowed: list[Path],
+                          extra: Iterable[Entry] = ()) -> CatalogResult:
+    """Rebuild `chNNN/content/` for one channel from its folders plus `extra` entries (with
+    `.nfo` sidecars); a folder file that is also an extra entry is linked once, as the entry."""
     base = channel_dir(catalog_root, channel.number)
     result = CatalogResult(channel.number, base)
     files = select_files(channel, allowed, result)
@@ -100,11 +115,18 @@ def build_channel_catalog(channel: Channel, catalog_root: Path, allowed: list[Pa
     shutil.rmtree(staging, ignore_errors=True)
     staging.mkdir(parents=True)
     used: set[str] = set()
+    extra = [e for e in extra if _inside(e.source, allowed) and _readable(e.source)]
+    for entry in extra:
+        used.add(entry.name)
+        (staging / entry.name).symlink_to(entry.source.resolve())
+        (staging / entry.name).with_suffix(".nfo").write_text(entry.nfo, encoding="utf-8")
+    linked = {e.source.resolve() for e in extra}
+    files = [f for f in files if f.resolve() not in linked]
     for path in files:
         (staging / _link_name(path, used)).symlink_to(path.resolve())
     shutil.rmtree(content, ignore_errors=True)
     staging.rename(content)
-    result.file_count = len(files)
+    result.file_count = len(files) + len(extra)
     return result
 
 

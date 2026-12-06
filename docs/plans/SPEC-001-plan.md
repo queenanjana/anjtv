@@ -676,9 +676,9 @@ The tested commands are in [`docs/deployment.md`](../deployment.md) (UC-030-T05)
 | PHASE-02 | UC-008 | T01 | | Blocked |
 | PHASE-02 | UC-008 | T02 | | Blocked |
 | PHASE-02 | UC-009 | T01 | | Blocked |
-| PHASE-03 | UC-010 | T01 | #30 | In review |
-| PHASE-03 | UC-010 | T02 | #31 | In review |
-| PHASE-03 | UC-010 | T03 | | Not started |
+| PHASE-03 | UC-010 | T01 | #30 | Merged to phase |
+| PHASE-03 | UC-010 | T02 | #31 | Merged to phase |
+| PHASE-03 | UC-010 | T03 | | In review |
 | PHASE-03 | UC-011 | T01 | | Not started |
 | PHASE-03 | UC-011 | T02 | | Not started |
 | PHASE-04 | UC-012 | T01 | | Blocked |

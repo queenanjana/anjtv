@@ -17,6 +17,16 @@ set -a; . "$conf"; set +a
 read -r -a cli <<< "${ACCEPTANCE_CLI:?}"
 "${cli[@]}" mkdir -p "${ACCEPTANCE_CONFIG_DIR:?}" "${ACCEPTANCE_MEDIA_DIR:?}"
 
+# Staging test channels 90-92 for the Plex tests (seed data): add them to the line-up if missing.
+lineup="$ACCEPTANCE_CONFIG_DIR/lineup.toml"
+"${cli[@]}" anjtv-build --export "$lineup"
+if ! "${cli[@]}" grep -q '^number = 90$' "$lineup"; then
+  "${cli[@]}" sh -c "cat >> '$lineup'" < tests/acceptance/fixtures/staging-channels.toml
+  "${cli[@]}" anjtv-build --import "$lineup"
+  "${cli[@]}" anjtv-sync >/dev/null
+fi
+export ACCEPTANCE_PLEX_UNMOUNTED_TITLE=${ACCEPTANCE_PLEX_UNMOUNTED_TITLE:-Acceptance Unmounted Pilot}
+
 if [[ -z ${ACCEPTANCE_DEVICE_TOKEN:-} ]]; then
   if token=$(scripts/dev/pair-test-device.sh); then
     export ACCEPTANCE_DEVICE_TOKEN=$token

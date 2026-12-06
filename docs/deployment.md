@@ -43,6 +43,8 @@ for these steps; [local-dev-mac.md](dev/local-dev-mac.md) explains the Mac setup
 - The schedule tests need channel 2 on air with episode-length videos (20–29 minutes, so one fills a
   30-minute slot) in `~/anjtv-media/shows/sitcoms/` (step 1 above), then deploy again. Shorter clips are
   packed several to a slot, so some start between slot boundaries.
+- The Plex tests use the fake Plex server (see step 3 above). The script adds staging test channels 90–92
+  ([staging-channels.toml](../tests/acceptance/fixtures/staging-channels.toml)) to the line-up when they're missing.
 - Run: `make acceptance TARGET=local` (`TARGET=staging` is the same container for now). Pass pytest
   options through the script, e.g. `scripts/dev/acceptance.sh local -k REQ-002`.
 - Every phase: deploy its branch locally and get a green run before opening the phase PR.
