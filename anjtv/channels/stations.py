@@ -17,15 +17,20 @@ from anjtv.channels.schema import Channel
 PREFIX = "anjtv_ch"
 DAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
 ALL_DAY = "anjtv_all_day"
+OFF_AIR_VIDEO = "runtime/off_air_pattern.mp4"  # FS42's own, copied by install.sh
 
 
 def file_name(number: int) -> str:
     return f"{PREFIX}{number:03d}.json"
 
 
-def station_conf(channel: Channel, catalog_root: Path) -> dict[str, Any]:
-    """One FS42 standard station that plays the channel's catalogue around the clock."""
+def station_conf(channel: Channel, catalog_root: Path, on_air: bool = True,
+                 hidden: bool = False) -> dict[str, Any]:
+    """One FS42 standard station: the channel's catalogue around the clock, or off-air all day
+    (FS42's off-air pattern) when the channel is inactive or has nothing to play."""
     content_dir = channel_dir(catalog_root, channel.number)
+    (content_dir / CONTENT_TAG).mkdir(parents=True, exist_ok=True)  # FS42 checks that it exists
+    day = {str(hour): {"tags": CONTENT_TAG} for hour in range(24)} if on_air else {}
     conf: dict[str, Any] = {
         "network_name": channel.name,
         "channel_number": channel.number,
@@ -37,7 +42,9 @@ def station_conf(channel: Channel, catalog_root: Path) -> dict[str, Any]:
         "commercial_free": True,
         "content_dir": str(content_dir),
         "bump_dir": str(content_dir / FILLER_TAG),
-        "day_templates": {ALL_DAY: {str(hour): {"tags": CONTENT_TAG} for hour in range(24)}},
+        "off_air_video": OFF_AIR_VIDEO,
+        "hidden": hidden,
+        "day_templates": {ALL_DAY: day},
     }
     conf.update({day: ALL_DAY for day in DAYS})
     return {"station_conf": conf}

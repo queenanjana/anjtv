@@ -55,10 +55,10 @@ def test_duplicate_file_names_get_unique_links(tmp_path):
 
 
 @req("REQ-002")
-def test_station_conf_plays_content_all_day():
-    conf = stations.station_conf(Channel(2, "Sitcom Gold", slot_minutes=60), catalog.Path("/s/catalog"))["station_conf"]
+def test_station_conf_plays_content_all_day(tmp_path):
+    conf = stations.station_conf(Channel(2, "Sitcom Gold", slot_minutes=60), tmp_path / "catalog")["station_conf"]
     assert conf["channel_number"] == 2 and conf["network_name"] == "Sitcom Gold"
-    assert conf["schedule_increment"] == 60 and conf["content_dir"] == "/s/catalog/ch002"
+    assert conf["schedule_increment"] == 60 and conf["content_dir"] == str(tmp_path / "catalog" / "ch002")
     assert conf["monday"] == stations.ALL_DAY and len(conf["day_templates"][stations.ALL_DAY]) == 24
 
 
@@ -86,7 +86,9 @@ def test_build_with_config_writes_confs_and_status(media, tmp_path, capsys):
     statuses = {s["channel_number"]: s for s in json.loads(capsys.readouterr().out)}
     assert statuses[2]["is_on_air"] and statuses[2]["file_count"] == 3
     assert not statuses[4]["is_on_air"] and statuses[4]["off_air_reasons"]
-    assert [p.name for p in out.iterdir()] == ["anjtv_ch002.json"]
+    assert sorted(p.name for p in out.iterdir()) == ["anjtv_ch002.json", "anjtv_ch004.json"]
+    off_air = json.loads((out / "anjtv_ch004.json").read_text())["station_conf"]
+    assert off_air["day_templates"][stations.ALL_DAY] == {} and off_air["off_air_video"]
     assert (out.parent / "channel-status.json").is_file()
     assert not (tmp_path / "state" / "anjtv.db").exists()  # --config leaves the database alone
 
