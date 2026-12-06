@@ -1,0 +1,137 @@
+"""`anjtv-build`: turn the channel line-up into FS42 stations, catalogues and schedules (REQ-002).
+
+The line-up comes from the database (seeded from `config/anjtv.toml` when empty), or from
+`--config PATH` without touching the database. Catalogues and the status file go next to the
+output folder: `<out>/../catalog/` and `<out>/../channel-status.json`.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import logging
+import os
+import sys
+from dataclasses import asdict, dataclass, field
+from pathlib import Path
+
+from anjtv import cli_support, db, fs42_runner
+from anjtv.channels import catalog, stations, store
+from anjtv.channels.schema import Channel, ConfigError, commercial_types, load_lineup
+
+LIVE_CONFS = Path("confs")
+SEED_CONFIGS = (Path("config/anjtv.toml"), Path("config/anjtv.example.toml"))
+EXIT_INVALID = 2
+
+log = logging.getLogger(__name__)
+
+
+@dataclass
+class ChannelStatus:
+    channel_number: int
+    name: str
+    is_on_air: bool = False
+    file_count: int = 0
+    off_air_reasons: list[str] = field(default_factory=list)
+
+
+def _seed_config() -> Path:
+    return next((p for p in SEED_CONFIGS if p.is_file()), SEED_CONFIGS[0])
+
+
+def _lineup(args: argparse.Namespace, types: set[str] | None) -> list[Channel]:
+    if args.config:
+        return load_lineup(args.config, types)
+    db.migrate()
+    with db.connect() as connection:
+        store.seed_if_empty(connection, _seed_config(), types)
+        return store.load_channels(connection, types)
+
+
+def build(channels: list[Channel], out: Path, days: int, run_fs42: bool) -> list[ChannelStatus]:
+    """Catalogues, station configs and (for the live confs/) FS42 schedules; one status each."""
+    state = out.resolve().parent
+    allowed = catalog.media_dirs(os.environ.get("ANJTV_MEDIA_DIRS"))
+    statuses, confs = [], {}
+    for channel in channels:
+        status = ChannelStatus(channel.number, channel.name)
+        statuses.append(status)
+        if not channel.enabled:
+            status.off_air_reasons.append("disabled")
+            continue
+        result = catalog.build_channel_catalog(channel, state / "catalog", allowed)
+        status.file_count = result.file_count
+        status.off_air_reasons += result.problems
+        if result.file_count == 0:
+            status.off_air_reasons.append("no content matches the channel's rules")
+        if not status.off_air_reasons:
+            catalog.ensure_filler(state / "catalog", channel.number)
+            confs[channel.number] = stations.station_conf(channel, state / "catalog")
+    catalog.remove_stale(state / "catalog", {c.number for c in channels})
+    stations.write_station_confs(out, confs)
+    errors = fs42_runner.build_stations(set(confs), days) if run_fs42 and confs else {}
+    for status in statuses:
+        if status.channel_number in errors:
+            status.off_air_reasons.append(errors[status.channel_number])
+        status.is_on_air = not status.off_air_reasons
+    (state / "channel-status.json").write_text(
+        json.dumps([asdict(s) for s in statuses], indent=2) + "\n", encoding="utf-8")
+    return statuses
+
+
+def _print(statuses: list[ChannelStatus], as_json: bool) -> None:
+    if as_json:
+        print(json.dumps([asdict(s) for s in statuses], indent=2))
+        return
+    for s in statuses:
+        state = "on air" if s.is_on_air else "off air: " + "; ".join(s.off_air_reasons)
+        print(f"{s.channel_number:>3}  {s.name:<28} {s.file_count:>5} files  {state}")
+
+
+def _run(args: argparse.Namespace) -> int:
+    types = commercial_types(os.environ.get("ANJTV_COMMERCIALS_DIR"))
+    try:
+        if args.import_path:
+            channels = load_lineup(args.import_path, types)
+            db.migrate()
+            with db.connect() as connection:
+                store.replace_lineup(connection, channels)
+            log.info("imported %d channels from %s", len(channels), args.import_path)
+            return 0
+        channels = _lineup(args, types)
+    except ConfigError as exc:
+        print(f"anjtv-build: error: {exc}", file=sys.stderr)
+        return EXIT_INVALID
+    if args.export_path:
+        args.export_path.write_text(store.to_toml(channels), encoding="utf-8")
+        log.info("exported %d channels to %s", len(channels), args.export_path)
+        return 0
+    if args.list_channels:
+        listing = [{"channel_number": c.number, "name": c.name, "enabled": c.enabled} for c in channels]
+        print(json.dumps(listing, indent=2) if args.json else
+              "\n".join(f"{c['channel_number']:>3}  {c['name']}" for c in listing))
+        return 0
+    run_fs42 = args.out.resolve() == LIVE_CONFS.resolve()
+    statuses = build(channels, args.out, args.days, run_fs42)
+    _print(statuses, args.json)
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="anjtv-build", description=__doc__.splitlines()[0])
+    parser.add_argument("--config", type=Path, metavar="PATH",
+                        help="build this TOML line-up instead of the database's (the database is unchanged)")
+    parser.add_argument("--out", type=Path, default=LIVE_CONFS, metavar="DIR",
+                        help="where station configs go (default: confs/, which also builds FS42 schedules)")
+    parser.add_argument("--days", type=int, default=8, help="days of schedule to build from today")
+    parser.add_argument("--list-channels", action="store_true", help="list the line-up and exit")
+    parser.add_argument("--json", action="store_true", help="print results as JSON")
+    io = parser.add_mutually_exclusive_group()
+    io.add_argument("--import", dest="import_path", type=Path, metavar="PATH",
+                    help="validate a TOML line-up and replace the database's with it")
+    io.add_argument("--export", dest="export_path", type=Path, metavar="PATH",
+                    help="write the database's line-up as TOML")
+    return cli_support.run(parser, _run, argv)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

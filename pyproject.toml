@@ -15,6 +15,7 @@ requires-python = ">=3.11"
 # anjtv CLIs are added here as they are implemented (anjtv-build, anjtv-sync, ...).
 anjtv-server = "anjtv.server:main"
 anjtv-migrate = "anjtv.migrate:main"
+anjtv-build = "anjtv.build:main"
 
 [tool.setuptools]
 packages = { find = { include = ["anjtv*", "fs42*"] } }
