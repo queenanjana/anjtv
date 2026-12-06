@@ -63,6 +63,14 @@ for these steps; [local-dev-mac.md](dev/local-dev-mac.md) explains the Mac setup
 3. Release: tag the phase's merge commit on `main` (`v0.1.0` for PHASE-01, and so on), then
    `scripts/deploy.sh prod v0.1.0`.
 
+## Commercials
+- Put videos in subfolders of `ANJTV_COMMERCIALS_DIR` (one subfolder per type, e.g. `80s/`, `toys/`,
+  `christmas/`). Which types each channel uses is set per channel; see the comments at the top of
+  `config/anjtv.example.toml`.
+- New or removed files take effect at the next build (daily, or `anjtv-build` now).
+- Check the mix: `anjtv-build --report` lists files per type, and per channel the commercial plays by
+  type and any dead air over the next 7 days.
+
 ## Upgrade, backup and rollback
 - Every deploy backs up `anjtv.db` with SQLite's `.backup` to
   `/var/lib/anjtv/backups/anjtv-<17-digit UTC time>-<sha>.db` before switching releases, then runs

@@ -10,6 +10,13 @@
 # when_inactive = "off_air" | "hidden", plex = { library, collection, collections, labels,
 # genres, years, titles }, folders, title_patterns, exclude_title_patterns, categories,
 # exclude_categories, slot_minutes = 15 | 30 | 60, commercials = false | [types] | { type = weight }.
+#
+# Commercials: each subfolder of ANJTV_COMMERCIALS_DIR is a type (e.g. 80s/, toys/, christmas/);
+# drop videos in and rebuild. A channel uses every type unless it lists some:
+#   commercials = ["80s", "toys"]              # only these, equally
+#   commercials = { christmas = 3, "90s" = 1 } # christmas airs three times as often
+#   commercials = false                         # commercial-free
+# A listed type must have a folder. With no commercial files, breaks show static filler.
 
 [[channels]]
 number = 2
