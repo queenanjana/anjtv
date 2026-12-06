@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import app.anjtv.tv.DebugState
 import app.anjtv.tv.data.SavedPairing
+import app.anjtv.tv.data.ServerClock
 import app.anjtv.tv.data.Settings
 import app.anjtv.tv.data.anjtvApi
 import app.anjtv.tv.data.httpClient
@@ -58,12 +59,13 @@ class AppController(
 
     private suspend fun connect(saved: SavedPairing) {
         token = saved.token
-        val client = httpClient { token }
+        val clock = ServerClock()
+        val client = httpClient(clock) { token }
         DebugState["device_id"] = saved.deviceId
         DebugState["debug_token"] = saved.token
         live?.release()
         val controller = LiveTvController(context, client, anjtvApi(saved.backendUrl, client), saved.backendUrl, scope,
-            onUnauthorized = ::onUnauthorized, onTuned = settings::saveLastChannel)
+            onUnauthorized = ::onUnauthorized, onTuned = settings::saveLastChannel, clock = clock)
         live = controller
         show(Screen.LiveTv(controller))
         controller.start(settings.lastChannel())

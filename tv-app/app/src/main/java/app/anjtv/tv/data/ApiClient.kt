@@ -11,8 +11,11 @@ import retrofit2.converter.kotlinx.serialization.asConverterFactory
 
 private val json = Json { ignoreUnknownKeys = true }
 
-/** Shared HTTP client: timeouts on every call, and the device token on every request (REQ-004). */
-fun httpClient(token: () -> String?): OkHttpClient =
+/**
+ * Shared HTTP client: timeouts on every call, and the device token on every request (REQ-004).
+ * With a [clock], every response also tells it the backend's time (REQ-017).
+ */
+fun httpClient(clock: ServerClock? = null, token: () -> String?): OkHttpClient =
     OkHttpClient.Builder()
         .connectTimeout(5, TimeUnit.SECONDS)
         .readTimeout(15, TimeUnit.SECONDS)
@@ -24,6 +27,7 @@ fun httpClient(token: () -> String?): OkHttpClient =
                 else request.newBuilder().header("Authorization", "Bearer $bearer").build()
             )
         })
+        .apply { clock?.let { addInterceptor(it.interceptor) } }
         .build()
 
 fun anjtvApi(backendUrl: String, client: OkHttpClient): AnjtvApi =

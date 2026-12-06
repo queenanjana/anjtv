@@ -9,8 +9,8 @@ import app.anjtv.tv.data.AnjtvApi
 import app.anjtv.tv.data.Channel
 import app.anjtv.tv.data.Program
 import app.anjtv.tv.data.Segment
+import app.anjtv.tv.data.ServerClock
 import app.anjtv.tv.data.isUnauthorized
-import java.time.Instant
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -27,6 +27,7 @@ class LiveTvController(
     private val scope: CoroutineScope,
     private val onUnauthorized: () -> Unit,
     private val onTuned: suspend (Int) -> Unit,
+    private val clock: ServerClock = ServerClock(),
 ) {
     var channels by mutableStateOf<List<Channel>>(emptyList())
         private set
@@ -118,7 +119,7 @@ class LiveTvController(
         failed = false
         DebugState["screen"] = "LiveTv"
         program = nowPlaying.program
-        player.tune(LivePlaylist.clips(nowPlaying, backendUrl, Instant.now()))
+        player.tune(LivePlaylist.clips(nowPlaying, backendUrl, clock.now()))
         onSegment(nowPlaying.segment)
         showBanner(target)
     }
@@ -141,7 +142,7 @@ class LiveTvController(
     private suspend fun topUp() {
         val number = channel?.number ?: return
         val nowPlaying = call { api.nowPlaying(number) } ?: return
-        player.append(LivePlaylist.newClips(player.queuedKeys, LivePlaylist.clips(nowPlaying, backendUrl, Instant.now())))
+        player.append(LivePlaylist.newClips(player.queuedKeys, LivePlaylist.clips(nowPlaying, backendUrl, clock.now())))
     }
 
     private fun onSegment(segment: Segment) {
