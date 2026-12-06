@@ -1,0 +1,23 @@
+# Staging-only test channels (REQ-005; SPEC-001). scripts/dev/acceptance.sh adds them to the
+# staging line-up when they're missing; they read the fake Plex seed library (fake_plex/seed.json).
+
+[[channels]]
+number = 90
+name = "Acceptance Plex"
+plex = { collection = "anjtv: Acceptance" }
+commercials = false
+
+[[channels]]
+number = 91
+name = "Acceptance Titles"
+plex = { library = "TV Shows" }
+title_patterns = ["acceptance trek*"]
+commercials = false
+
+[[channels]]
+number = 92
+name = "Acceptance Excludes"
+plex = { library = "TV Shows" }
+title_patterns = ["acceptance trek*"]
+exclude_title_patterns = ["*origins*"]
+commercials = false
