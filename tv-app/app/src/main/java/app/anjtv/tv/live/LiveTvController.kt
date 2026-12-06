@@ -47,6 +47,8 @@ class LiveTvController(
     private var bannerJob: Job? = null
     private val digits = DigitEntry()
     private var debugJob: Job? = null
+    private var watchJob: Job? = null
+    private var preferred: Int? = null
 
     val player = LivePlayer(context, client,
         onSegment = ::onSegment,
@@ -55,6 +57,7 @@ class LiveTvController(
 
     /** Load the line-up and tune `preferred` (the last channel watched), or the first channel. */
     fun start(preferred: Int?) {
+        this.preferred = preferred
         tuneJob?.cancel()
         tuneJob = scope.launch {
             val list = call { api.channels().channels } ?: return@launch
@@ -63,6 +66,26 @@ class LiveTvController(
             tuneNow(target)
         }
         debugJob = debugJob ?: scope.launch { reportDebugState() }
+        watchJob = watchJob ?: scope.launch { watchBackend() }
+    }
+
+    /**
+     * REQ-020: check the backend every few seconds while playing (the player's buffer would hide an
+     * outage for a while); after a failure, retry every 10 seconds and retune when it answers.
+     */
+    private suspend fun watchBackend() {
+        while (scope.isActive) {
+            if (!failed) {
+                delay(HEARTBEAT_MS)
+                call { api.channels() }?.let { channels = it.channels }
+            } else {
+                delay(RETRY_MS)
+                val list = call { api.channels().channels } ?: continue
+                channels = list
+                val target = list.firstOrNull { it.number == (channel?.number ?: preferred) } ?: list.firstOrNull()
+                if (target != null) tuneNow(target)
+            }
+        }
     }
 
     fun tune(number: Int) {
@@ -93,6 +116,7 @@ class LiveTvController(
         onTuned(target.number) // remembered, so the app reopens on this channel (REQ-017)
         val nowPlaying = call { api.nowPlaying(target.number) } ?: return
         failed = false
+        DebugState["screen"] = "LiveTv"
         program = nowPlaying.program
         player.tune(LivePlaylist.clips(nowPlaying, backendUrl, Instant.now()))
         onSegment(nowPlaying.segment)
@@ -132,7 +156,12 @@ class LiveTvController(
     }
 
     private fun fail() {
+        if (failed) return
         failed = true
+        player.player.stop()
+        banner = null
+        DebugState["screen"] = "NoSignal"
+        DebugState["playing"] = "false"
     }
 
     /** Runs an API call; a 401 sends the app to Setup, other failures mark the channel failed. */
@@ -153,11 +182,14 @@ class LiveTvController(
         tuneJob?.cancel()
         digitJob?.cancel()
         bannerJob?.cancel()
+        watchJob?.cancel()
         debugJob?.cancel()
         player.release()
     }
 
     private companion object {
         const val BANNER_MS = 5_000L
+        const val HEARTBEAT_MS = 5_000L
+        const val RETRY_MS = 10_000L
     }
 }
