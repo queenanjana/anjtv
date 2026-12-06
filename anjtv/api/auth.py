@@ -48,7 +48,7 @@ def require_device(request: Request) -> Device:
     token = _bearer_token(request)
     device = None
     if token:
-        with db.connect() as connection:
+        with db.transaction() as connection:
             device = find_device(connection, token)
     if device is None:
         raise ProblemError(401, "Unauthorized", "a valid device token is required",
