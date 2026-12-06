@@ -18,7 +18,6 @@ def test_req007_five_starter_channels(cli, scratch_dir):
     assert channels == EXPECTED
 
 
-@pytest.mark.pending  # needs GET /v1/channels (PHASE-04)
 @pytest.mark.req("REQ-007")
 def test_req007_empty_channel_listed_off_air(api):
     """[REQ-007][SPEC-001] A channel matching nothing stays listed and is off-air.

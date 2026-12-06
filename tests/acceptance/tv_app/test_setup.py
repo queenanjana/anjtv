@@ -1,7 +1,7 @@
 """[REQ-016][SPEC-001] Google TV app first-run setup and pairing (driven over adb)."""
 import pytest
 
-pytestmark = [pytest.mark.spec("SPEC-001"), pytest.mark.pending]
+pytestmark = [pytest.mark.spec("SPEC-001")]
 
 
 @pytest.mark.req("REQ-016")

@@ -193,7 +193,7 @@ See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
 - Status: Proposed
 - Acceptance criteria:
   - WHEN the user presses CH+/CH− or D-pad up/down THE SYSTEM SHALL tune the next/previous channel; WHEN the user types digits THE SYSTEM SHALL tune that channel after a 2-second pause.
-  - WHEN a channel is tuned THE SYSTEM SHALL show a banner for 5 seconds with channel number, name, program title and start–end time.
+  - WHEN a channel is tuned THE SYSTEM SHALL show a banner for 5 seconds with channel number, name, program title and start–end time (in the TV's local time zone; the API stays UTC).
 - Specs: [SPEC-001](specs/SPEC-001-plex-channels-guide-google-tv.md)
 - Tests: `tests/acceptance/tv_app/test_channel_change.py` (acceptance, pending)
 - Interfaces: `screen:LiveTv` · `screen:ChannelBanner` · `GET /v1/channels`
@@ -316,6 +316,7 @@ See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
 
 ## Changelog
 <!-- Newest first. ISO 8601 UTC. One line per change: what changed and why. -->
+- 2026-12-06T11:57:41.380Z: REQ-018 clarified (SPEC-001, owner's decision in chat): the channel banner shows times in the TV's local time zone; the API stays UTC.
 - 2026-12-06T05:35:24.205Z: REQ-005 amended in review (SPEC-001): title patterns and exact titles as content rules, mixed with collections, genres/labels, folders and categories.
 - 2026-12-06T05:31:33.815Z: REQ-027 to REQ-029 proposed and REQ-002, REQ-004, REQ-005, REQ-007, REQ-012, REQ-025 amended in review (SPEC-001): per-channel seasonality, content categories, web admin console; channel line-up stored in the database; Proxmox LXC production host.
 - 2026-12-06T05:05:02.314Z: REQ-021 to REQ-026 proposed and REQ-003, REQ-004, REQ-005, REQ-009, REQ-011, REQ-015, REQ-016 amended in review (SPEC-001): device pairing and tokens, tailnet-only access, optional mTLS, SQLite location, media paths in anjtv.env.
