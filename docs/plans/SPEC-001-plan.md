@@ -681,7 +681,7 @@ The tested commands are in [`docs/deployment.md`](../deployment.md) (UC-030-T05)
 | PHASE-03 | UC-010 | T03 | #38 | Released |
 | PHASE-03 | UC-011 | T01 | #41 | Released |
 | PHASE-03 | UC-011 | T02 | #43 | Released |
-| PHASE-04 | UC-012 | T01 | #25 | In review |
+| PHASE-04 | UC-012 | T01 | #25 | Merged to phase |
 | PHASE-04 | UC-013 | T01 | #27 | In review |
 | PHASE-04 | UC-014 | T01 | | Blocked |
 | PHASE-04 | UC-015 | T01 | | Blocked |
