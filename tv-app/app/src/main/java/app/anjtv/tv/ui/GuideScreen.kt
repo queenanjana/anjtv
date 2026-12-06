@@ -40,7 +40,7 @@ private val NAVY = Color(0xF20A0F3C)
 private val ROW_BLUE = Color(0xFF1B2A8C)
 private val GOLD = Color(0xFFFFC400)
 private val NOW_RED = Color(0xFFFF3B3B)
-private val CHANNEL_COLUMN = 220.dp
+private val CHANNEL_COLUMN = 280.dp
 private val ROW_HEIGHT = 56.dp
 private val HEADER_HEIGHT = 40.dp
 private const val MARKER_TICK_MS = 30_000L
@@ -69,8 +69,8 @@ fun GuideScreen(guide: GuideController, clock: () -> Instant) {
             }
             if (!now.isBefore(grid.windowStart) && now.isBefore(grid.windowEnd)) {
                 val x = CHANNEL_COLUMN + perMinute * minutes(grid.windowStart, now)
-                Box(Modifier.offset(x = x).width(3.dp).height(HEADER_HEIGHT + ROW_HEIGHT * grid.visibleRows.count())
-                    .background(NOW_RED))
+                Box(Modifier.offset(x = x).width(2.dp).height(HEADER_HEIGHT + ROW_HEIGHT * grid.visibleRows.count())
+                    .background(NOW_RED.copy(alpha = 0.7f)))
             }
         }
     }
@@ -100,7 +100,7 @@ private fun GuideRow(grid: GuideGrid, row: Int, perMinute: Dp) {
     Row(Modifier.fillMaxWidth().height(ROW_HEIGHT)) {
         Box(Modifier.width(CHANNEL_COLUMN).fillMaxHeight().padding(2.dp).background(ROW_BLUE).padding(horizontal = 12.dp),
             contentAlignment = Alignment.CenterStart) {
-            Text("${channel.number}  ${channel.name}", color = GOLD, fontSize = 20.sp, fontWeight = FontWeight.Bold,
+            Text("${channel.number}  ${channel.name}", color = GOLD, fontSize = 18.sp, fontWeight = FontWeight.Bold,
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Box(Modifier.fillMaxSize()) {
@@ -120,8 +120,8 @@ private fun ProgramCell(cell: GuideCell, focused: Boolean, modifier: Modifier) {
         .background(if (focused) GOLD else ROW_BLUE)
         .border(if (focused) 3.dp else 0.dp, Color.White)
         .padding(horizontal = 10.dp), contentAlignment = Alignment.CenterStart) {
-        Text(cell.program?.title ?: "", color = if (focused) Color.Black else Color.White, fontSize = 20.sp,
-            maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(cell.program?.title ?: "", color = if (focused) Color.Black else Color.White, fontSize = 16.sp,
+            lineHeight = 18.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 
