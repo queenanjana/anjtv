@@ -1,7 +1,7 @@
 """[REQ-020][SPEC-001] No-signal screen and retry."""
 import pytest
 
-pytestmark = [pytest.mark.spec("SPEC-001"), pytest.mark.pending]
+pytestmark = [pytest.mark.spec("SPEC-001")]
 
 
 

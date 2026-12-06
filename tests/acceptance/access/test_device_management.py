@@ -1,7 +1,7 @@
 """[REQ-022][SPEC-001] Device management: list, last seen, revoke."""
 import pytest
 
-pytestmark = [pytest.mark.spec("SPEC-001"), pytest.mark.pending]
+pytestmark = [pytest.mark.spec("SPEC-001")]
 
 
 

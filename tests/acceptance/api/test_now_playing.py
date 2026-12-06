@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 
 import pytest
 
-pytestmark = [pytest.mark.spec("SPEC-001"), pytest.mark.pending]
+pytestmark = [pytest.mark.spec("SPEC-001")]
 
 
 

@@ -4,7 +4,7 @@ import time
 
 import pytest
 
-pytestmark = [pytest.mark.spec("SPEC-001"), pytest.mark.pending]
+pytestmark = [pytest.mark.spec("SPEC-001")]
 
 
 
@@ -60,8 +60,8 @@ def test_req021_rate_limited(anon):
 @pytest.mark.req("REQ-021")
 def test_req021_expiry_is_ten_minutes(anon):
     """[REQ-021][SPEC-001] Codes expire 10 minutes after creation."""
-    from datetime import datetime, timezone
+    from datetime import datetime
     pairing = _start(anon)
-    expires = datetime.fromisoformat(pairing["expires_at"][:-1]).replace(tzinfo=timezone.utc)
-    remaining = (expires - datetime.now(timezone.utc)).total_seconds()
-    assert 540 <= remaining <= 600
+    # both stamps come from the server's clock, so the test runner's clock skew doesn't matter
+    created, expires = (datetime.fromisoformat(pairing[k].replace("Z", "+00:00")) for k in ("created_at", "expires_at"))
+    assert (expires - created).total_seconds() == 600

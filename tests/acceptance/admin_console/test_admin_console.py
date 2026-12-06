@@ -3,7 +3,7 @@ import os
 
 import pytest
 
-pytestmark = [pytest.mark.spec("SPEC-001"), pytest.mark.pending]
+pytestmark = [pytest.mark.spec("SPEC-001")]
 
 
 VIEWPORTS = {"desktop": {"width": 1366, "height": 900}, "phone": {"width": 375, "height": 812}}
@@ -46,6 +46,7 @@ def test_req029_device_token_cannot_open_console(base_url):
 
 
 @pytest.mark.req("REQ-029")
+@pytest.mark.pending  # SPEC-001-PHASE-06
 def test_req029_add_edit_delete_channel(page, admin):
     """[REQ-029][SPEC-001] Add, rename and delete a channel from the console."""
     _login(page)
@@ -66,6 +67,7 @@ def test_req029_add_edit_delete_channel(page, admin):
 
 
 @pytest.mark.req("REQ-029")
+@pytest.mark.pending  # SPEC-001-PHASE-06
 def test_req029_invalid_channel_shows_error(page):
     """[REQ-029][SPEC-001] Duplicate channel number is refused with a field message."""
     _login(page)
@@ -77,6 +79,7 @@ def test_req029_invalid_channel_shows_error(page):
 
 
 @pytest.mark.req("REQ-029")
+@pytest.mark.pending  # SPEC-001-PHASE-06
 def test_req029_content_search_and_bulk_category(page, admin):
     """[REQ-029][SPEC-001] Search content and assign a category to several items."""
     admin("POST", "/v1/admin/categories", json={"category_name": "acceptance-console"})
@@ -96,10 +99,13 @@ def test_req029_content_search_and_bulk_category(page, admin):
 
 
 @pytest.mark.req("REQ-029")
-@pytest.mark.parametrize("link, heading", [("Commercials", "Commercial types"), ("Devices", "Devices"),
-                                           ("Sync", "Sync runs")])
+@pytest.mark.parametrize("link, heading", [
+    pytest.param("Commercials", "Commercial types", marks=pytest.mark.pending(reason="SPEC-001-PHASE-06")),
+    ("Devices", "Devices"),
+    pytest.param("Sync", "Sync runs", marks=pytest.mark.pending(reason="SPEC-001-PHASE-06"))])
 def test_req029_other_pages(page, link, heading):
     """[REQ-029][SPEC-001] Commercials, devices and sync pages are reachable and load."""
+    from playwright.sync_api import expect
     _login(page)
     page.get_by_role("link", name=link).click()
-    assert page.get_by_role("heading", name=heading).is_visible()
+    expect(page.get_by_role("heading", name=heading)).to_be_visible()  # waits for the page to render

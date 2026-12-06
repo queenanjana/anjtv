@@ -24,6 +24,7 @@ from collections.abc import Callable
 
 PACKAGE = "app.anjtv.tv"
 ACTIVITY = f"{PACKAGE}/.MainActivity"
+CLEAR_FIELD_KEYS = 120  # longer than any backend address
 STATE_PREFIX = "anjtv."
 POLL_S = 0.5
 TUNE_TIMEOUT_S = 8
@@ -51,6 +52,10 @@ class TvDriver:
                 key, _, value = line[len(STATE_PREFIX):].partition("=")
                 found[key] = value
         return found
+
+    def _shown(self) -> dict[str, str]:
+        """The state for failure messages, without the debug build's token, so logs stay shareable."""
+        return {key: value for key, value in self.state().items() if key != "debug_token"}
 
     def _wait_until(self, check: Callable[[dict[str, str]], bool], timeout_s: float) -> dict[str, str] | None:
         deadline = time.monotonic() + timeout_s
@@ -82,7 +87,7 @@ class TvDriver:
         if current.get("screen") == "Setup":
             self.enter_backend_address(self.backend_url)
             self._pair(self.read_pairing_code())
-        assert self.wait_for_screen("LiveTv", timeout_s=30), f"app did not reach live TV: {self.state()}"
+        assert self.wait_for_screen("LiveTv", timeout_s=30), f"app did not reach live TV: {self._shown()}"
 
     # --- input --------------------------------------------------------------------------
     def press(self, key: str, times: int = 1) -> None:
@@ -90,16 +95,22 @@ class TvDriver:
             self._shell("input", "keyevent", f"KEYCODE_{key}")
 
     def tune(self, channel: int) -> None:
+        # Already there: typing the number anyway would leave it pending in the app's 2-second
+        # digit entry, and the test's next digit would join it (REQ-018: "3" then "3" tunes 33).
+        if self.current_channel() == channel:
+            return
         for digit in str(channel):
             self.press(digit)
         assert self._wait_until(lambda s: s.get("channel") == str(channel), TUNE_TIMEOUT_S), \
-            f"channel {channel} did not tune: {self.state()}"
+            f"channel {channel} did not tune: {self._shown()}"
 
     def wait(self, seconds: float) -> None:
         time.sleep(seconds)
 
     def enter_backend_address(self, url: str) -> None:
         assert self.wait_for_screen("Setup", timeout_s=15)
+        # the field keeps the last address after a failed attempt: clear it, don't append
+        self._shell("input", "keyevent", "KEYCODE_MOVE_END", *["KEYCODE_DEL"] * CLEAR_FIELD_KEYS)
         self._shell("input", "text", shlex.quote(url))
         self.press("ENTER")
 
@@ -113,7 +124,7 @@ class TvDriver:
 
     def read_pairing_code(self) -> str:
         current = self._wait_until(lambda s: bool(s.get("pairing_code")), 20)
-        assert current, f"no pairing code shown: {self.state()}"
+        assert current, f"no pairing code shown: {self._shown()}"
         return current["pairing_code"]
 
     def current_channel(self) -> int | None:

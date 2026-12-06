@@ -33,6 +33,14 @@ class LivePlaylistTest {
     }
 
     @Test
+    fun currentClipEndsOnTheBackendClockWhenTheDeviceClockIsSlow() {
+        val clock = app.anjtv.tv.data.ServerClock { Instant.parse("2026-12-06T19:10:00.000Z") } // an hour slow
+        clock.observe("Sun, 06 Dec 2026 20:11:00 GMT")
+        val first = LivePlaylist.clips(nowPlaying, "http://x:4242/", clock.now()).first()
+        assertEquals(660_000L + 660_000L, first.endMs) // not 71 minutes on
+    }
+
+    @Test
     fun refreshOnlyAppendsSegmentsNotQueued() {
         val clips = LivePlaylist.clips(nowPlaying, "http://x:4242/", Instant.parse("2026-12-06T20:11:00.000Z"))
         val queued = clips.take(2).map { it.key }

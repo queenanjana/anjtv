@@ -1,0 +1,9 @@
+# Staging-only empty channel (REQ-007; SPEC-001): a Plex collection the fake Plex seed library
+# (fake_plex/seed.json) doesn't have, so the channel matches nothing and must stay listed off air.
+# scripts/dev/acceptance.sh adds it to the staging line-up when it's missing.
+
+[[channels]]
+number = 93
+name = "Acceptance Empty"
+plex = { collection = "anjtv: Acceptance Empty" }
+commercials = false

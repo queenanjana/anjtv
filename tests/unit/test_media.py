@@ -92,3 +92,18 @@ def test_rescan_is_throttled(tmp_path):
 def test_needs_device_token(setup):
     client, _ = setup
     assert client.get(f"/v1/media/{'a' * 24}", headers={"Authorization": ""}).status_code == 401
+
+
+@pytest.mark.req("REQ-015")
+def test_catalogue_entries_found_through_a_symlinked_catalog(tmp_path):
+    """In a release, catalog/ links into the state folder; schedules use the resolved path."""
+    state = tmp_path / "state" / "catalog" / "ch002" / "content"
+    state.mkdir(parents=True)
+    (state / "show.mp4").write_bytes(b"x")
+    release = tmp_path / "release"
+    release.mkdir()
+    (release / "catalog").symlink_to(tmp_path / "state" / "catalog")
+    library = media_library.MediaLibrary(release / "catalog", ())
+    resolved = (tmp_path / "state" / "catalog" / "ch002" / "content" / "show.mp4").resolve()
+    assert library.path_for(media_id(str(resolved)), now=0) == str(resolved)
+    assert library.path_for(media_id(str(release / "catalog" / "ch002" / "content" / "show.mp4")), now=0)
