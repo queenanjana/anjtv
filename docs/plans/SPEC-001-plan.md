@@ -22,6 +22,7 @@
   6. **PHASE-07: remote access** over the tailnet, plus optional mTLS. Only after the app works on the LAN.
 - No feature flags are needed: every phase has a real user-visible split.
 - New dependencies are the ones approved with the spec: `plexapi`, Compose for TV, Media3, and Retrofit (chosen over Ktor; see Risks). Test-only tools (Playwright, an adb driver) are added as dev dependencies when needed.
+- **Every phase is tried locally first:** before a phase PR opens, `scripts/deploy.sh local <phase branch>` and `make acceptance TARGET=local` must pass. Then the same on staging, then `scripts/deploy.sh prod <tag>` after the merge. Commands are in *Local deployment* below.
 - Acceptance tests already exist (pending) from the spec PR. Each use case's tasks remove the pending markers for the tests listed in its criteria.
 
 ```
@@ -38,7 +39,7 @@ PHASE-01 ─┬─ PHASE-02
 - Branch: `spec-001/phase-01-folder-channels`
 - Depends on: none
 - User-visible result: on the dev LXC (and production), `anjtv-build` turns `config/anjtv.toml` into five channels fed from media folders. They have gapless 7-day schedules and per-channel seasonality, and you can watch them through FS42's existing web console and player. Secrets and media paths come from `/etc/anjtv/anjtv.env`, and everything is stored in one SQLite file.
-- Delivers: REQ-001, REQ-002, REQ-003, REQ-007, REQ-008, REQ-025 (criteria 1–2), REQ-026 (criteria 1–2), REQ-027
+- Delivers (incl. deployment, SPEC-001-UC-030): REQ-001, REQ-002, REQ-003, REQ-007, REQ-008, REQ-025 (criteria 1–2), REQ-026 (criteria 1–2), REQ-027
 
 #### SPEC-001-UC-001: Run the FS42 fork as the anjtv backend
 - As the admin, I want anjtv to be a fork of FieldStation42 that still runs FS42's console and API, so that I get its scheduler and can pull upstream fixes.
@@ -56,7 +57,6 @@ PHASE-01 ─┬─ PHASE-02
 |---|---|---|---|
 | SPEC-001-UC-001-T01 | Merge FS42 upstream history into the repo, add `upstream` remote notes, keep LICENSE | none | upstream code (size exception: a vendored merge can't be split) |
 | SPEC-001-UC-001-T02 | `anjtv/` package skeleton, `pyproject.toml` entry points, pytest config (`testpaths`, exclude `tests/retired/`), CI job for unit + acceptance tests | T01 (stacked) | ~200 |
-| SPEC-001-UC-001-T03 | Dev environment scripts (Lima + Incus LXC from `docs/dev/local-dev-mac.md`), acceptance env bootstrap (`ACCEPTANCE_*`) | T02 (stacked) | ~200 |
 
 #### SPEC-001-UC-002: Keep secrets and settings in anjtv.env
 - As the admin, I want all secrets and media paths in `/etc/anjtv/anjtv.env`, so that nothing sensitive is in the repo and the service runs as a non-root user.
@@ -66,8 +66,7 @@ PHASE-01 ─┬─ PHASE-02
 | # | Given | When | Then | Tests |
 |---|---|---|---|---|
 | 1 | a required variable is missing | any CLI or the service starts | it exits non-zero naming the variable | `platform/test_secrets.py::test_req003_missing_variable_named` |
-| 2 | a production install | `/etc/anjtv/anjtv.env` is checked | it is `root:anjtv` mode 640 | `platform/test_secrets.py::test_req003_env_file_permissions` |
-| 3 | the systemd service | it starts | it runs as `anjtv` with `EnvironmentFile=/etc/anjtv/anjtv.env` | `platform/test_secrets.py::test_req003_service_loads_env_file_as_anjtv_user` |
+| 2–3 | (env file permissions and the systemd service: see SPEC-001-UC-030) | | | |
 | 4 | a CLI | it runs with `--env-file PATH` or `--no-env-file` | it loads that file, or none | `platform/test_secrets.py::test_req003_cli_env_file_option` |
 | 5 | secrets are set | logs and error responses are produced | no secret value appears | `platform/test_secrets.py::test_req003_secrets_never_printed` |
 | 6 | the repo | tracked files are scanned | no secret values exist, and `.env.example` lists every variable empty | `platform/test_secrets.py::test_req003_repo_has_no_secrets_and_documents_them` |
@@ -78,7 +77,7 @@ PHASE-01 ─┬─ PHASE-02
 | Task | Summary | Depends on | Est. lines |
 |---|---|---|---|
 | SPEC-001-UC-002-T01 | Settings module: env-file loading (`--env-file`/`--no-env-file`), required-variable errors, secret redaction in logs/errors, `.env.example` | UC-001-T02 | ~250 |
-| SPEC-001-UC-002-T02 | Override FS42's `api_key` from `ANJTV_API_KEY`; systemd units (`User=anjtv`, `EnvironmentFile=`); install script creating the user, `/etc/anjtv` and `/var/lib/anjtv` with the right owners | T01 (stacked) | ~200 |
+| SPEC-001-UC-002-T02 | Override FS42's `api_key` from `ANJTV_API_KEY` at startup | T01 (stacked) | ~100 |
 
 #### SPEC-001-UC-003: One SQLite database
 - As the admin, I want FS42's and anjtv's data in one SQLite file at `ANJTV_DB_PATH`, so that backup is one file.
@@ -153,6 +152,27 @@ PHASE-01 ─┬─ PHASE-02
 | Task | Summary | Depends on | Est. lines |
 |---|---|---|---|
 | SPEC-001-UC-006-T01 | `enabled`, `availability` windows, `when_inactive` and `ANJTV_LOCAL_TIMEZONE` in the build and channel status | UC-005-T01 | ~250 |
+
+#### SPEC-001-UC-030: Deploy to an LXC and run the tests there
+- As the admin, I want one command to create a local LXC on my MacBook, one to deploy any branch to it (or to staging or production), and one to run the acceptance tests against it, so that every phase is tried locally before production.
+- Requirements: REQ-003 (criteria 2–3), REQ-001 (criterion 1, on a deployed container)
+- Acceptance criteria:
+
+| # | Given | When | Then | Tests |
+|---|---|---|---|---|
+| 1 | a Mac with the tools below and no VM | `scripts/dev/create-lxc.sh` then `scripts/deploy.sh local` run | the backend answers on `http://127.0.0.1:4242` | `platform/test_fs42_baseline.py::test_req001_fs42_console_and_api_served` |
+| 2 | a deployed container | `/etc/anjtv/anjtv.env` is checked | it is `root:anjtv` mode 640 | `platform/test_secrets.py::test_req003_env_file_permissions` |
+| 3 | a deployed container | the service starts | it runs as `anjtv` with `EnvironmentFile=/etc/anjtv/anjtv.env` | `platform/test_secrets.py::test_req003_service_loads_env_file_as_anjtv_user` |
+
+- Tasks:
+
+| Task | Summary | Depends on | Est. lines |
+|---|---|---|---|
+| SPEC-001-UC-030-T01 | `scripts/dev/create-lxc.sh`: Lima VM + Incus container, media mount, port 4242 proxy, `clean` snapshot (steps in *Local deployment* below) | UC-001-T02 | ~150 |
+| SPEC-001-UC-030-T02 | `scripts/install.sh` (runs inside the container): Debian packages, `anjtv` user, `/etc/anjtv` + `/var/lib/anjtv`, env file from `.env.example` if missing, venv, migrations, systemd units and timers, health check | UC-002-T01 | ~250 |
+| SPEC-001-UC-030-T03 | `scripts/deploy.sh <local\|staging\|prod> [git-ref]`: ships `git archive` of the ref into `/opt/anjtv/releases/<sha>`, backs up `anjtv.db`, runs `install.sh`, switches `current`, restarts; `--rollback` | T02 (stacked) | ~200 |
+| SPEC-001-UC-030-T04 | `make acceptance TARGET=<local\|staging>`: loads `~/.config/anjtv/acceptance-<target>.env`, pairs a test device (`scripts/dev/pair-test-device.sh`), runs `pytest tests/acceptance`; `tests/requirements.txt` | T03 (stacked) | ~150 |
+| SPEC-001-UC-030-T05 | `scripts/proxmox/create-lxc.sh` (`pct create`, read-only media mount points, UID mapping) and `docs/deployment.md` (local, staging, production, upgrade, backup, rollback); update `docs/dev/local-dev-mac.md` to link to it | T03 | ~250 |
 
 ### SPEC-001-PHASE-02: Commercials by folder
 - Branch: `spec-001/phase-02-commercials`
@@ -591,12 +611,101 @@ PHASE-01 ─┬─ PHASE-02
 | SPEC-001-UC-029-T01 | mTLS listener on `ANJTV_MTLS_ADDRESS` requiring CA-signed client certs (with CRL) | none | ~250 |
 | SPEC-001-UC-029-T02 | `anjtv-device-cert issue/revoke` CLI | T01 (stacked) | ~300 |
 
+## Local deployment (MacBook)
+What SPEC-001-UC-030 builds, as exact commands. Steps 1–2 are done once by hand. `create-lxc.sh` runs steps 3–5, and they are listed so each one can be checked or run manually. `docs/deployment.md` (UC-030-T05) will hold the final, tested version.
+
+**1. Install the tools on the Mac (once)**
+```bash
+# Homebrew (skip if `brew --version` works)
+/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+
+brew install lima git uv ffmpeg      # VM manager, git, Python env + test runner, test clips
+limactl --version                    # expect 2.x
+
+# Needed from PHASE-04 (TV app):
+brew install --cask android-studio android-platform-tools   # emulator + Google TV images, adb
+```
+
+**2. Repo and a sample media folder (once)**
+```bash
+cd ~/Anjana/programming/github-repos/queenanjana/anjtv && git pull
+mkdir -p ~/anjtv-media/{shows,movies,commercials}
+chmod -R a+rX ~/anjtv-media          # the unprivileged container reads it as "other"
+```
+
+**3. Create the Lima VM (Debian 13) with the media folder shared read-only**
+```bash
+limactl start --name=anjtv-host --cpus=4 --memory=6 --disk=60 \
+  --mount ~/anjtv-media \
+  --set '.portForwards += [{"guestPort": 4242, "hostIP": "0.0.0.0"}]' \
+  --tty=false template:debian-13
+```
+- `hostIP 0.0.0.0` lets a real Google TV on the LAN reach `http://<mac-ip>:4242`. macOS may ask to allow incoming connections.
+
+**4. Install Incus in the VM and create the container**
+```bash
+limactl shell anjtv-host sudo apt-get update
+limactl shell anjtv-host sudo apt-get install -y incus
+limactl shell anjtv-host sudo incus admin init --minimal
+limactl shell anjtv-host sudo incus launch images:debian/13 anjtv
+```
+
+**5. Media, port and a clean snapshot**
+```bash
+limactl shell anjtv-host sudo incus config device add anjtv media disk \
+  source="$HOME/anjtv-media" path=/media readonly=true
+limactl shell anjtv-host sudo incus config device add anjtv api proxy \
+  listen=tcp:0.0.0.0:4242 connect=tcp:127.0.0.1:4242
+limactl shell anjtv-host sudo incus snapshot create anjtv clean
+```
+- No `shift=true`: Lima shares folders over virtiofs, which doesn't support Incus ID-mapped mounts. Read-only media works without it, as long as the files are world-readable (step 2).
+- The code isn't mounted. `deploy.sh` copies a git snapshot into the container, the same way it deploys to production.
+
+**6. Deploy (every time)**
+```bash
+scripts/deploy.sh local                      # current HEAD
+scripts/deploy.sh local spec-001/phase-01-folder-channels
+# first deploy only: fill in secrets and media paths, then deploy again
+limactl shell anjtv-host sudo incus exec anjtv -- nano /etc/anjtv/anjtv.env
+curl -fsS http://127.0.0.1:4242/ >/dev/null && echo up
+```
+
+**7. Run the acceptance tests against it**
+```bash
+mkdir -p ~/.config/anjtv
+cat > ~/.config/anjtv/acceptance-local.env <<'CONF'
+ACCEPTANCE_BASE_URL=http://127.0.0.1:4242
+ACCEPTANCE_CLI=limactl shell anjtv-host sudo incus exec anjtv --
+ACCEPTANCE_CONFIG_DIR=/var/tmp/anjtv-acceptance
+ACCEPTANCE_MEDIA_DIR=/var/tmp/anjtv-acceptance/media
+ACCEPTANCE_ADMIN_KEY=          # same value as ANJTV_API_KEY in the container
+ACCEPTANCE_WEBHOOK_SECRET=     # same value as ANJTV_WEBHOOK_SECRET
+CONF
+chmod 600 ~/.config/anjtv/acceptance-local.env   # outside the repo, so it's never committed
+
+make acceptance TARGET=local     # pairs a test device, then: uv run pytest tests/acceptance
+```
+
+**8. Reset or remove**
+```bash
+limactl shell anjtv-host sudo incus snapshot restore anjtv clean   # back to a clean container
+limactl stop anjtv-host                                            # free the Mac's memory
+limactl delete anjtv-host                                          # remove everything
+```
+
+**TV app (PHASE-04 on):** in Android Studio's Device Manager, create a "Television" (Google TV) emulator. The backend URL there is `http://10.0.2.2:4242`. On a real Google TV, turn on developer options and network debugging, then run `adb connect <tv-ip>` and use `http://<mac-ip>:4242`.
+
+## Production deployment (Proxmox)
+- Once: `scripts/proxmox/create-lxc.sh`, run as root on the Proxmox host over SSH. It creates the Debian 13 LXC with `pct create`, adds read-only media mount points (`mp0: <host path>,mp=/mnt/media,ro=1`) and UID mapping. From PHASE-07 it also adds `/dev/net/tun`.
+- Each release: tag the phase merge (`v0.1.0` for PHASE-01, and so on), then run `scripts/deploy.sh prod v0.1.0` from the Mac. It connects to the container over SSH on the LAN, backs up `anjtv.db`, installs the release and restarts the service.
+- Rollback: `scripts/deploy.sh prod --rollback` switches back to the previous release and restores its database backup.
+
 ## Coverage
 | Spec requirement | Use cases |
 |---|---|
-| REQ-001 | SPEC-001-UC-001 |
+| REQ-001 | SPEC-001-UC-001, SPEC-001-UC-030 (criterion 1, deployed) |
 | REQ-002 | SPEC-001-UC-004 |
-| REQ-003 | SPEC-001-UC-002 |
+| REQ-003 | SPEC-001-UC-002, SPEC-001-UC-030 (criteria 2–3) |
 | REQ-004 | SPEC-001-UC-012 (criteria 1, 2, 4), SPEC-001-UC-011 (criterion 3) |
 | REQ-005 | SPEC-001-UC-010 |
 | REQ-006 | SPEC-001-UC-011 |
@@ -630,7 +739,6 @@ PHASE-01 ─┬─ PHASE-02
 |---|---|---|---|---|
 | PHASE-01 | UC-001 | T01 | | Not started |
 | PHASE-01 | UC-001 | T02 | | Not started |
-| PHASE-01 | UC-001 | T03 | | Not started |
 | PHASE-01 | UC-002 | T01 | | Not started |
 | PHASE-01 | UC-002 | T02 | | Not started |
 | PHASE-01 | UC-003 | T01 | | Not started |
@@ -640,6 +748,11 @@ PHASE-01 ─┬─ PHASE-02
 | PHASE-01 | UC-004 | T04 | | Not started |
 | PHASE-01 | UC-005 | T01 | | Not started |
 | PHASE-01 | UC-006 | T01 | | Not started |
+| PHASE-01 | UC-030 | T01 | | Not started |
+| PHASE-01 | UC-030 | T02 | | Not started |
+| PHASE-01 | UC-030 | T03 | | Not started |
+| PHASE-01 | UC-030 | T04 | | Not started |
+| PHASE-01 | UC-030 | T05 | | Not started |
 | PHASE-02 | UC-007 | T01 | | Blocked |
 | PHASE-02 | UC-008 | T01 | | Blocked |
 | PHASE-02 | UC-008 | T02 | | Blocked |
@@ -687,7 +800,8 @@ PHASE-01 ─┬─ PHASE-02
 - **Plex in acceptance tests:** decided in UC-010-T01. It will use either a throwaway Plex Media Server container with a tiny test library, or a recorded fake Plex HTTP server. Acceptance tests stay black-box either way; only the Plex side is a fixture.
 - **TV app test driver:** Maestro or UI Automator, decided in UC-018-T02 after a quick trial on an emulator.
 - **HTTP client:** the plan uses Retrofit. The spec allowed Ktor or Retrofit; Retrofit is the more common choice on Android TV and needs no coroutine engine setup.
-- **Where acceptance tests run:** the dev LXC (Lima + Incus) on the MacBook, and the production-like LXC on Proxmox before each phase merges. Where long runs go will be confirmed with Anjana at the first full run.
+- **Staging (open question):** the testing rules call for a production-like staging environment. I recommend a second Proxmox LXC (`anjtv-staging`, x86 like production) created with the same script. The alternative is to treat the local LXC as staging. Both `deploy.sh` and `make acceptance` take `staging` as a target either way.
+- **Lima specifics:** the `--set` port-forward and `template:debian-13` syntax are for Lima 2.x. UC-030-T01 confirms every command on your Mac and corrects `docs/deployment.md` if needed.
 - **ARM64 dev vs x86-64 prod:** run the full regression suite on the Proxmox LXC before each phase PR.
 - **Major-change reviews** (Anjana reviews herself, or decides an agent review is enough): UC-003-T01 (database), UC-012-T01 (auth), UC-013-T01 (pairing), UC-024-T01 (category tables), and the first TV app screens (UC-018-T04, UC-019-T01).
 
