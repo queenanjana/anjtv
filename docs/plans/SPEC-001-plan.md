@@ -689,10 +689,10 @@ The tested commands are in [`docs/deployment.md`](../deployment.md) (UC-030-T05)
 | PHASE-04 | UC-016 | T01 | | Not started |
 | PHASE-04 | UC-016 | T02 | | Not started |
 | PHASE-04 | UC-016 | T03 | | Not started |
-| PHASE-04 | UC-017 | T01 | | Not started |
-| PHASE-04 | UC-018 | T01 | | Not started |
-| PHASE-04 | UC-018 | T02 | | Not started |
-| PHASE-04 | UC-018 | T03 | | Not started |
+| PHASE-04 | UC-017 | T01 | #29 | Merged to phase |
+| PHASE-04 | UC-018 | T01 | #32 | Merged to phase |
+| PHASE-04 | UC-018 | T02 | #44 | Merged to phase |
+| PHASE-04 | UC-018 | T03 | #46 | Merged to phase |
 | PHASE-04 | UC-018 | T04 | | Not started |
 | PHASE-04 | UC-019 | T01 | | Not started |
 | PHASE-04 | UC-019 | T02 | | Not started |
