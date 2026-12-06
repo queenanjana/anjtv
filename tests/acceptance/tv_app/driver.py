@@ -95,6 +95,10 @@ class TvDriver:
             self._shell("input", "keyevent", f"KEYCODE_{key}")
 
     def tune(self, channel: int) -> None:
+        # Already there: typing the number anyway would leave it pending in the app's 2-second
+        # digit entry, and the test's next digit would join it (REQ-018: "3" then "3" tunes 33).
+        if self.current_channel() == channel:
+            return
         for digit in str(channel):
             self.press(digit)
         assert self._wait_until(lambda s: s.get("channel") == str(channel), TUNE_TIMEOUT_S), \
