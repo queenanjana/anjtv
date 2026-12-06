@@ -85,7 +85,6 @@ def test_req029_invalid_channel_shows_error(page, admin):
 
 
 @pytest.mark.req("REQ-029")
-@pytest.mark.pending  # SPEC-001-PHASE-06
 def test_req029_content_search_and_bulk_category(page, admin):
     """[REQ-029][SPEC-001] Search content and assign a category to several items."""
     admin("POST", "/v1/admin/categories", json={"category_name": "acceptance-console"})
