@@ -33,6 +33,7 @@ class MediaItem:
     collections: tuple[str, ...] = ()
     labels: tuple[str, ...] = ()
     genres: tuple[str, ...] = ()
+    categories: tuple[str, ...] = ()  # anjtv categories (REQ-028), read with the item, never synced
 
     def summary_dict(self) -> dict:
         """The fields `anjtv-sync --json` reports per item."""
@@ -49,7 +50,7 @@ def _row(item: MediaItem) -> tuple:
             item.year, item.summary, item.duration_ms, item.local_path, item.media_type, item.library, tags)
 
 
-def _item(row: sqlite3.Row) -> MediaItem:
+def _item(row: sqlite3.Row, categories: dict[str, tuple[str, ...]]) -> MediaItem:
     tags = json.loads(row["tags"] or "{}")
     return MediaItem(
         rating_key=row["plex_rating_key"], media_type=row["media_type"], library=row["library"],
@@ -57,13 +58,17 @@ def _item(row: sqlite3.Row) -> MediaItem:
         episode_number=row["episode_number"], year=row["year"], summary=row["summary"] or "",
         duration_ms=row["duration_ms"], local_path=row["local_path"],
         collections=tuple(tags.get("collections", ())), labels=tuple(tags.get("labels", ())),
-        genres=tuple(tags.get("genres", ())))
+        genres=tuple(tags.get("genres", ())), categories=categories.get(row["plex_rating_key"], ()))
 
 
 def load_all(connection: sqlite3.Connection) -> list[MediaItem]:
+    """Every stored item with its anjtv categories."""
+    from anjtv.categories import store as categories
+
+    assigned = categories.by_rating_key(connection)
     rows = connection.execute(f"SELECT {', '.join(COLUMNS)} FROM anjtv_media_items "
                               "ORDER BY show_title, season_number, episode_number, title").fetchall()
-    return [_item(row) for row in rows]
+    return [_item(row, assigned) for row in rows]
 
 
 def replace_all(connection: sqlite3.Connection, items: Iterable[MediaItem]) -> None:

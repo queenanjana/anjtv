@@ -2,9 +2,10 @@
 
 A channel's `plex.library` limits the items to that library. Within it, an item is included when
 it matches any include rule: a collection, label, genre, the year range, an exact title, a title
-pattern, or a file under one of the channel's folders. A library with no other rule includes all
-of it. `exclude_title_patterns` (and the test-only excluded titles) remove items again. Titles
-and patterns are case-insensitive and match the show title for episodes, the title for movies.
+pattern, a file under one of the channel's folders, or an anjtv category (REQ-028). A library with
+no other rule includes all of it. `exclude_title_patterns`, `exclude_categories` (and the test-only
+excluded titles) remove items again. Titles and patterns are case-insensitive and match the show
+title for episodes, the title for movies.
 """
 from __future__ import annotations
 
@@ -49,7 +50,12 @@ def _in_folders(path: str | None, folders: tuple[str, ...]) -> bool:
 
 def has_plex_rules(channel: Channel) -> bool:
     """Whether the channel takes anything from Plex at all."""
-    return bool(channel.plex) or bool(channel.title_patterns)
+    return bool(channel.plex) or bool(channel.title_patterns) or bool(channel.categories)
+
+
+def _categories(item: Item) -> set[str]:
+    # Items fresh from Plex carry no anjtv categories; stored ones do (media_items.load_all).
+    return set(getattr(item, "categories", ()))
 
 
 def _included(channel: Channel, item: Item, local_path: str | None) -> bool:
@@ -64,10 +70,12 @@ def _included(channel: Channel, item: Item, local_path: str | None) -> bool:
         display_title(item).lower() in _lower(plex.get("titles", [])),
         _any_pattern(display_title(item), channel.title_patterns),
         _in_folders(local_path, channel.folders),
+        bool(set(channel.categories) & _categories(item)),
     ]
     if any(rules):
         return True
-    only_library = "library" in plex and not (collections or years or channel.title_patterns or any(
+    only_library = "library" in plex and not (collections or years or channel.title_patterns
+                                              or channel.categories or any(
         plex.get(key) for key in ("labels", "genres", "titles")))
     return only_library
 
@@ -82,6 +90,8 @@ def matches(channel: Channel, item: Item, local_path: str | None = None,
     if not _included(channel, item, local_path):
         return False
     if _any_pattern(display_title(item), channel.exclude_title_patterns):
+        return False
+    if set(channel.exclude_categories) & _categories(item):
         return False
     excluded = _lower(excluded_titles)
     return not (item.title.lower() in excluded or display_title(item).lower() in excluded)

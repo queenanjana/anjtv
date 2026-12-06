@@ -108,6 +108,7 @@ def sync(client: PlexClient, excluded_titles: tuple[str, ...] = ()) -> dict[str,
     with db.connect() as connection:
         previous = media_items.load_all(connection)
         media_items.replace_all(connection, usable)
+        usable = media_items.load_all(connection)  # with their anjtv categories (REQ-028)
     statuses = build.build(channels, build.LIVE_CONFS, 7, run_fs42=True, plex_items=usable,
                            excluded_titles=excluded_titles)
     reports = []

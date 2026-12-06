@@ -95,3 +95,39 @@ def test_migration_adds_rule_columns_to_media_items(tmp_path):
     with db.connect(path) as connection:
         columns = {row[1] for row in connection.execute("PRAGMA table_info(anjtv_media_items)")}
     assert {"media_type", "library", "tags"} <= columns
+
+
+def stored(title, categories=(), library="Movies"):
+    from anjtv.plex.media_items import MediaItem
+    return MediaItem(rating_key=title, media_type="movie", library=library, title=title, show_title=None,
+                     season_number=None, episode_number=None, year=None, summary="", duration_ms=None,
+                     local_path=f"/m/{title}.mp4", categories=categories)
+
+
+@pytest.mark.req("REQ-028")
+def test_categories_include_alongside_plex_rules_and_exclude_categories_remove():
+    xmas = channel(categories=("xmas",), plex={"collection": "anjtv: Xmas"})
+    assert rules.matches(xmas, stored("Elf", ("xmas",)))
+    assert not rules.matches(xmas, stored("Heat"))
+    only_categories = channel(categories=("xmas",))
+    assert rules.has_plex_rules(only_categories) and rules.matches(only_categories, stored("Elf", ("xmas",)))
+    library_and_category = channel(plex={"library": "Movies"}, categories=("xmas",))
+    assert not rules.matches(library_and_category, stored("Heat"))  # the category narrows the library
+    excluding = channel(plex={"library": "Movies"}, exclude_categories=("not-xmas",))
+    assert rules.matches(excluding, stored("Elf"))
+    assert not rules.matches(excluding, stored("Die Hard", ("not-xmas",)))
+    assert not rules.matches(channel(categories=("xmas",)), item())  # fresh Plex items have no categories
+
+
+@pytest.mark.req("REQ-028")
+def test_stored_items_load_with_their_categories(tmp_path, monkeypatch):
+    from anjtv.categories import store
+    from anjtv.plex import media_items
+    monkeypatch.setenv("ANJTV_DB_PATH", str(tmp_path / "anjtv.db"))
+    db.migrate()
+    with db.connect() as connection:
+        media_items.replace_all(connection, [stored("Elf"), stored("Heat")])
+        store.create(connection, "xmas")
+        elf_id = connection.execute("SELECT media_item_id FROM anjtv_media_items WHERE title = 'Elf'").fetchone()[0]
+        store.assign(connection, [elf_id], ["xmas"], [])
+        assert {i.title: i.categories for i in media_items.load_all(connection)} == {"Elf": ("xmas",), "Heat": ()}
