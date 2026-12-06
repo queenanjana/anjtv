@@ -59,6 +59,7 @@ BRANCH_SPEC_RE = re.compile(r"(?:^|/)spec[-_]?0*(\d+)(?![0-9])", re.I)  # spec-0
 SUBJECT_SPEC_RE = re.compile(r"^\s*SPEC[-_]?0*(\d+)(?![0-9])", re.I)  # SPEC-003: ..., SPEC-003-UC-001-T01: ...
 REQ_RE = re.compile(r"\bREQ[-_]?0*(\d+)", re.I)  # REQ-031, REQ_031, REQ031
 SPEC_ID_RE = re.compile(r"SPEC[-_]?0*(\d+)", re.I)
+PENDING_RE = re.compile(r"mark\.pending\b|@pending\b|SPEC[-_]?\d+ not implemented", re.I)  # REQ-026
 TEST_FILE_RE = re.compile(r"(^|/)(test_[^/]+\.py|[^/]+_test\.[^/]+|[^/]+\.(test|spec)\.[^/]+|[^/]+\.t)$")
 MAX_LISTED = 10
 CONFIG_PATHS = (  # later files override earlier ones, key by key
@@ -380,7 +381,25 @@ def regression_problem(root: Path, base: str, old: str, new: str, authorized: di
     return None
 
 
-def test_problems(root: Path, base: str | None, specs: list[str], config: dict) -> list[str]:
+def cleared_spec_numbers(root: Path, in_play: list[str], config: dict, ci: bool) -> set[int]:
+    """Specs in play that are Approved with a valid approval and a valid plan or skip (REQ-026)."""
+    cleared = set()
+    for spec in in_play:
+        match = SPEC_ID_RE.search(Path(spec).name)
+        if match and spec_fields(root / spec).get("status", "").lower() == "approved" and \
+                not unapproved_specs(root, [spec], config, ci) and not unplanned_specs(root, [spec], config, ci):
+            cleared.add(int(match.group(1)))
+    return cleared
+
+
+def pending_for_cleared_spec(root: Path, base: str, old: str, cleared: set[int]) -> bool:
+    """True if the base version of a test is pending and names a cleared spec: not yet a regression test."""
+    text = git(root, "show", f"{base}:{old}") or ""
+    return bool(PENDING_RE.search(text)) and bool({int(n) for n in SPEC_ID_RE.findall(text)} & cleared)
+
+
+def test_problems(root: Path, base: str | None, specs: list[str], config: dict,
+                  cleared: set[int] | None = None) -> list[str]:
     acceptance, retired, all_dirs = test_dirs(config)
     in_tests = lambda p: any(p.startswith(d) for d in all_dirs) and TEST_FILE_RE.search(p)
     authorized = authorized_reqs(root, specs)
@@ -404,6 +423,9 @@ def test_problems(root: Path, base: str | None, specs: list[str], config: dict) 
                 problems.append(f"{old}: deleted; move it to {retired} with a change history instead")
         elif code == "R100" and new.startswith(acceptance):
             continue  # pure move within the suite
+        elif code != "A" and new.startswith(acceptance) and cleared and \
+                pending_for_cleared_spec(root, base, old, cleared):
+            continue  # enabling or correcting a pending test of the spec being implemented (REQ-026)
         elif code != "A":
             problem = regression_problem(root, base, old, new, authorized)
             if problem:
@@ -558,10 +580,10 @@ def main(argv: list[str] | None = None) -> int:
     specs = [f for f in files if f.startswith(specs_dir) and f.endswith(".md") and (root / f).is_file()]
 
     messages: dict[str, str] = {}
+    in_play, play_problems = specs_in_play(root, base, specs, specs_dir, ci)
     planned = False  # every spec in play is Approved with an approved plan (or skip)
     if behaviour:
-        in_play, problems = specs_in_play(root, base, specs, specs_dir, ci)
-        problems += unapproved_specs(root, in_play, config, ci)
+        problems = play_problems + unapproved_specs(root, in_play, config, ci)
         if problems:
             messages["spec"] = spec_message(problems, config)
         plan_problems = unplanned_specs(root, in_play, config, ci)
@@ -570,7 +592,8 @@ def main(argv: list[str] | None = None) -> int:
         open_specs = [s for s in in_play if spec_fields(root / s).get("status", "").lower() not in CLOSED_STATUSES]
         planned = bool(open_specs) and not problems and not plan_problems and all(
             spec_fields(root / s).get("status", "").lower() == "approved" for s in open_specs)
-    problems = test_problems(root, base, specs, config)
+    cleared = cleared_spec_numbers(root, in_play, config, ci) if base else set()
+    problems = test_problems(root, base, specs, config, cleared)
     if problems:
         messages["tests"] = tests_message(problems)
     problems = impact_problems(root, specs)

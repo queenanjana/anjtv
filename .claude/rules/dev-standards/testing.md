@@ -54,6 +54,6 @@ tests/
 
 ## Enforcement
 The Stop hook blocks finishing when:
-- an existing acceptance (regression) test is modified or moved without a spec on the branch listing its REQ(s) under `changes`/`retires`, or without that spec's ID in the file's change history;
+- an existing acceptance (regression) test is modified or moved without a spec on the branch listing its REQ(s) under `changes`/`retires`, or without that spec's ID in the file's change history. Exception: a test still pending on the default branch may be enabled and corrected by the implementation of the spec it names, once that spec is Approved with an approved plan (or plan skip);
 - an existing acceptance test is deleted instead of moved to `tests/retired/`;
 - an added or changed test file references no `REQ-NNN`.
