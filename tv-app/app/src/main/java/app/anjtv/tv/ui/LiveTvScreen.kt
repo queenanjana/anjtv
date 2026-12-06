@@ -1,27 +1,77 @@
 package app.anjtv.tv.ui
 
 import androidx.annotation.OptIn
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.tv.material3.Text
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.PlayerView
 import app.anjtv.tv.live.LiveTvController
 
-/** Full-screen live video with no controls, like a cable box (REQ-017). */
+/** Full-screen live video with no controls, like a cable box (REQ-017); channel keys (REQ-018). */
 @OptIn(UnstableApi::class)
 @Composable
 fun LiveTvScreen(live: LiveTvController) {
-    AndroidView(
-        factory = { context ->
-            PlayerView(context).apply {
-                useController = false
-                keepScreenOn = true
-                player = live.player.player
-            }
-        },
-        modifier = Modifier.fillMaxSize().testTag(Screens.LIVE_TV),
-    )
+    val focus = remember { FocusRequester() }
+    Box(
+        Modifier
+            .fillMaxSize()
+            .testTag(Screens.LIVE_TV)
+            .focusRequester(focus)
+            .focusable()
+            .onKeyEvent { event -> event.type == KeyEventType.KeyDown && handleKey(live, event.key) },
+    ) {
+        AndroidView(
+            factory = { context ->
+                PlayerView(context).apply {
+                    useController = false
+                    keepScreenOn = true
+                    isFocusable = false // keys go to the channel handler, not the player
+                    player = live.player.player
+                }
+            },
+            modifier = Modifier.fillMaxSize(),
+        )
+        if (live.typedDigits.isNotEmpty()) {
+            Text(live.typedDigits, color = Color(0xFF33FF66), fontSize = 64.sp, fontFamily = FontFamily.Monospace,
+                modifier = Modifier.align(Alignment.TopEnd).padding(48.dp))
+        }
+    }
+    LaunchedEffect(Unit) { focus.requestFocus() }
+}
+
+private val DIGIT_KEYS = listOf(Key.Zero, Key.One, Key.Two, Key.Three, Key.Four, Key.Five, Key.Six, Key.Seven,
+    Key.Eight, Key.Nine)
+private val NUMPAD_KEYS = listOf(Key.NumPad0, Key.NumPad1, Key.NumPad2, Key.NumPad3, Key.NumPad4, Key.NumPad5,
+    Key.NumPad6, Key.NumPad7, Key.NumPad8, Key.NumPad9)
+
+private fun handleKey(live: LiveTvController, key: Key): Boolean {
+    when (key) {
+        Key.ChannelUp, Key.DirectionUp -> live.step(+1)
+        Key.ChannelDown, Key.DirectionDown -> live.step(-1)
+        in DIGIT_KEYS -> live.digit(DIGIT_KEYS.indexOf(key))
+        in NUMPAD_KEYS -> live.digit(NUMPAD_KEYS.indexOf(key))
+        else -> return false
+    }
+    return true
 }

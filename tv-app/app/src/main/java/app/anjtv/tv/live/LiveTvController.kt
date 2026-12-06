@@ -37,7 +37,12 @@ class LiveTvController(
     var failed by mutableStateOf(false)
         private set
 
+    var typedDigits by mutableStateOf("")
+        private set
+
     private var tuneJob: Job? = null
+    private var digitJob: Job? = null
+    private val digits = DigitEntry()
     private var debugJob: Job? = null
 
     val player = LivePlayer(context, client,
@@ -61,6 +66,22 @@ class LiveTvController(
         val target = channels.firstOrNull { it.number == number } ?: return
         tuneJob?.cancel()
         tuneJob = scope.launch { tuneNow(target) }
+    }
+
+    /** CH+/CH− and D-pad up/down (REQ-018). */
+    fun step(delta: Int) {
+        ChannelKeys.step(channels, channel?.number, delta)?.let(::tune)
+    }
+
+    /** A digit key: tune the typed number after a 2-second pause (REQ-018). */
+    fun digit(value: Int) {
+        typedDigits = digits.add(value)
+        digitJob?.cancel()
+        digitJob = scope.launch {
+            delay(DigitEntry.PAUSE_MS)
+            typedDigits = ""
+            digits.finish()?.let(::tune)
+        }
     }
 
     private suspend fun tuneNow(target: Channel) {
@@ -111,6 +132,7 @@ class LiveTvController(
 
     fun release() {
         tuneJob?.cancel()
+        digitJob?.cancel()
         debugJob?.cancel()
         player.release()
     }
