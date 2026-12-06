@@ -16,7 +16,7 @@ from anjtv.channels.catalog import channel_dir, find_videos
 from anjtv.channels.schema import Channel
 
 COMMERCIALS_TAG = "commercials"
-SEPARATOR = "--"  # link names are <type>--<n>--<file name>, so a play maps back to its type
+SEPARATOR = "--"  # link names are <type>--<file index>-<n>--<file name>, so a play maps back to its type
 
 
 @dataclass
@@ -76,9 +76,10 @@ def build_channel_commercials(channel: Channel, catalog_root: Path,
     shutil.rmtree(staging, ignore_errors=True)
     staging.mkdir(parents=True)
     for name, counts in link_counts(result.weights, types).items():
-        for path, count in zip(types[name], counts):
-            for n in range(count):
-                (staging / f"{name}{SEPARATOR}{n}{SEPARATOR}{path.name}").symlink_to(path.resolve())
+        for index, (path, count) in enumerate(zip(types[name], counts)):
+            for n in range(count):  # the file's index keeps same-named files in subfolders apart
+                link = staging / f"{name}{SEPARATOR}{index}-{n}{SEPARATOR}{path.name}"
+                link.symlink_to(path.resolve())
                 result.link_count += 1
     shutil.rmtree(folder, ignore_errors=True)
     staging.rename(folder)

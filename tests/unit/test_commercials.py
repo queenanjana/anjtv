@@ -95,7 +95,16 @@ def test_rebuild_drops_removed_files_and_types(tmp_path):
     commercials.build_channel_commercials(channel, tmp_path / "catalog", commercials.library(str(root)))
     (root / "80s" / "80s_1.mp4").unlink()
     result = commercials.build_channel_commercials(channel, tmp_path / "catalog", commercials.library(str(root)))
-    assert [p.name for p in result.folder.iterdir()] == ["80s--0--80s_0.mp4"]
+    assert [p.name for p in result.folder.iterdir()] == ["80s--0-0--80s_0.mp4"]
+
+
+@req("REQ-009")
+def test_same_file_name_in_subfolders_of_a_type(tmp_path):
+    root = _library(tmp_path, {"80s": 1})
+    (root / "80s" / "more").mkdir()
+    (root / "80s" / "more" / "80s_0.mp4").write_bytes(b"")
+    result = commercials.build_channel_commercials(Channel(2, "Two"), tmp_path / "c", commercials.library(str(root)))
+    assert result.link_count == 2
 
 
 @req("REQ-010")
