@@ -1,13 +1,18 @@
 # Google TV app (REQ-016 to REQ-020): build the debug APK and run its unit tests and lint.
+# Trimmed to save Actions minutes, like tests.yml: PRs only, plus pushes to main; no duplicate
+# push runs on phase or task branches. A newer push to the same PR cancels the run in progress.
 name: tv-app
 on:
   pull_request:
     paths: ["tv-app/**", ".github/workflows/tv-app.yml"]
   push:
-    branches: [main, "spec-*/**"]
+    branches: [main]
     paths: ["tv-app/**", ".github/workflows/tv-app.yml"]
 permissions:
   contents: read
+concurrency:
+  group: tv-app-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 jobs:
   build:
     name: debug APK, unit tests, lint
