@@ -3,7 +3,7 @@ import json
 
 import pytest
 
-pytestmark = [pytest.mark.spec("SPEC-001"), pytest.mark.pending]
+pytestmark = [pytest.mark.spec("SPEC-001")]
 
 
 
@@ -25,6 +25,7 @@ def test_req025_single_db_with_fs42_and_anjtv_tables(cli):
             "anjtv_devices", "anjtv_device_pairings"} <= tables
 
 
+@pytest.mark.pending  # needs the admin channels API (PHASE-06)
 @pytest.mark.req("REQ-025")
 def test_req025_channels_stored_in_db(cli, admin):
     """[REQ-025][SPEC-001] anjtv_channels matches the line-up the admin API reports."""
@@ -33,6 +34,7 @@ def test_req025_channels_stored_in_db(cli, admin):
     assert [(r["channel_number"], r["name"]) for r in rows] == [(c["channel_number"], c["name"]) for c in listed]
 
 
+@pytest.mark.pending  # needs anjtv-sync (PHASE-03)
 @pytest.mark.req("REQ-025")
 def test_req025_media_metadata_stored(cli):
     """[REQ-025][SPEC-001] Sync stores Plex metadata per item."""
