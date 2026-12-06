@@ -5,7 +5,12 @@ plugins {
 
 android {
     namespace = "app.anjtv.tv"
-    compileSdk = 36
+    compileSdk {
+        // Compose 1.13 needs API 37.1 to compile against; targetSdk stays 36 (runtime behaviour).
+        version = release(37) {
+            minorApiLevel = 1
+        }
+    }
 
     defaultConfig {
         applicationId = "app.anjtv.tv"
