@@ -2,6 +2,13 @@
 
 Newest first. One entry per released phase.
 
+## SPEC-001-PHASE-07: Remote access over the tailnet (2026-12-06)
+- `scripts/tailnet.sh local|prod` puts the container on your tailnet as `tag:anjtv-server` with a one-off auth key (never stored) and serves the backend at `https://<name>.<tailnet>.ts.net` with `tailscale serve` (valid `*.ts.net` certificate). Nothing is port-forwarded.
+- `deploy/tailscale/policy.hujson`: access rules so only `tag:anjtv-client` devices and named friends reach anjtv, on 443 (and 4443 for mTLS). Review before merging it into your tailnet policy: it replaces the default allow-all rule.
+- Proxmox containers get `/dev/net/tun` from `scripts/proxmox/create-lxc.sh`; `tailnet.sh local` adds it to the local container.
+- Behind `tailscale serve`, a device's last-seen address is its tailnet address, not 127.0.0.1.
+- Optional mutual TLS for self-built boxes: set `ANJTV_CLIENT_CA_FILE` and `ANJTV_MTLS_ADDRESS` (`IP:PORT`) and the backend also listens there, requiring a client certificate from the anjtv device CA as well as the device token. `anjtv-device-cert issue <name>` makes a key and certificate; `anjtv-device-cert revoke <name>` takes effect on the next connection, without a restart.
+
 ## SPEC-001-PHASE-06: Manage channels and content in the web console (2026-12-06)
 - Categories: your own tags for Plex items. `GET/POST /v1/admin/categories`, `DELETE /v1/admin/categories/{category_name}` (reports the channels that used it) and `POST /v1/admin/category-assignments` (bulk add/remove, all or nothing). Channels can include `categories` and leave out `exclude_categories`.
 - Channels API (admin key): `GET/POST /v1/admin/channels`, `PATCH/DELETE /v1/admin/channels/{channel_number}`. Invalid definitions get 422 problem details with an `errors` list per field; duplicate numbers get 409. Changes apply at the next build.
