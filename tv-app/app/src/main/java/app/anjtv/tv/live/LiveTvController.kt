@@ -26,6 +26,7 @@ class LiveTvController(
     private val backendUrl: String,
     private val scope: CoroutineScope,
     private val onUnauthorized: () -> Unit,
+    private val onTuned: suspend (Int) -> Unit,
 ) {
     var channels by mutableStateOf<List<Channel>>(emptyList())
         private set
@@ -44,7 +45,7 @@ class LiveTvController(
         onRunningLow = { scope.launch { topUp() } },
         onFailure = { unauthorized -> if (unauthorized) onUnauthorized() else fail() })
 
-    /** Load the line-up and tune `preferred` (or the first channel). */
+    /** Load the line-up and tune `preferred` (the last channel watched), or the first channel. */
     fun start(preferred: Int?) {
         tuneJob?.cancel()
         tuneJob = scope.launch {
@@ -65,6 +66,7 @@ class LiveTvController(
     private suspend fun tuneNow(target: Channel) {
         channel = target
         DebugState["channel"] = target.number.toString()
+        onTuned(target.number) // remembered, so the app reopens on this channel (REQ-017)
         val nowPlaying = call { api.nowPlaying(target.number) } ?: return
         failed = false
         program = nowPlaying.program
