@@ -44,6 +44,7 @@ private val CHANNEL_COLUMN = 280.dp
 private val ROW_HEIGHT = 56.dp
 private val HEADER_HEIGHT = 40.dp
 private const val MARKER_TICK_MS = 30_000L
+private const val WRAP_MINUTES = 60f // narrower cells keep titles to one line, so words don't split
 
 /** The full-screen cable-box Guide (REQ-019); times show in the TV's own time zone. */
 @Composable
@@ -65,16 +66,16 @@ fun GuideScreen(guide: GuideController, clock: () -> Instant) {
             val perMinute = (maxWidth - CHANNEL_COLUMN) / GuideGrid.VISIBLE.toMinutes().toFloat()
             Column {
                 TimeHeader(grid, perMinute)
-                grid.visibleRows.forEach { row -> GuideRow(grid, row, perMinute) }
+                grid.visibleRows.forEach { row -> GuideRow(grid, row, perMinute, now) }
             }
-            // Now: a red bar under the times, and the part of the window already aired shaded,
+            // Now: a red "NOW" tab under the times; what has already aired is shaded in each cell,
             // so the marker never covers a title.
             if (!now.isBefore(grid.windowStart) && now.isBefore(grid.windowEnd)) {
-                val elapsed = perMinute * minutes(grid.windowStart, now)
-                Box(Modifier.offset(x = CHANNEL_COLUMN + elapsed, y = HEADER_HEIGHT - 4.dp).width(perMinute * 6f)
-                    .height(4.dp).background(NOW_RED))
-                Box(Modifier.offset(x = CHANNEL_COLUMN, y = HEADER_HEIGHT).width(elapsed)
-                    .height(ROW_HEIGHT * grid.visibleRows.count()).background(Color(0x59000000)))
+                val x = CHANNEL_COLUMN + perMinute * minutes(grid.windowStart, now)
+                Box(Modifier.offset(x = x, y = HEADER_HEIGHT - 8.dp).width(4.dp).height(8.dp).background(NOW_RED))
+                Text("NOW", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.offset(x = x + 4.dp, y = HEADER_HEIGHT - 18.dp).background(NOW_RED)
+                        .padding(horizontal = 4.dp))
             }
         }
     }
@@ -98,7 +99,7 @@ private fun TimeHeader(grid: GuideGrid, perMinute: Dp) {
 }
 
 @Composable
-private fun GuideRow(grid: GuideGrid, row: Int, perMinute: Dp) {
+private fun GuideRow(grid: GuideGrid, row: Int, perMinute: Dp, now: Instant) {
     val channel = grid.channels[row]
     val focused = grid.focused()
     Row(Modifier.fillMaxWidth().height(ROW_HEIGHT)) {
@@ -110,22 +111,26 @@ private fun GuideRow(grid: GuideGrid, row: Int, perMinute: Dp) {
         Box(Modifier.fillMaxSize()) {
             grid.visibleCells(row).forEach { cell ->
                 val isFocused = row == grid.focusRow && focused != null && cell.start in focused
-                ProgramCell(cell, isFocused, Modifier
+                val aired = minutes(cell.start, minOf(now, cell.end)).coerceAtLeast(0f)
+                val width = minutes(cell.start, cell.end)
+                ProgramCell(cell, isFocused, aired / width, width >= WRAP_MINUTES, Modifier
                     .offset(x = perMinute * minutes(grid.windowStart, cell.start))
-                    .width(perMinute * minutes(cell.start, cell.end)))
+                    .width(perMinute * width))
             }
         }
     }
 }
 
 @Composable
-private fun ProgramCell(cell: GuideCell, focused: Boolean, modifier: Modifier) {
+private fun ProgramCell(cell: GuideCell, focused: Boolean, airedFraction: Float, wrap: Boolean, modifier: Modifier) {
     Box(modifier.fillMaxHeight().padding(2.dp)
         .background(if (focused) GOLD else ROW_BLUE)
-        .border(if (focused) 3.dp else 0.dp, Color.White)
-        .padding(horizontal = 10.dp), contentAlignment = Alignment.CenterStart) {
+        .border(if (focused) 3.dp else 0.dp, Color.White), contentAlignment = Alignment.CenterStart) {
+        if (!focused && airedFraction > 0f) {
+            Box(Modifier.fillMaxHeight().fillMaxWidth(airedFraction).background(Color(0x59000000)))
+        }
         Text(cell.program?.title ?: "", color = if (focused) Color.Black else Color.White, fontSize = 16.sp,
-            lineHeight = 18.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            lineHeight = 18.sp, maxLines = if (wrap) 2 else 1, modifier = Modifier.padding(horizontal = 10.dp), overflow = TextOverflow.Ellipsis)
     }
 }
 
