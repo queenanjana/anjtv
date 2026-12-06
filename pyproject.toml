@@ -29,6 +29,7 @@ version = { attr = "anjtv.__version__" }
 
 [tool.setuptools.package-data]
 "anjtv.migrations" = ["*.sql"]
+"anjtv.admin" = ["static/*"]
 
 [tool.pytest.ini_options]
 # Plain `pytest` runs FS42's suite and anjtv unit tests. Acceptance tests need a deployed
