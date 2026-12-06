@@ -92,7 +92,7 @@ def client(tmp_path, monkeypatch):
     with db.connect() as connection:
         connection.execute("INSERT INTO anjtv_devices (device_id, name, token_hash, created_at) "
                            "VALUES ('d', 'TV', ?, '2026-12-06T00:00:00.000Z')", (hash_token("t"),))
-    status.STATUS_FILE.write_text(json.dumps([{"channel_number": 2, "name": "Sitcom Gold", "is_on_air": True}]))
+    status.status_file().write_text(json.dumps([{"channel_number": 2, "name": "Sitcom Gold", "is_on_air": True}]))
     stations = {2: {"network_name": "anjtv_ch002"}}
     fake = type("FakeStations", (), {"station_by_channel": lambda self, n: stations.get(n)})
     monkeypatch.setattr(fs42.station_manager, "StationManager", fake)

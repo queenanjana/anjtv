@@ -32,11 +32,21 @@ def client(tmp_path, monkeypatch):
 
 @pytest.mark.req("REQ-012")
 def test_visible_channels_sorted_with_fields(client):
-    status.STATUS_FILE.write_text(json.dumps(STATUSES))
+    status.status_file().write_text(json.dumps(STATUSES))
     channels = client.get("/v1/channels").json()["channels"]
     assert channels == [{"channel_number": 2, "name": "Sitcom Gold", "is_on_air": True},
                         {"channel_number": 3, "name": "Star Trek", "is_on_air": True},
                         {"channel_number": 91, "name": "Empty", "is_on_air": False}]
+
+
+@pytest.mark.req("REQ-012")
+def test_reads_status_from_the_state_folder_behind_confs(client, tmp_path):
+    # a release links confs/ to the state folder, where anjtv-build writes channel-status.json
+    state = tmp_path / "state"
+    (state / "confs").mkdir(parents=True)
+    (tmp_path / "confs").symlink_to(state / "confs")
+    (state / "channel-status.json").write_text(json.dumps(STATUSES))
+    assert [c["channel_number"] for c in client.get("/v1/channels").json()["channels"]] == [2, 3, 91]
 
 
 @pytest.mark.req("REQ-012")
