@@ -92,3 +92,12 @@ def test_sessions_expire_and_cannot_be_forged(monkeypatch):
 def test_only_known_static_files_served(client):
     assert client.get("/admin/static/admin.js").status_code == 200
     assert client.get("/admin/static/console.html").status_code == 404
+
+
+@pytest.mark.req("REQ-021")
+@pytest.mark.req("REQ-022")
+def test_devices_page_served_to_a_session(client):
+    client.post("/admin/session", json={"admin_key": KEY})
+    assert client.get("/admin/devices").status_code == 200
+    script = client.get("/admin/static/admin.js").text
+    assert "pages.devices" in script and "/v1/device-pairings" in script and "/v1/devices" in script
