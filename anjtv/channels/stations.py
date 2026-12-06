@@ -25,9 +25,13 @@ def file_name(number: int) -> str:
 
 
 def station_conf(channel: Channel, catalog_root: Path, on_air: bool = True,
-                 hidden: bool = False) -> dict[str, Any]:
+                 hidden: bool = False, commercial_dir: Path | None = None) -> dict[str, Any]:
     """One FS42 standard station: the channel's catalogue around the clock, or off-air all day
-    (FS42's off-air pattern) when the channel is inactive or has nothing to play."""
+    (FS42's off-air pattern) when the channel is inactive or has nothing to play.
+
+    With `commercial_dir`, breaks are made of commercials only: it is also the bump folder, so
+    FS42 doesn't put filler around them (REQ-010). Without, breaks use the filler (REQ-011).
+    """
     content_dir = channel_dir(catalog_root, channel.number)
     (content_dir / CONTENT_TAG).mkdir(parents=True, exist_ok=True)  # FS42 checks that it exists
     day = {str(hour): {"tags": CONTENT_TAG} for hour in range(24)} if on_air else {}
@@ -37,15 +41,15 @@ def station_conf(channel: Channel, catalog_root: Path, on_air: bool = True,
         "network_type": "standard",
         "schedule_increment": channel.slot_minutes,
         "break_strategy": "standard",
-        # Commercial breaks come with PHASE-02 (REQ-009 to REQ-011); until then slots are
-        # filled the way FS42 fills commercial-free stations.
-        "commercial_free": True,
+        "commercial_free": commercial_dir is None,
         "content_dir": str(content_dir),
-        "bump_dir": str(content_dir / FILLER_TAG),
+        "bump_dir": str(commercial_dir or content_dir / FILLER_TAG),
         "off_air_video": OFF_AIR_VIDEO,
         "hidden": hidden,
         "day_templates": {ALL_DAY: day},
     }
+    if commercial_dir:
+        conf["commercial_dir"] = str(commercial_dir)
     conf.update({day: ALL_DAY for day in DAYS})
     return {"station_conf": conf}
 
