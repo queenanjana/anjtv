@@ -46,36 +46,42 @@ def test_req029_device_token_cannot_open_console(base_url):
 
 
 @pytest.mark.req("REQ-029")
-@pytest.mark.pending  # SPEC-001-PHASE-06
 def test_req029_add_edit_delete_channel(page, admin):
     """[REQ-029][SPEC-001] Add, rename and delete a channel from the console."""
+    from playwright.sync_api import expect
     _login(page)
     page.get_by_role("button", name="Add channel").click()
     page.get_by_label("Number").fill("98")
     page.get_by_label("Name").fill("Acceptance Console")
     page.get_by_label("Plex collection").fill("anjtv: Acceptance")
     page.get_by_role("button", name="Save").click()
+    page.get_by_role("link", name="98 Acceptance Console").wait_for()  # saved, back on the list
     assert any(c["channel_number"] == 98 for c in admin("GET", "/v1/admin/channels").json()["channels"])
     page.get_by_role("link", name="98 Acceptance Console").click()
     page.get_by_label("Name").fill("Acceptance Console Renamed")
     page.get_by_role("button", name="Save").click()
+    page.get_by_role("link", name="98 Acceptance Console Renamed").wait_for()
     names = {c["channel_number"]: c["name"] for c in admin("GET", "/v1/admin/channels").json()["channels"]}
     assert names[98] == "Acceptance Console Renamed"
+    page.get_by_role("link", name="98 Acceptance Console Renamed").click()
     page.get_by_role("button", name="Delete channel").click()
     page.get_by_role("button", name="Confirm").click()
+    expect(page.get_by_role("link", name="98 Acceptance Console Renamed")).to_have_count(0)
     assert 98 not in {c["channel_number"] for c in admin("GET", "/v1/admin/channels").json()["channels"]}
 
 
 @pytest.mark.req("REQ-029")
-@pytest.mark.pending  # SPEC-001-PHASE-06
-def test_req029_invalid_channel_shows_error(page):
-    """[REQ-029][SPEC-001] Duplicate channel number is refused with a field message."""
+def test_req029_invalid_channel_shows_error(page, admin):
+    """[REQ-029][SPEC-001] Duplicate channel number is refused with a field message; nothing changes."""
+    from playwright.sync_api import expect
+    before = admin("GET", "/v1/admin/channels").json()["channels"]
     _login(page)
     page.get_by_role("button", name="Add channel").click()
     page.get_by_label("Number").fill("2")
     page.get_by_label("Name").fill("Duplicate")
     page.get_by_role("button", name="Save").click()
-    assert page.get_by_text("number").first.is_visible()
+    expect(page.get_by_role("alert")).to_contain_text("channel_number")
+    assert admin("GET", "/v1/admin/channels").json()["channels"] == before
 
 
 @pytest.mark.req("REQ-029")

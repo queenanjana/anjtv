@@ -705,7 +705,7 @@ The tested commands are in [`docs/deployment.md`](../deployment.md) (UC-030-T05)
 | PHASE-06 | UC-024 | T01 | #66 | Merged to phase |
 | PHASE-06 | UC-024 | T02 | #67 | Merged to phase |
 | PHASE-06 | UC-025 | T01 | #68 | In review |
-| PHASE-06 | UC-025 | T02 | | Not started |
+| PHASE-06 | UC-025 | T02 | | In review |
 | PHASE-06 | UC-026 | T01 | | Not started |
 | PHASE-06 | UC-026 | T02 | | Not started |
 | PHASE-06 | UC-027 | T01 | | Not started |
