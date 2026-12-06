@@ -67,6 +67,17 @@ def test_uncatalogued_file_never_served(setup):
 
 
 @pytest.mark.req("REQ-015")
+def test_off_air_and_slot_filler_videos_served(setup):
+    client, root = setup
+    (root / "runtime").mkdir()
+    names = ("off_air_pattern.mp4", "static_long.mp4", "static.mp4")
+    for name in names:
+        (root / "runtime" / name).write_bytes(b"video")
+    for name in names:
+        assert client.get(f"/v1/media/{media_id('runtime/' + name)}").status_code == 200, name
+
+
+@pytest.mark.req("REQ-015")
 def test_rescan_is_throttled(tmp_path):
     library = media_library.MediaLibrary(tmp_path / "catalog", ())
     (tmp_path / "catalog").mkdir()

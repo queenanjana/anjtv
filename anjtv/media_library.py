@@ -1,7 +1,7 @@
 """Which files the media endpoint may serve (REQ-015).
 
 Only files in the channel catalogues (the symlinks `anjtv-build` makes, and the files they point
-to) and FS42's off-air video can be served. Ids map to paths through a registry built by
+to), FS42's off-air video and the static that fills slot leftovers can be served. Ids map to paths through a registry built by
 scanning those places, so a request can never name a path, and nothing outside them is read.
 """
 from __future__ import annotations
@@ -11,10 +11,12 @@ import threading
 import time
 from pathlib import Path
 
+from anjtv.channels.stations import GAP_FILL_VIDEOS, OFF_AIR_VIDEO
 from anjtv.media_ids import media_id
 
 CATALOG_ROOT = Path("catalog")  # next to confs/, where anjtv-build writes catalogues
-EXTRA_FILES = (Path("runtime/off_air_pattern.mp4"),)
+# what the schedule can play besides catalogued files: off-air video and slot-leftover static
+EXTRA_FILES = tuple(Path(p) for p in (OFF_AIR_VIDEO, *GAP_FILL_VIDEOS))
 RESCAN_AFTER_S = 5.0
 
 
