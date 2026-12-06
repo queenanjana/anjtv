@@ -15,11 +15,8 @@ from dataclasses import dataclass
 from fastapi import Request
 
 from anjtv import db
-<<<<<<< ours
 from anjtv.access.tokens import hash_token
-=======
 from anjtv.admin import session
->>>>>>> theirs
 from anjtv.api.problems import ProblemError
 
 BEARER = "bearer "
