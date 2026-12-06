@@ -1,4 +1,6 @@
-"""`anjtv-server`: run FieldStation42's web console and API with anjtv's settings (REQ-001, REQ-003).
+"""`anjtv-server`: run FieldStation42's web console and API with anjtv's settings and `/v1` API.
+
+REQ-001, REQ-003, REQ-004.
 
 Runs from the release folder (FS42 uses relative `confs/` and `runtime/` paths); systemd sets
 WorkingDirectory and loads the env file.
@@ -15,11 +17,14 @@ REQUIRED = ("ANJTV_API_KEY",)
 
 def _serve(args: argparse.Namespace) -> int:
     settings.require(*REQUIRED)
-    from anjtv import db, fs42_bridge
+    from anjtv import api, db, fs42_bridge
 
     db.migrate()
     fs42_bridge.install()
     sys.path.insert(0, ".")
+    from fs42.fs42_server import fs42_server
+
+    api.install(fs42_server.fapi)
     import station_42  # FS42's entry script, at the release root
 
     sys.argv = [sys.argv[0], "--server"]

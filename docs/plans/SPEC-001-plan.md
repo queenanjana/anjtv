@@ -681,24 +681,24 @@ The tested commands are in [`docs/deployment.md`](../deployment.md) (UC-030-T05)
 | PHASE-03 | UC-010 | T03 | | Blocked |
 | PHASE-03 | UC-011 | T01 | | Blocked |
 | PHASE-03 | UC-011 | T02 | | Blocked |
-| PHASE-04 | UC-012 | T01 | | Blocked |
-| PHASE-04 | UC-013 | T01 | | Blocked |
-| PHASE-04 | UC-014 | T01 | | Blocked |
-| PHASE-04 | UC-015 | T01 | | Blocked |
-| PHASE-04 | UC-015 | T02 | | Blocked |
-| PHASE-04 | UC-016 | T01 | | Blocked |
-| PHASE-04 | UC-016 | T02 | | Blocked |
-| PHASE-04 | UC-016 | T03 | | Blocked |
-| PHASE-04 | UC-017 | T01 | | Blocked |
-| PHASE-04 | UC-018 | T01 | | Blocked |
-| PHASE-04 | UC-018 | T02 | | Blocked |
-| PHASE-04 | UC-018 | T03 | | Blocked |
-| PHASE-04 | UC-018 | T04 | | Blocked |
-| PHASE-04 | UC-019 | T01 | | Blocked |
-| PHASE-04 | UC-019 | T02 | | Blocked |
-| PHASE-04 | UC-020 | T01 | | Blocked |
-| PHASE-04 | UC-020 | T02 | | Blocked |
-| PHASE-04 | UC-021 | T01 | | Blocked |
+| PHASE-04 | UC-012 | T01 | | In progress |
+| PHASE-04 | UC-013 | T01 | | Not started |
+| PHASE-04 | UC-014 | T01 | | Not started |
+| PHASE-04 | UC-015 | T01 | | Not started |
+| PHASE-04 | UC-015 | T02 | | Not started |
+| PHASE-04 | UC-016 | T01 | | Not started |
+| PHASE-04 | UC-016 | T02 | | Not started |
+| PHASE-04 | UC-016 | T03 | | Not started |
+| PHASE-04 | UC-017 | T01 | | Not started |
+| PHASE-04 | UC-018 | T01 | | Not started |
+| PHASE-04 | UC-018 | T02 | | Not started |
+| PHASE-04 | UC-018 | T03 | | Not started |
+| PHASE-04 | UC-018 | T04 | | Not started |
+| PHASE-04 | UC-019 | T01 | | Not started |
+| PHASE-04 | UC-019 | T02 | | Not started |
+| PHASE-04 | UC-020 | T01 | | Not started |
+| PHASE-04 | UC-020 | T02 | | Not started |
+| PHASE-04 | UC-021 | T01 | | Not started |
 | PHASE-05 | UC-022 | T01 | | Blocked |
 | PHASE-05 | UC-023 | T01 | | Blocked |
 | PHASE-05 | UC-023 | T02 | | Blocked |
