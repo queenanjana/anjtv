@@ -30,9 +30,9 @@ def test_issue_creates_ca_signed_client_cert(pki, tmp_path, capsys):
     assert (out / "living-room.key").stat().st_mode & 0o077 == 0
     assert (out / "ca.crt").read_bytes() == pki.ca_crt.read_bytes()
     assert _verify(pki, crt).returncode == 0
-    text = subprocess.run(["openssl", "x509", "-in", str(crt), "-noout", "-subject", "-ext",
+    text = subprocess.run(["openssl", "x509", "-in", str(crt), "-noout", "-subject", "-nameopt", "RFC2253", "-ext",
                            "extendedKeyUsage"], capture_output=True, text=True).stdout
-    assert "CN = living-room" in text and "TLS Web Client Authentication" in text
+    assert "subject=CN=living-room" in text and "TLS Web Client Authentication" in text
     assert pki.ca_key.stat().st_mode & 0o077 == 0
 
 
