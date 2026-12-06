@@ -51,3 +51,31 @@ data class NowPlaying(
     val program: Program,
     val upcoming: List<Segment>,
 )
+
+// GET /v1/guide (REQ-013): programs per channel, commercial breaks folded in.
+@Serializable
+data class GuideProgram(
+    val title: String,
+    @SerialName("show_title") val showTitle: String? = null,
+    @SerialName("season_number") val seasonNumber: Int? = null,
+    @SerialName("episode_number") val episodeNumber: Int? = null,
+    val year: Int? = null,
+    val summary: String? = null,
+    @SerialName("start_time") val startTime: String,
+    @SerialName("end_time") val endTime: String,
+)
+
+@Serializable
+data class GuideChannel(
+    @SerialName("channel_number") val number: Int,
+    val name: String,
+    @SerialName("is_on_air") val isOnAir: Boolean,
+    val programs: List<GuideProgram>,
+)
+
+@Serializable
+data class Guide(
+    @SerialName("start_time") val startTime: String,
+    @SerialName("end_time") val endTime: String,
+    val channels: List<GuideChannel>,
+)
