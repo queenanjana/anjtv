@@ -25,6 +25,12 @@ if ! "${cli[@]}" grep -q '^number = 90$' "$lineup"; then
   "${cli[@]}" anjtv-build --import "$lineup"
   "${cli[@]}" anjtv-sync >/dev/null
 fi
+# Staging channel 93 matches nothing (REQ-007); its own check so hosts seeded with 90-92 get it too.
+if ! "${cli[@]}" grep -q '^number = 93$' "$lineup"; then
+  "${cli[@]}" sh -c "cat >> '$lineup'" < tests/acceptance/fixtures/staging-empty-channel.toml
+  "${cli[@]}" anjtv-build --import "$lineup"
+  "${cli[@]}" anjtv-build
+fi
 export ACCEPTANCE_PLEX_UNMOUNTED_TITLE=${ACCEPTANCE_PLEX_UNMOUNTED_TITLE:-Acceptance Unmounted Pilot}
 
 if [[ -z ${ACCEPTANCE_DEVICE_TOKEN:-} ]]; then
@@ -33,5 +39,11 @@ if [[ -z ${ACCEPTANCE_DEVICE_TOKEN:-} ]]; then
   else
     echo "acceptance: no device pairing API yet; tests needing a device token will fail" >&2
   fi
+fi
+# An emulator's clock stops while the host sleeps and doesn't catch up; the TV app times segment
+# ends against it (REQ-017), so resync it from network time before the tv_app tests.
+if [[ -n ${ACCEPTANCE_ANDROID_SERIAL:-} ]]; then
+  ${ACCEPTANCE_ADB:-adb} -s "$ACCEPTANCE_ANDROID_SERIAL" shell cmd network_time_update_service force_refresh \
+    >/dev/null || echo "acceptance: could not resync the TV's clock" >&2
 fi
 exec uv run --no-project --with-requirements tests/requirements.txt pytest tests/acceptance -p no:cacheprovider "$@"

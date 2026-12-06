@@ -1,7 +1,7 @@
 """[REQ-018][SPEC-001] Changing channels and the channel banner."""
 import pytest
 
-pytestmark = [pytest.mark.spec("SPEC-001"), pytest.mark.pending]
+pytestmark = [pytest.mark.spec("SPEC-001")]
 
 
 

@@ -1,0 +1,196 @@
+package app.anjtv.tv.live
+
+import android.content.Context
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import app.anjtv.tv.DebugState
+import app.anjtv.tv.data.AnjtvApi
+import app.anjtv.tv.data.Channel
+import app.anjtv.tv.data.Program
+import app.anjtv.tv.data.Segment
+import app.anjtv.tv.data.ServerClock
+import app.anjtv.tv.data.isUnauthorized
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import okhttp3.OkHttpClient
+
+/** Live TV (REQ-017): tunes a channel at its live position and keeps the queue topped up. */
+class LiveTvController(
+    context: Context,
+    client: OkHttpClient,
+    private val api: AnjtvApi,
+    private val backendUrl: String,
+    private val scope: CoroutineScope,
+    private val onUnauthorized: () -> Unit,
+    private val onTuned: suspend (Int) -> Unit,
+    private val clock: ServerClock = ServerClock(),
+) {
+    var channels by mutableStateOf<List<Channel>>(emptyList())
+        private set
+    var channel by mutableStateOf<Channel?>(null)
+        private set
+    var program by mutableStateOf<Program?>(null)
+        private set
+    var failed by mutableStateOf(false)
+        private set
+
+    var typedDigits by mutableStateOf("")
+        private set
+    var banner by mutableStateOf<BannerText?>(null)
+        private set
+
+    private var tuneJob: Job? = null
+    private var digitJob: Job? = null
+    private var bannerJob: Job? = null
+    private val digits = DigitEntry()
+    private var debugJob: Job? = null
+    private var watchJob: Job? = null
+    private var preferred: Int? = null
+
+    val player = LivePlayer(context, client,
+        onSegment = ::onSegment,
+        onRunningLow = { scope.launch { topUp() } },
+        onFailure = { unauthorized -> if (unauthorized) onUnauthorized() else fail() })
+
+    /** Load the line-up and tune `preferred` (the last channel watched), or the first channel. */
+    fun start(preferred: Int?) {
+        this.preferred = preferred
+        tuneJob?.cancel()
+        tuneJob = scope.launch {
+            val list = call { api.channels().channels } ?: return@launch
+            channels = list
+            val target = list.firstOrNull { it.number == preferred } ?: list.firstOrNull() ?: return@launch
+            tuneNow(target)
+        }
+        debugJob = debugJob ?: scope.launch { reportDebugState() }
+        watchJob = watchJob ?: scope.launch { watchBackend() }
+    }
+
+    /**
+     * REQ-020: check the backend every few seconds while playing (the player's buffer would hide an
+     * outage for a while); after a failure, retry every 10 seconds and retune when it answers.
+     */
+    private suspend fun watchBackend() {
+        while (scope.isActive) {
+            if (!failed) {
+                delay(HEARTBEAT_MS)
+                call { api.channels() }?.let { channels = it.channels }
+            } else {
+                delay(RETRY_MS)
+                val list = call { api.channels().channels } ?: continue
+                channels = list
+                val target = list.firstOrNull { it.number == (channel?.number ?: preferred) } ?: list.firstOrNull()
+                if (target != null) tuneNow(target)
+            }
+        }
+    }
+
+    fun tune(number: Int) {
+        val target = channels.firstOrNull { it.number == number } ?: return
+        tuneJob?.cancel()
+        tuneJob = scope.launch { tuneNow(target) }
+    }
+
+    /** CH+/CH− and D-pad up/down (REQ-018). */
+    fun step(delta: Int) {
+        ChannelKeys.step(channels, channel?.number, delta)?.let(::tune)
+    }
+
+    /** A digit key: tune the typed number after a 2-second pause (REQ-018). */
+    fun digit(value: Int) {
+        typedDigits = digits.add(value)
+        digitJob?.cancel()
+        digitJob = scope.launch {
+            delay(DigitEntry.PAUSE_MS)
+            typedDigits = ""
+            digits.finish()?.let(::tune)
+        }
+    }
+
+    private suspend fun tuneNow(target: Channel) {
+        channel = target
+        DebugState["channel"] = target.number.toString()
+        onTuned(target.number) // remembered, so the app reopens on this channel (REQ-017)
+        val nowPlaying = call { api.nowPlaying(target.number) } ?: return
+        failed = false
+        DebugState["screen"] = "LiveTv"
+        program = nowPlaying.program
+        player.tune(LivePlaylist.clips(nowPlaying, backendUrl, clock.now()))
+        onSegment(nowPlaying.segment)
+        showBanner(target)
+    }
+
+    /** The channel banner for 5 seconds after each tune (REQ-018). */
+    private fun showBanner(target: Channel) {
+        val text = BannerText.of(target, program)
+        banner = text
+        DebugState["banner"] = text.toString()
+        DebugState["overlays"] = "ChannelBanner"
+        bannerJob?.cancel()
+        bannerJob = scope.launch {
+            delay(BANNER_MS)
+            banner = null
+            DebugState["banner"] = null
+            DebugState["overlays"] = null
+        }
+    }
+
+    private suspend fun topUp() {
+        val number = channel?.number ?: return
+        val nowPlaying = call { api.nowPlaying(number) } ?: return
+        player.append(LivePlaylist.newClips(player.queuedKeys, LivePlaylist.clips(nowPlaying, backendUrl, clock.now())))
+    }
+
+    private fun onSegment(segment: Segment) {
+        DebugState["segment_end_time"] = segment.endTime
+        DebugState["media_url"] = segment.mediaUrl
+        if (segment.programTitle != program?.title) scope.launch { refreshProgram() }
+    }
+
+    private suspend fun refreshProgram() {
+        val number = channel?.number ?: return
+        program = call { api.nowPlaying(number) }?.program ?: program
+    }
+
+    private fun fail() {
+        if (failed) return
+        failed = true
+        player.player.stop()
+        banner = null
+        DebugState["screen"] = "NoSignal"
+        DebugState["playing"] = "false"
+    }
+
+    /** Runs an API call; a 401 sends the app to Setup, other failures mark the channel failed. */
+    private suspend fun <T> call(block: suspend () -> T): T? = runCatching { block() }.getOrElse { error ->
+        if (error.isUnauthorized()) onUnauthorized() else fail()
+        null
+    }
+
+    private suspend fun reportDebugState() {
+        while (scope.isActive) {
+            DebugState["position_ms"] = player.filePositionMs()?.toString()
+            player.currentClip()?.let { DebugState["media_url"] = it.segment.mediaUrl }
+            delay(250)
+        }
+    }
+
+    fun release() {
+        tuneJob?.cancel()
+        digitJob?.cancel()
+        bannerJob?.cancel()
+        watchJob?.cancel()
+        debugJob?.cancel()
+        player.release()
+    }
+
+    private companion object {
+        const val BANNER_MS = 5_000L
+        const val HEARTBEAT_MS = 5_000L
+        const val RETRY_MS = 10_000L
+    }
+}

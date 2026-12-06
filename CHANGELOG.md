@@ -2,6 +2,16 @@
 
 Newest first. One entry per released phase.
 
+## SPEC-001-PHASE-04: Watch live TV on Google TV (2026-12-06)
+- `/v1` API on FS42's server: device tokens (stored hashed) for clients, `ANJTV_API_KEY` for admin endpoints, RFC 9457 problem details. `/v1/` and `/admin` bypass FS42's own login; everything else stays behind it.
+- Device pairing: the TV asks `POST /v1/device-pairings` for a 6-character code; the admin approves it with a name; the TV collects its token once. Codes expire after 10 minutes (and approval gives the TV a fresh 10 minutes), at most 5 are open, and requests are rate-limited per address (behind `tailscale serve`, per forwarded tailnet address).
+- Devices: `GET /v1/devices` lists paired TVs with last-seen time and address; `DELETE /v1/devices/{device_id}` revokes one, and its next request gets 401.
+- Client API: `GET /v1/channels`, `GET /v1/channels/{n}/now-playing` (live segment, offset and the next 10), `GET /v1/media/{media_id}` (catalogued files only, with range support; ids, never paths).
+- The backend listens only on `ANJTV_BIND_ADDRESSES`.
+- Admin console at `/admin`: admin-key login with a 12-hour `HttpOnly`/`SameSite=Strict` session cookie, mobile first, and a Devices page to approve pairing codes and revoke TVs. Channel, content and sync pages come in later phases.
+- Google TV app (`tv-app/`, Kotlin + Compose for TV + Media3; debug APK from the `tv-app` workflow): Setup and pairing screens (token in the Android Keystore), live playback at the live position (timed on the backend's clock, so a TV with a wrong clock stays on schedule), CH+/−, D-pad and digit tuning, a 5-second channel banner (times in the TV's local time zone), reopening on the last channel, and a No Signal screen that retries every 10 seconds.
+- CI: `tv-app.yml` runs on PRs and pushes to `main` only, and cancels superseded runs.
+
 ## SPEC-001-PHASE-02: Commercials by folder (2026-12-06)
 - Each subfolder of `ANJTV_COMMERCIALS_DIR` is a commercial type; added or removed files apply at the next build, with no config change.
 - Per channel: `commercials` unset (every type), a list of types, a table of type = weight, or `false` (commercial-free). Unknown types fail validation and list the available ones. How-to at the top of `config/anjtv.example.toml`.

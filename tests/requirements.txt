@@ -1,3 +1,5 @@
 # Black-box acceptance tests (tests/acceptance); run with `make acceptance TARGET=local`.
 pytest
 requests
+# admin console acceptance tests (REQ-029); then: python -m playwright install chromium
+playwright

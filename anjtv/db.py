@@ -4,6 +4,8 @@ from __future__ import annotations
 import logging
 import os
 import sqlite3
+from collections.abc import Iterator
+from contextlib import contextmanager
 from importlib import resources
 from pathlib import Path
 
@@ -61,3 +63,14 @@ def migrate(path: Path | None = None) -> list[int]:
         log.info("applied database migration %04d_%s", version, name)
         applied.append(version)
     return applied
+
+
+@contextmanager
+def transaction(path: Path | None = None) -> Iterator[sqlite3.Connection]:
+    """A connection that commits on success, rolls back on error and is always closed."""
+    connection = connect(path)
+    try:
+        with connection:
+            yield connection
+    finally:
+        connection.close()

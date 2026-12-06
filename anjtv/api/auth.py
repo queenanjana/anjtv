@@ -1,12 +1,12 @@
 """Device tokens and the admin key (REQ-004).
 
 Client endpoints need a paired device's bearer token; only its SHA-256 hash is stored, so the
-lookup hashes what the client sends. Admin endpoints need `ANJTV_API_KEY` in `X-API-Key`; a
-device token never grants admin access.
+lookup hashes what the client sends. Admin endpoints need `ANJTV_API_KEY` in `X-API-Key` (or the
+web console's session cookie, which only the admin key can create); a device token never grants
+admin access.
 """
 from __future__ import annotations
 
-import hashlib
 import hmac
 import os
 import sqlite3
@@ -15,6 +15,9 @@ from dataclasses import dataclass
 from fastapi import Request
 
 from anjtv import db
+from anjtv.access import devices
+from anjtv.access.tokens import hash_token
+from anjtv.admin import session
 from anjtv.api.problems import ProblemError
 
 BEARER = "bearer "
@@ -24,10 +27,6 @@ BEARER = "bearer "
 class Device:
     device_id: str
     device_name: str
-
-
-def hash_token(token: str) -> str:
-    return hashlib.sha256(token.encode()).hexdigest()
 
 
 def _bearer_token(request: Request) -> str | None:
@@ -48,8 +47,10 @@ def require_device(request: Request) -> Device:
     token = _bearer_token(request)
     device = None
     if token:
-        with db.connect() as connection:
+        with db.transaction() as connection:
             device = find_device(connection, token)
+            if device is not None:
+                devices.mark_seen(connection, device.device_id, request.client.host if request.client else "unknown")
     if device is None:
         raise ProblemError(401, "Unauthorized", "a valid device token is required",
                            headers={"WWW-Authenticate": "Bearer"})
@@ -62,6 +63,7 @@ def admin_key_matches(candidate: str | None) -> bool:
 
 
 def require_admin_key(request: Request) -> None:
-    """Dependency for admin endpoints: `X-API-Key` must be the admin key."""
-    if not admin_key_matches(request.headers.get("x-api-key")):
+    """Dependency for admin endpoints: `X-API-Key` must be the admin key, or a console session."""
+    if not (admin_key_matches(request.headers.get("x-api-key"))
+            or session.is_valid(request.cookies.get(session.COOKIE))):
         raise ProblemError(401, "Unauthorized", "the admin key is required")

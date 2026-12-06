@@ -1,7 +1,7 @@
 """[REQ-015][SPEC-001] Media streaming."""
 import pytest
 
-pytestmark = [pytest.mark.spec("SPEC-001"), pytest.mark.pending]
+pytestmark = [pytest.mark.spec("SPEC-001")]
 
 
 
