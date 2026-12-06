@@ -5,8 +5,6 @@ pytestmark = [pytest.mark.spec("SPEC-001"), pytest.mark.pending]
 
 
 VALID = '''
-[commercials]
-root = "{media}/commercials"
 [[channels]]
 number = 90
 name = "Acceptance Test Channel"
@@ -20,7 +18,8 @@ def test_req002_valid_config_generates_station(cli, scratch_dir):
     """[REQ-002][SPEC-001] A valid config generates one FS42 station config per channel."""
     cli("mkdir", "-p", f"{scratch_dir}/commercials")
     cli("sh", "-c", f"cat > {scratch_dir}/anjtv.toml <<'X'\n{VALID.format(media=scratch_dir)}\nX")
-    result = cli("anjtv-build", "--config", f"{scratch_dir}/anjtv.toml", "--out", f"{scratch_dir}/confs")
+    result = cli("anjtv-build", "--config", f"{scratch_dir}/anjtv.toml", "--out", f"{scratch_dir}/confs",
+                 env={"ANJTV_COMMERCIALS_DIR": f"{scratch_dir}/commercials"})
     assert result.returncode == 0, result.stderr
     listing = cli("ls", f"{scratch_dir}/confs")
     assert len([f for f in listing.stdout.split() if f.endswith(".json")]) == 1
@@ -30,7 +29,7 @@ def test_req002_valid_config_generates_station(cli, scratch_dir):
 @pytest.mark.parametrize("bad, field", [
     ('[[channels]]\nname = "No Number"\n', "number"),
     ('[[channels]]\nnumber = 2\nname = "A"\n[[channels]]\nnumber = 2\nname = "B"\n', "number"),
-    ('[commercials]\nroot = "/nonexistent"\n[[channels]]\nnumber = 2\nname = "A"\ncommercials = ["nope"]\n', "commercials"),
+    ('[[channels]]\nnumber = 2\nname = "A"\ncommercials = ["nope"]\n', "commercials"),
 ])
 def test_req002_invalid_config_names_field_and_changes_nothing(cli, scratch_dir, bad, field):
     """[REQ-002][SPEC-001] Invalid config exits non-zero, names the field, writes nothing."""

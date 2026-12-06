@@ -50,7 +50,7 @@ macOS ── Lima VM (Debian 13) ── Incus ── LXC container "anjtv" (Debi
 
 ## Secrets
 
-- All secrets (`ANJTV_PLEX_URL`, `ANJTV_PLEX_TOKEN`, `ANJTV_API_KEY`, `ANJTV_WEBHOOK_SECRET`) go in `/etc/anjtv/anjtv.env` **inside the container**, never in the repo. `.env.example` in the repo lists them.
+- All secrets (`ANJTV_PLEX_URL`, `ANJTV_PLEX_TOKEN`, `ANJTV_API_KEY`, `ANJTV_WEBHOOK_SECRET`) and deployment settings (`ANJTV_DB_PATH`, `ANJTV_MEDIA_DIRS`, `ANJTV_COMMERCIALS_DIR`, `ANJTV_PLEX_PATH_MAP`, `ANJTV_BIND_ADDRESSES`) go in `/etc/anjtv/anjtv.env` **inside the container**, never in the repo. `.env.example` in the repo lists them.
 - Owner `root`, group `anjtv` (the service user), mode 640:
   ```bash
   sudo install -m 640 -o root -g anjtv /dev/null /etc/anjtv/anjtv.env
@@ -65,7 +65,25 @@ macOS ── Lima VM (Debian 13) ── Incus ── LXC container "anjtv" (Debi
 - Files: either
   - copy a small sample (a few episodes per channel, a few commercials) into `~/anjtv-media`, or
   - mount the NAS/media share on the Mac and pass that folder through instead.
-- `path_map` in `config/anjtv.toml` translates Plex's file paths to `/media/...` in the container, so the same config shape works in dev and prod.
+- Set in `anjtv.env` (same names in dev and prod):
+  ```
+  ANJTV_MEDIA_DIRS=/media
+  ANJTV_COMMERCIALS_DIR=/media/commercials
+  ANJTV_PLEX_PATH_MAP=/data/media=/media
+  ```
+  `ANJTV_PLEX_PATH_MAP` translates Plex's file paths (as Plex's container sees them) into this container's paths.
+- Database: `ANJTV_DB_PATH=/var/lib/anjtv/anjtv.db` (SQLite; FS42 tables plus `anjtv_*` tables).
+
+## Tailnet (remote access)
+
+- The anjtv container joins the existing tailnet as `tag:anjtv-server`; no router port forwarding.
+- Incus/Proxmox containers need `/dev/net/tun` for Tailscale (Incus: `incus config device add anjtv tun unix-char path=/dev/net/tun`), or run `tailscaled --tun=userspace-networking`.
+- HTTPS: `tailscale serve --bg --https=443 http://127.0.0.1:4242`.
+- ACL (grants) sketch: allow `tag:anjtv-client` and invited friends' devices to `tag:anjtv-server:443` only.
+- Clients:
+  - Google TV: install the official Tailscale Android TV app, sign in by QR/code, tag it `tag:anjtv-client` in the admin console.
+  - Linux box: `tailscale up --auth-key=<single-use tagged key> --advertise-tags=tag:anjtv-client`.
+  - ESP32: not a playback client; no tailnet setup planned.
 
 ## Testing the Google TV app
 

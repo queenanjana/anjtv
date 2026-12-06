@@ -14,12 +14,13 @@ def _setup(cli, scratch_dir, channel_commercials):
         cli("mkdir", "-p", f"{scratch_dir}/commercials/{kind}")
         for i in range(3):
             cli("cp", SAMPLE, f"{scratch_dir}/commercials/{kind}/{kind}_{i}.mp4")
-    config = (f'[commercials]\nroot = "{scratch_dir}/commercials"\n[[channels]]\nnumber = 93\n'
+    config = (f'[[channels]]\nnumber = 93\n'
               f'name = "Types"\nplex = {{ library = "TV Shows", collection = "anjtv: Acceptance" }}\n'
               f"commercials = {channel_commercials}\n")
     cli("sh", "-c", f"cat > {scratch_dir}/anjtv.toml <<'X'\n{config}\nX")
     return cli("anjtv-build", "--config", f"{scratch_dir}/anjtv.toml", "--out",
-               f"{scratch_dir}/confs", "--report", "--json", "--days", "2")
+               f"{scratch_dir}/confs", "--report", "--json", "--days", "2",
+               env={"ANJTV_COMMERCIALS_DIR": f"{scratch_dir}/commercials"})
 
 
 @pytest.mark.req("REQ-010")

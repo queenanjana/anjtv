@@ -7,20 +7,19 @@ pytestmark = [pytest.mark.spec("SPEC-001"), pytest.mark.pending]
 
 
 CONFIG = '''
-[commercials]
-root = "{root}"
 [[channels]]
 number = 92
 name = "Commercial Test"
-plex = {{ library = "TV Shows", collection = "anjtv: Acceptance" }}
+plex = { library = "TV Shows", collection = "anjtv: Acceptance" }
 commercials = ["acc_toys"]
 '''
 
 
 def _build(cli, scratch_dir):
-    cli("sh", "-c", f"cat > {scratch_dir}/anjtv.toml <<'X'\n{CONFIG.format(root=scratch_dir + '/commercials')}\nX")
+    cli("sh", "-c", f"cat > {scratch_dir}/anjtv.toml <<'X'\n{CONFIG}\nX")
     result = cli("anjtv-build", "--config", f"{scratch_dir}/anjtv.toml",
-                 "--out", f"{scratch_dir}/confs", "--report", "--json")
+                 "--out", f"{scratch_dir}/confs", "--report", "--json",
+                 env={"ANJTV_COMMERCIALS_DIR": f"{scratch_dir}/commercials"})
     assert result.returncode == 0, result.stderr
     return json.loads(result.stdout)
 

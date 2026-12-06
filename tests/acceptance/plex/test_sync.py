@@ -32,12 +32,21 @@ def test_req005_rules_select_items_with_metadata(cli, api):
         assert field in first
 
 
+def _env_value(cli, name):
+    return cli("sh", "-c", f". /etc/anjtv/anjtv.env && printf %s \"${name}\"").stdout
+
+
 @pytest.mark.req("REQ-005")
 def test_req005_path_map_applied(cli):
-    """[REQ-005][SPEC-001] Catalogued files use mapped local paths, not Plex's."""
+    """[REQ-005][SPEC-001] Catalogued files use ANJTV_PLEX_PATH_MAP local paths, not Plex's."""
+    pairs = [pair.split("=", 1) for pair in _env_value(cli, "ANJTV_PLEX_PATH_MAP").split(";") if pair]
+    plex_prefixes = [plex for plex, _ in pairs]
+    local_prefixes = [local for _, local in pairs]
     summary = _sync(cli)
     paths = [i["local_path"] for c in summary["channels"] for i in c.get("items", [])]
-    assert paths and all(p.startswith("/media/") for p in paths)
+    assert paths
+    assert all(any(p.startswith(local) for local in local_prefixes) for p in paths)
+    assert not any(p.startswith(plex) for p in paths for plex in plex_prefixes if plex not in local_prefixes)
 
 
 @pytest.mark.req("REQ-005")

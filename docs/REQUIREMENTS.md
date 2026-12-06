@@ -1,6 +1,6 @@
 # Requirements: anjtv
 
-- Last updated: 2026-12-06T01:14:32.372Z
+- Last updated: 2026-12-06T05:05:02.314Z
 
 What the application does now. Every functionality or behaviour change updates this file in the same change.
 See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
@@ -33,7 +33,7 @@ See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
 ### REQ-003: Secrets stay out of the repo
 - Status: Proposed
 - Acceptance criteria:
-  - WHEN the backend or its CLIs need a secret THE SYSTEM SHALL read it only from environment variables: `ANJTV_PLEX_URL`, `ANJTV_PLEX_TOKEN`, `ANJTV_API_KEY` and `ANJTV_WEBHOOK_SECRET`.
+  - WHEN the backend or its CLIs need a secret THE SYSTEM SHALL read it only from environment variables: `ANJTV_PLEX_URL`, `ANJTV_PLEX_TOKEN`, `ANJTV_API_KEY` (admin key) and `ANJTV_WEBHOOK_SECRET`. Non-secret deployment settings (REQ-025, REQ-026, REQ-023) live in the same file.
   - WHEN running as a service THE SYSTEM SHALL load them from `/etc/anjtv/anjtv.env` (owner `root`, group `anjtv`, mode 640) via systemd `EnvironmentFile=`, running as the non-root `anjtv` user; WHEN a CLI runs THE SYSTEM SHALL load the same file by default, or another file given with `--env-file`, or none with `--no-env-file`.
   - WHEN a required variable is missing THE SYSTEM SHALL exit non-zero with a message naming the missing variable.
   - WHEN logging or returning errors THE SYSTEM SHALL never include any secret value.
@@ -45,11 +45,13 @@ See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
 ### REQ-004: API authentication
 - Status: Proposed
 - Acceptance criteria:
-  - WHEN a request to any `/v1/` endpoint lacks a valid API key (`ANJTV_API_KEY`) THE SYSTEM SHALL respond 401 with `application/problem+json`.
+  - WHEN a request to a client endpoint (`/v1/channels`, `/v1/guide`, `/v1/channels/…`, `/v1/media/…`) lacks a valid, unrevoked device token (`Authorization: Bearer`, REQ-021) THE SYSTEM SHALL respond 401 with `application/problem+json`.
+  - WHEN a request to an admin endpoint (`/v1/devices`, `GET /v1/device-pairings`, `/v1/device-pairings/{pairing_id}/approval`, `/v1/sync-runs/…`) or the web console lacks the admin key (`ANJTV_API_KEY`) THE SYSTEM SHALL respond 401 with problem details; a device token SHALL NOT grant admin access.
   - WHEN Plex calls the webhook THE SYSTEM SHALL accept the separate webhook secret (`ANJTV_WEBHOOK_SECRET`) in the URL query instead (Plex can't send custom headers).
+  - WHEN storing device tokens THE SYSTEM SHALL keep only a hash of each token.
 - Specs: [SPEC-001](specs/SPEC-001-plex-channels-guide-google-tv.md)
 - Tests: `tests/acceptance/api/test_auth.py` (acceptance, pending)
-- Interfaces: `GET /v1/channels` · `GET /v1/guide` · `GET /v1/channels/{channel_number}/now-playing` · `GET /v1/media/{media_id}` · `POST /v1/plex/webhooks`
+- Interfaces: `GET /v1/channels` · `GET /v1/guide` · `GET /v1/channels/{channel_number}/now-playing` · `GET /v1/media/{media_id}` · `POST /v1/plex/webhooks` · `GET /v1/devices` · `GET /v1/sync-runs/latest` · `table:anjtv_devices`
 
 ## Plex sync
 
@@ -57,12 +59,12 @@ See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
 - Status: Proposed
 - Acceptance criteria:
   - WHEN `anjtv-sync` runs THE SYSTEM SHALL select Plex items per channel using its rules (library plus any of: collection, label, genre, year range, show titles) and add them to that channel's catalogue with title, show, season/episode, year, summary and duration.
-  - WHEN a Plex file path matches a `path_map` entry THE SYSTEM SHALL use the mapped local path.
+  - WHEN a Plex file path starts with a prefix in `ANJTV_PLEX_PATH_MAP` THE SYSTEM SHALL use the mapped local path (REQ-026).
   - WHEN a selected item's file isn't readable locally THE SYSTEM SHALL skip it and report it in the sync summary.
   - WHEN items are removed from Plex or no longer match THE SYSTEM SHALL drop them from the catalogue on the next sync.
 - Specs: [SPEC-001](specs/SPEC-001-plex-channels-guide-google-tv.md)
 - Tests: `tests/acceptance/plex/test_sync.py` (acceptance, pending)
-- Interfaces: `cli:anjtv-sync` · `file:config/anjtv.toml` · `table:file_meta`
+- Interfaces: `cli:anjtv-sync` · `file:config/anjtv.toml` · `file:/etc/anjtv/anjtv.env` · `table:anjtv_media_items` · `table:file_meta`
 
 ### REQ-006: Automatic refresh
 - Status: Proposed
@@ -102,11 +104,11 @@ See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
 ### REQ-009: Commercial library by folder
 - Status: Proposed
 - Acceptance criteria:
-  - WHEN `commercials.root` is set THE SYSTEM SHALL treat each subfolder as a commercial type named after the folder (e.g. `80s`, `toys`, `christmas`).
+  - WHEN `ANJTV_COMMERCIALS_DIR` is set THE SYSTEM SHALL treat each subfolder as a commercial type named after the folder (e.g. `80s`, `toys`, `christmas`).
   - WHEN video files are added to or removed from a type folder THE SYSTEM SHALL include or exclude them on the next build without any config change.
 - Specs: [SPEC-001](specs/SPEC-001-plex-channels-guide-google-tv.md)
 - Tests: `tests/acceptance/commercials/test_commercial_library.py` (acceptance, pending)
-- Interfaces: `file:config/anjtv.toml` · `cli:anjtv-build` · `file:commercials/**`
+- Interfaces: `file:/etc/anjtv/anjtv.env` · `cli:anjtv-build` · `file:commercials/**`
 
 ### REQ-010: Per-channel commercial types
 - Status: Proposed
@@ -121,10 +123,10 @@ See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
 ### REQ-011: Works with no commercials yet
 - Status: Proposed
 - Acceptance criteria:
-  - WHEN a channel's commercial types contain no files (or the root is unset) THE SYSTEM SHALL still build a gapless schedule, filling breaks with bumps or the channel's filler, and log a warning per channel.
+  - WHEN a channel's commercial types contain no files (or `ANJTV_COMMERCIALS_DIR` is unset) THE SYSTEM SHALL still build a gapless schedule, filling breaks with bumps or the channel's filler, and log a warning per channel.
 - Specs: [SPEC-001](specs/SPEC-001-plex-channels-guide-google-tv.md)
 - Tests: `tests/acceptance/commercials/test_no_commercials.py` (acceptance, pending)
-- Interfaces: `cli:anjtv-build` · `GET /v1/guide`
+- Interfaces: `cli:anjtv-build` · `file:/etc/anjtv/anjtv.env` · `GET /v1/guide`
 
 ## Backend API
 
@@ -158,20 +160,22 @@ See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
 - Status: Proposed
 - Acceptance criteria:
   - WHEN a client requests `GET /v1/media/{media_id}` for a catalogued file THE SYSTEM SHALL stream it with HTTP range support (206 for range requests).
-  - WHEN the id isn't a catalogued file THE SYSTEM SHALL respond 404 and never read paths outside the catalogue.
+  - WHEN the id isn't a catalogued file THE SYSTEM SHALL respond 404 and never read paths outside the catalogue or outside `ANJTV_MEDIA_DIRS` / `ANJTV_COMMERCIALS_DIR`.
 - Specs: [SPEC-001](specs/SPEC-001-plex-channels-guide-google-tv.md)
 - Tests: `tests/acceptance/api/test_media.py` (acceptance, pending)
-- Interfaces: `GET /v1/media/{media_id}`
+- Interfaces: `GET /v1/media/{media_id}` · `file:/etc/anjtv/anjtv.env`
 
 ## Google TV app
 
-### REQ-016: First-run setup
+### REQ-016: First-run setup and pairing
 - Status: Proposed
 - Acceptance criteria:
-  - WHEN the app starts without a saved backend THE SYSTEM SHALL show a Setup screen to enter backend URL and API key, test the connection, and save them on the device only.
+  - WHEN the app starts without a saved backend THE SYSTEM SHALL show a Setup screen to enter the backend address (LAN IP or tailnet name), then request pairing and show the pairing code on screen.
+  - WHEN the admin approves the code THE SYSTEM SHALL receive its device token, store it encrypted with an Android Keystore key, and tune live TV without further input.
+  - WHEN the token is rejected (revoked) THE SYSTEM SHALL return to the Setup screen.
 - Specs: [SPEC-001](specs/SPEC-001-plex-channels-guide-google-tv.md)
 - Tests: `tests/acceptance/tv_app/test_setup.py` (acceptance, pending)
-- Interfaces: `screen:Setup`
+- Interfaces: `screen:Setup` · `POST /v1/device-pairings` · `GET /v1/device-pairings/{pairing_id}`
 
 ### REQ-017: Live tuning
 - Status: Proposed
@@ -208,7 +212,72 @@ See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
 - Tests: `tests/acceptance/tv_app/test_no_signal.py` (acceptance, pending)
 - Interfaces: `screen:NoSignal`
 
+## Client access control
+
+### REQ-021: Device pairing
+- Status: Proposed
+- Acceptance criteria:
+  - WHEN a client calls `POST /v1/device-pairings` THE SYSTEM SHALL return a `pairing_id` and a 6-character `pairing_code` that expires after 10 minutes; at most 5 open pairings at once and 10 requests per minute per source address.
+  - WHEN the admin calls `GET /v1/device-pairings` THE SYSTEM SHALL list open pairings with their codes and expiry.
+  - WHEN the admin approves a code in the web console (`screen:DevicesAdmin`, `POST /v1/device-pairings/{pairing_id}/approval` with a `device_name`) THE SYSTEM SHALL create the device and make its token available once via `GET /v1/device-pairings/{pairing_id}`.
+  - WHEN a code is expired, unknown or already used THE SYSTEM SHALL refuse approval with problem details.
+- Specs: [SPEC-001](specs/SPEC-001-plex-channels-guide-google-tv.md)
+- Tests: `tests/acceptance/access/test_device_pairing.py` (acceptance, pending)
+- Interfaces: `POST /v1/device-pairings` · `GET /v1/device-pairings` · `GET /v1/device-pairings/{pairing_id}` · `POST /v1/device-pairings/{pairing_id}/approval` · `screen:DevicesAdmin` · `table:anjtv_device_pairings` · `table:anjtv_devices`
+
+### REQ-022: Device management
+- Status: Proposed
+- Acceptance criteria:
+  - WHEN the admin calls `GET /v1/devices` THE SYSTEM SHALL list each device's `device_id`, `device_name`, `created_at`, `last_seen_at` and `last_seen_address`.
+  - WHEN a device makes an authenticated request THE SYSTEM SHALL update its `last_seen_at` (at most once a minute).
+  - WHEN the admin calls `DELETE /v1/devices/{device_id}` THE SYSTEM SHALL revoke it, and that device's next request SHALL get 401.
+- Specs: [SPEC-001](specs/SPEC-001-plex-channels-guide-google-tv.md)
+- Tests: `tests/acceptance/access/test_device_management.py` (acceptance, pending)
+- Interfaces: `GET /v1/devices` · `DELETE /v1/devices/{device_id}` · `screen:DevicesAdmin` · `table:anjtv_devices`
+
+### REQ-023: Network exposure
+- Status: Proposed
+- Acceptance criteria:
+  - WHEN the backend starts THE SYSTEM SHALL listen only on the addresses in `ANJTV_BIND_ADDRESSES` (e.g. the LAN IP and the container's tailnet IP), never on a router-forwarded port.
+  - WHEN deployed with Tailscale THE SYSTEM SHALL be tagged `tag:anjtv-server` and documented ACLs SHALL allow only `tag:anjtv-client` devices and named friends' devices to reach it, on its service port only.
+  - WHEN reached over the tailnet THE SYSTEM SHALL be served over HTTPS via `tailscale serve` (valid `*.ts.net` certificate).
+- Specs: [SPEC-001](specs/SPEC-001-plex-channels-guide-google-tv.md)
+- Tests: `tests/acceptance/access/test_network_exposure.py` (acceptance, pending)
+- Interfaces: `file:/etc/anjtv/anjtv.env` · `cli:station_42`
+
+### REQ-024: Optional mutual TLS for self-built boxes
+- Status: Proposed
+- Acceptance criteria:
+  - WHEN `ANJTV_CLIENT_CA_FILE` is set THE SYSTEM SHALL serve an additional TLS listener (`ANJTV_MTLS_ADDRESS`) that requires a client certificate signed by that CA, in addition to the device token.
+  - WHEN the admin runs `anjtv-device-cert issue <device_name>` THE SYSTEM SHALL create a client key and certificate signed by the anjtv CA; `anjtv-device-cert revoke <device_name>` SHALL make that certificate fail the handshake.
+- Specs: [SPEC-001](specs/SPEC-001-plex-channels-guide-google-tv.md)
+- Tests: `tests/acceptance/access/test_mtls.py` (acceptance, pending)
+- Interfaces: `file:/etc/anjtv/anjtv.env` · `cli:anjtv-device-cert`
+
+## Storage and media locations
+
+### REQ-025: Local SQLite database
+- Status: Proposed
+- Acceptance criteria:
+  - WHEN the backend starts THE SYSTEM SHALL use one SQLite file at `ANJTV_DB_PATH` (default `/var/lib/anjtv/anjtv.db`, owned by `anjtv`) for FS42's own tables (unchanged) and anjtv's tables prefixed `anjtv_` (channels, Plex media items, sync runs, devices, pairings).
+  - WHEN `anjtv-build` succeeds THE SYSTEM SHALL write the channels from `config/anjtv.toml` to `anjtv_channels`, so the database always reflects the current channel line-up.
+  - WHEN a sync runs THE SYSTEM SHALL store each item's Plex metadata (rating key, title, show, season, episode, year, summary, duration, local path) in `anjtv_media_items`.
+- Specs: [SPEC-001](specs/SPEC-001-plex-channels-guide-google-tv.md)
+- Tests: `tests/acceptance/platform/test_database.py` (acceptance, pending)
+- Interfaces: `file:/var/lib/anjtv/anjtv.db` · `table:anjtv_channels` · `table:anjtv_media_items` · `table:anjtv_sync_runs` · `cli:anjtv-build` · `cli:anjtv-sync`
+
+### REQ-026: Media locations from the env file
+- Status: Proposed
+- Acceptance criteria:
+  - WHEN the backend starts THE SYSTEM SHALL read media locations from `anjtv.env`: `ANJTV_MEDIA_DIRS` (colon-separated folders anjtv may read), `ANJTV_COMMERCIALS_DIR` and `ANJTV_PLEX_PATH_MAP` (`plex_prefix=local_prefix` pairs, `;`-separated).
+  - WHEN a configured media folder doesn't exist or isn't readable THE SYSTEM SHALL log an error naming it and mark affected channels off-air instead of failing.
+  - WHEN a Plex path maps outside `ANJTV_MEDIA_DIRS` THE SYSTEM SHALL skip the item and report it in the sync summary.
+- Specs: [SPEC-001](specs/SPEC-001-plex-channels-guide-google-tv.md)
+- Tests: `tests/acceptance/platform/test_media_locations.py` (acceptance, pending)
+- Interfaces: `file:/etc/anjtv/anjtv.env` · `cli:anjtv-sync` · `cli:anjtv-build` · `GET /v1/media/{media_id}`
+
 ## Changelog
 <!-- Newest first. ISO 8601 UTC. One line per change: what changed and why. -->
+- 2026-12-06T05:05:02.314Z: REQ-021 to REQ-026 proposed and REQ-003, REQ-004, REQ-005, REQ-009, REQ-011, REQ-015, REQ-016 amended in review (SPEC-001): device pairing and tokens, tailnet-only access, optional mTLS, SQLite location, media paths in anjtv.env.
 - 2026-12-06T01:14:32.372Z: REQ-003 and REQ-004 amended in review (SPEC-001): all secrets incl. API key and webhook secret in /etc/anjtv/anjtv.env (root:anjtv, 640), loaded via systemd EnvironmentFile; `.env.example` documents them.
 - 2026-12-05T23:30:00.000Z: REQ-001 to REQ-020 proposed (SPEC-001: FS42 fork, Plex sync, commercials, Guide API, Google TV app).

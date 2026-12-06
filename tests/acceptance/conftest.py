@@ -2,7 +2,8 @@
 
 Everything environment-specific comes from env vars; nothing is hardcoded:
   ACCEPTANCE_BASE_URL        backend, e.g. http://127.0.0.1:4242 (local dev) or staging
-  ACCEPTANCE_API_KEY         API key for /v1/ endpoints
+  ACCEPTANCE_DEVICE_TOKEN    a paired test device's token for client /v1/ endpoints
+  ACCEPTANCE_ADMIN_KEY       admin key (ANJTV_API_KEY) for admin endpoints
   ACCEPTANCE_WEBHOOK_SECRET  Plex webhook secret
   ACCEPTANCE_CLI             command prefix that reaches the backend host, e.g. "incus exec anjtv --"
   ACCEPTANCE_CONFIG_DIR      scratch folder on the backend host for test configs
@@ -45,17 +46,33 @@ def base_url():
     return _env("ACCEPTANCE_BASE_URL").rstrip("/")
 
 
-@pytest.fixture
-def api(base_url):
-    """requests.Session preconfigured with the API key and base URL."""
+def _client(base_url, headers):
     session = requests.Session()
-    session.headers["X-API-Key"] = _env("ACCEPTANCE_API_KEY")
+    session.headers.update(headers)
 
     def call(method, path, **kwargs):
         kwargs.setdefault("timeout", TIMEOUT)
         return session.request(method, base_url + path, **kwargs)
 
     return call
+
+
+@pytest.fixture
+def api(base_url):
+    """Client endpoints, authenticated as a paired test device."""
+    return _client(base_url, {"Authorization": f"Bearer {_env('ACCEPTANCE_DEVICE_TOKEN')}"})
+
+
+@pytest.fixture
+def admin(base_url):
+    """Admin endpoints, authenticated with the admin key."""
+    return _client(base_url, {"X-API-Key": _env("ACCEPTANCE_ADMIN_KEY")})
+
+
+@pytest.fixture
+def anon(base_url):
+    """Unauthenticated client."""
+    return _client(base_url, {})
 
 
 @pytest.fixture
