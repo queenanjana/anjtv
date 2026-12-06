@@ -37,6 +37,7 @@ class ChannelStatus:
     file_count: int = 0
     commercial_count: int = 0  # commercial links in the channel's break folder (REQ-010)
     off_air_reasons: list[str] = field(default_factory=list)
+    warnings: list[str] = field(default_factory=list)
 
 
 def _seed_config() -> Path:
@@ -77,6 +78,7 @@ def build(channels: list[Channel], out: Path, days: int, run_fs42: bool,
         catalog.ensure_filler(state / "catalog", channel.number)
         breaks = commercials.build_channel_commercials(channel, state / "catalog", types)
         status.commercial_count = breaks.link_count
+        status.warnings += [breaks.warning] if breaks.warning else []
         confs[channel.number] = stations.station_conf(
             channel, state / "catalog", on_air=not status.off_air_reasons, hidden=status.hidden,
             commercial_dir=breaks.folder if breaks.link_count else None)

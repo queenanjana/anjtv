@@ -110,7 +110,7 @@ See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
   - WHEN `ANJTV_COMMERCIALS_DIR` is set THE SYSTEM SHALL treat each subfolder as a commercial type named after the folder (e.g. `80s`, `toys`, `christmas`).
   - WHEN video files are added to or removed from a type folder THE SYSTEM SHALL include or exclude them on the next build without any config change.
 - Specs: [SPEC-001](specs/SPEC-001-plex-channels-guide-google-tv.md)
-- Tests: `tests/acceptance/commercials/test_commercial_library.py` (acceptance, pending)
+- Tests: `tests/acceptance/commercials/test_commercial_library.py` (acceptance), `tests/unit/test_commercials.py` (unit)
 - Interfaces: `file:/etc/anjtv/anjtv.env` · `cli:anjtv-build` · `file:commercials/**`
 
 ### REQ-010: Per-channel commercial types
@@ -120,7 +120,7 @@ See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
   - WHEN a channel sets `commercials = false` THE SYSTEM SHALL schedule it commercial-free.
   - WHEN a channel lists a type with no folder THE SYSTEM SHALL fail validation and list the available types.
 - Specs: [SPEC-001](specs/SPEC-001-plex-channels-guide-google-tv.md)
-- Tests: `tests/acceptance/commercials/test_channel_commercial_types.py` (acceptance, pending)
+- Tests: `tests/acceptance/commercials/test_channel_commercial_types.py` (acceptance), `tests/unit/test_commercials.py`, `tests/unit/test_report.py` (unit)
 - Interfaces: `file:config/anjtv.toml` · `cli:anjtv-build` · `GET /v1/channels/{channel_number}/now-playing`
 
 ### REQ-011: Works with no commercials yet
@@ -128,7 +128,7 @@ See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
 - Acceptance criteria:
   - WHEN a channel's commercial types contain no files (or `ANJTV_COMMERCIALS_DIR` is unset) THE SYSTEM SHALL still build a gapless schedule, filling breaks with bumps or the channel's filler, and log a warning per channel.
 - Specs: [SPEC-001](specs/SPEC-001-plex-channels-guide-google-tv.md)
-- Tests: `tests/acceptance/commercials/test_no_commercials.py` (acceptance, pending)
+- Tests: `tests/acceptance/commercials/test_no_commercials.py` (acceptance), `tests/unit/test_commercials.py`, `tests/unit/test_report.py` (unit)
 - Interfaces: `cli:anjtv-build` · `file:/etc/anjtv/anjtv.env` · `GET /v1/guide`
 
 ## Backend API
