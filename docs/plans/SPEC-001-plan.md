@@ -689,7 +689,7 @@ The tested commands are in [`docs/deployment.md`](../deployment.md) (UC-030-T05)
 | PHASE-04 | UC-016 | T01 | | Blocked |
 | PHASE-04 | UC-016 | T02 | | Blocked |
 | PHASE-04 | UC-016 | T03 | | Blocked |
-| PHASE-04 | UC-017 | T01 | #29 | In review |
+| PHASE-04 | UC-017 | T01 | #29 | Merged to phase |
 | PHASE-04 | UC-018 | T01 | #32 | In review |
 | PHASE-04 | UC-018 | T02 | | Blocked |
 | PHASE-04 | UC-018 | T03 | | Blocked |
