@@ -67,10 +67,14 @@ fun GuideScreen(guide: GuideController, clock: () -> Instant) {
                 TimeHeader(grid, perMinute)
                 grid.visibleRows.forEach { row -> GuideRow(grid, row, perMinute) }
             }
+            // Now: a red bar under the times, and the part of the window already aired shaded,
+            // so the marker never covers a title.
             if (!now.isBefore(grid.windowStart) && now.isBefore(grid.windowEnd)) {
-                val x = CHANNEL_COLUMN + perMinute * minutes(grid.windowStart, now)
-                Box(Modifier.offset(x = x).width(2.dp).height(HEADER_HEIGHT + ROW_HEIGHT * grid.visibleRows.count())
-                    .background(NOW_RED.copy(alpha = 0.7f)))
+                val elapsed = perMinute * minutes(grid.windowStart, now)
+                Box(Modifier.offset(x = CHANNEL_COLUMN + elapsed, y = HEADER_HEIGHT - 4.dp).width(perMinute * 6f)
+                    .height(4.dp).background(NOW_RED))
+                Box(Modifier.offset(x = CHANNEL_COLUMN, y = HEADER_HEIGHT).width(elapsed)
+                    .height(ROW_HEIGHT * grid.visibleRows.count()).background(Color(0x59000000)))
             }
         }
     }

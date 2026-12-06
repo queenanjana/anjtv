@@ -84,12 +84,30 @@ data class GuideGrid(
         return copy(focusRow = row, topRow = top)
     }
 
-    /** Right (+1) to the next cell, left (−1) to the previous one, never outside [origin, limit). */
+    /**
+     * Right (+1) to the next cell, left (−1) to the previous one, never outside [origin, limit).
+     * A cell running past the edge of the window (a movie, or a whole day off air) scrolls the
+     * window one column first, so time always moves, as on a cable box.
+     */
     fun moveTime(delta: Int): GuideGrid {
         val row = cells(focusRow)
         val index = row.indexOfFirst { focusTime in it }
-        val target = row.getOrNull(index + delta) ?: return this
-        return copy(focusTime = target.start).scrolledTo(target.start)
+        val cell = row.getOrNull(index) ?: return this
+        if (delta > 0) {
+            if (cell.end.isAfter(windowEnd)) return shifted(+1, cell)
+            val next = row.getOrNull(index + 1) ?: return this
+            return copy(focusTime = next.start).scrolledTo(next.start)
+        }
+        if (cell.start.isBefore(windowStart)) return shifted(-1, cell)
+        val previous = row.getOrNull(index - 1) ?: return this
+        val time = maxOf(previous.start, windowStart.minus(COLUMN))
+        return copy(focusTime = time).scrolledTo(time)
+    }
+
+    /** The window one column later or earlier, the focus staying in [cell] where it shows. */
+    private fun shifted(direction: Int, cell: GuideCell): GuideGrid {
+        val start = windowStart.plus(COLUMN.multipliedBy(direction.toLong())).coerceIn(origin, limit.minus(VISIBLE))
+        return copy(windowStart = start, focusTime = maxOf(cell.start, start))
     }
 
     private fun scrolledTo(time: Instant): GuideGrid {

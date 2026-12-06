@@ -29,11 +29,12 @@ def test_req019_scrolls_24_hours(tv):
 def test_req019_select_now_tunes_future_shows_details(tv):
     """[REQ-019][SPEC-001] Selecting a current program tunes; a future one shows details."""
     tv.launch_configured()
+    tv.tune(3)  # start somewhere else, so selecting channel 2 has to tune it
     tv.press("MENU")
-    tv.guide_focus(channel=4, when="now")
+    tv.guide_focus(channel=2, when="now")
     tv.press("DPAD_CENTER")
-    assert tv.current_channel() == 4 and tv.on_screen("LiveTv")
+    assert tv.wait_for_screen("LiveTv", timeout_s=10) and tv.current_channel() == 2
     tv.press("MENU")
-    tv.guide_focus(channel=4, when="next")
+    tv.guide_focus(channel=2, when="next")
     tv.press("DPAD_CENTER")
-    assert tv.on_screen("ProgramDetails") and tv.current_channel() == 4
+    assert tv.on_screen("ProgramDetails") and tv.current_channel() == 2
