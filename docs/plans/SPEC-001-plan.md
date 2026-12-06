@@ -680,7 +680,7 @@ The tested commands are in [`docs/deployment.md`](../deployment.md) (UC-030-T05)
 | PHASE-03 | UC-010 | T02 | #31 | Merged to phase |
 | PHASE-03 | UC-010 | T03 | #38 | In review |
 | PHASE-03 | UC-011 | T01 | #41 | In review |
-| PHASE-03 | UC-011 | T02 | | Not started |
+| PHASE-03 | UC-011 | T02 | | In review |
 | PHASE-04 | UC-012 | T01 | | Blocked |
 | PHASE-04 | UC-013 | T01 | | Blocked |
 | PHASE-04 | UC-014 | T01 | | Blocked |

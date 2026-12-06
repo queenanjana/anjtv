@@ -20,7 +20,7 @@ from typing import Any
 from anjtv import build, cli_support, db, settings
 from anjtv.channels import catalog
 from anjtv.channels.schema import Channel, ConfigError, commercial_types
-from anjtv.plex import catalogue, media_items, rules
+from anjtv.plex import catalogue, media_items, rules, sync_runs
 from anjtv.plex.client import PlexClient, PlexError, PlexItem
 
 REQUIRED = ("ANJTV_PLEX_URL", "ANJTV_PLEX_TOKEN")
@@ -145,13 +145,26 @@ def _one_at_a_time():
 def _run(args: argparse.Namespace) -> int:
     values = settings.require(*REQUIRED)
     client = PlexClient(values["ANJTV_PLEX_URL"], values["ANJTV_PLEX_TOKEN"])
-    try:
-        # FS42 prints progress; stdout stays for results
-        with _one_at_a_time(), contextlib.redirect_stdout(sys.stderr):
+    # FS42 prints progress; stdout stays for results
+    with _one_at_a_time(), contextlib.redirect_stdout(sys.stderr):
+        db.migrate()
+        with db.connect() as connection:
+            run_id = sync_runs.start(connection, args.trigger)
+        try:
             summary = sync(client, tuple(args.exclude_title))
-    except (PlexError, ConfigError) as exc:
-        print(f"anjtv-sync: error: {settings.redact(str(exc))}", file=sys.stderr)
-        return EXIT_FAILED
+        except (PlexError, ConfigError) as exc:
+            message = settings.redact(str(exc))
+            with db.connect() as connection:
+                sync_runs.finish(connection, run_id, "failed", {"error": message})
+            print(f"anjtv-sync: error: {message}", file=sys.stderr)
+            return EXIT_FAILED
+        except BaseException:
+            with db.connect() as connection:
+                sync_runs.finish(connection, run_id, "failed", {"error": "unexpected error; see the log"})
+            raise
+        with db.connect() as connection:
+            sync_runs.finish(connection, run_id, "succeeded", {k: v for k, v in summary.items() if k != "channels"}
+                             | {"channels": [{k: v for k, v in c.items() if k != "items"} for c in summary["channels"]]})
     _print(summary, args.json)
     return 0
 

@@ -9,8 +9,12 @@ for these steps; [local-dev-mac.md](dev/local-dev-mac.md) explains the Mac setup
 - Settings and secrets: `/etc/anjtv/anjtv.env` (`root:anjtv`, mode 640; variables in `.env.example`).
 - Data: `/var/lib/anjtv/` holds `anjtv.db`, `confs/`, `runtime/`, `catalog/` and `backups/`.
 - Services: `anjtv.service` (backend on port 4242) and `anjtv-schedule.timer` (daily at 04:00 UTC,
-  keeps schedules 7 days ahead).
-- Commands: `anjtv-build`, `anjtv-migrate` and `anjtv-server` are in `/usr/local/bin` and run as the `anjtv` user.
+  keeps schedules 7 days ahead), `anjtv-sync.timer` (Plex sync nightly at 03:30 UTC) and
+  `anjtv-fake-plex.service` (local container only).
+- Plex webhook (Plex Pass): in Plex Web > Settings > Webhooks add
+  `http://<anjtv address>:4242/v1/plex/webhooks?key=<ANJTV_WEBHOOK_SECRET>`. New items reach the channels
+  within about 2 minutes plus the sync time; the nightly sync catches anything missed.
+- Commands: `anjtv-build`, `anjtv-sync`, `anjtv-migrate` and `anjtv-server` are in `/usr/local/bin` and run as the `anjtv` user.
 
 ## Local container on the Mac (also staging, for now)
 1. Once: `brew install lima uv`, then put a few sample files in `~/anjtv-media`. Each channel's
