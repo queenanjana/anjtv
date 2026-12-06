@@ -49,9 +49,10 @@ for f in static.mp4 standby.png brb.png off_air_pattern.mp4 signoff.mp4; do
 done
 
 say "Release $RELEASE"
-# FS42 uses confs/ and runtime/ relative to its working folder; both live in $STATE.
+# FS42 uses confs/, runtime/ and catalog/ relative to its working folder; all live in $STATE.
 ln -sfn "$STATE/confs" "$RELEASE/confs"
 ln -sfn "$STATE/runtime" "$RELEASE/runtime"
+ln -sfn "$STATE/catalog" "$RELEASE/catalog"
 python3 -m venv "$RELEASE/.venv"
 "$RELEASE/.venv/bin/pip" install -q --upgrade pip
 "$RELEASE/.venv/bin/pip" install -q -e "$RELEASE"
