@@ -63,7 +63,7 @@ class AppController(
         DebugState["debug_token"] = saved.token
         live?.release()
         val controller = LiveTvController(context, client, anjtvApi(saved.backendUrl, client), saved.backendUrl, scope,
-            onUnauthorized = ::onUnauthorized)
+            onUnauthorized = ::onUnauthorized, onTuned = settings::saveLastChannel)
         live = controller
         show(Screen.LiveTv(controller))
         controller.start(settings.lastChannel())

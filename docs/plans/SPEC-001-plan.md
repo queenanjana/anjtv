@@ -672,10 +672,10 @@ The tested commands are in [`docs/deployment.md`](../deployment.md) (UC-030-T05)
 | PHASE-01 | UC-030 | T03 | #18 | Released |
 | PHASE-01 | UC-030 | T04 | #19 | Released |
 | PHASE-01 | UC-030 | T05 | #20 | Released |
-| PHASE-02 | UC-007 | T01 | | Blocked |
-| PHASE-02 | UC-008 | T01 | | Blocked |
-| PHASE-02 | UC-008 | T02 | | Blocked |
-| PHASE-02 | UC-009 | T01 | | Blocked |
+| PHASE-02 | UC-007 | T01 | #34 | Released |
+| PHASE-02 | UC-008 | T01 | #35 | Released |
+| PHASE-02 | UC-008 | T02 | #37 | Released |
+| PHASE-02 | UC-009 | T01 | #40, #56 | Released |
 | PHASE-03 | UC-010 | T01 | #30 | Released |
 | PHASE-03 | UC-010 | T02 | #31 | Released |
 | PHASE-03 | UC-010 | T03 | #38 | Released |
@@ -695,8 +695,8 @@ The tested commands are in [`docs/deployment.md`](../deployment.md) (UC-030-T05)
 | PHASE-04 | UC-018 | T03 | #46 | In review |
 | PHASE-04 | UC-018 | T04 | #47 | In review |
 | PHASE-04 | UC-019 | T01 | #48 | In review |
-| PHASE-04 | UC-019 | T02 | | Blocked |
-| PHASE-04 | UC-020 | T01 | | Blocked |
+| PHASE-04 | UC-019 | T02 | #49 | In review |
+| PHASE-04 | UC-020 | T01 | #50 | In review |
 | PHASE-04 | UC-020 | T02 | | Blocked |
 | PHASE-04 | UC-021 | T01 | | Blocked |
 | PHASE-05 | UC-022 | T01 | | Blocked |
