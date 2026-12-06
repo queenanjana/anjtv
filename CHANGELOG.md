@@ -2,6 +2,14 @@
 
 Newest first. One entry per released phase.
 
+## SPEC-001-PHASE-03: Plex-fed channels (2026-12-06)
+- `anjtv-sync` reads every Plex show and movie library and fills channels by rules: library, collection, label, genre, year range, exact titles, title patterns and folders, with `exclude_title_patterns`. Plex paths map to local ones with `ANJTV_PLEX_PATH_MAP`; items outside `ANJTV_MEDIA_DIRS` or unreadable are skipped and reported. `--json` prints the summary.
+- Plex metadata (title, show, season/episode, year, summary, duration, tags) is stored in `anjtv_media_items` and written as Kodi `.nfo` files next to each catalogued item, so FS42 shows it. `anjtv-build` keeps the Plex items between syncs.
+- Plex webhook (Plex Pass): `POST /v1/plex/webhooks?key=<ANJTV_WEBHOOK_SECRET>`; `library.new` triggers one sync and rebuild about 2 minutes after a burst of additions. Other events are ignored.
+- Nightly sync at 03:30 UTC (`anjtv-sync.timer`); `GET /v1/sync-runs/latest` (admin key) shows the last run and the next nightly one.
+- Local deploys run a fake Plex server for the acceptance tests and use it only while the Plex settings are empty.
+- Verified on the local LXC: `make acceptance TARGET=local` passes (42 passed; later-phase tests pending).
+
 ## SPEC-001-PHASE-01: Folder-fed channels on the FieldStation42 fork (2026-12-06)
 - anjtv runs as a fork of FieldStation42 (upstream `c313f7d`, MPL-2.0 kept); see `docs/upstream.md`.
 - Secrets and settings come from `/etc/anjtv/anjtv.env` (`root:anjtv` 640); secret values are redacted from logs and errors. `.env.example` lists every variable.

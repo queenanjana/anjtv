@@ -676,11 +676,11 @@ The tested commands are in [`docs/deployment.md`](../deployment.md) (UC-030-T05)
 | PHASE-02 | UC-008 | T01 | | Blocked |
 | PHASE-02 | UC-008 | T02 | | Blocked |
 | PHASE-02 | UC-009 | T01 | | Blocked |
-| PHASE-03 | UC-010 | T01 | #30 | Merged to phase |
-| PHASE-03 | UC-010 | T02 | #31 | Merged to phase |
-| PHASE-03 | UC-010 | T03 | #38 | Merged to phase |
-| PHASE-03 | UC-011 | T01 | #41 | Merged to phase |
-| PHASE-03 | UC-011 | T02 | #43 | In review |
+| PHASE-03 | UC-010 | T01 | #30 | Released |
+| PHASE-03 | UC-010 | T02 | #31 | Released |
+| PHASE-03 | UC-010 | T03 | #38 | Released |
+| PHASE-03 | UC-011 | T01 | #41 | Released |
+| PHASE-03 | UC-011 | T02 | #43 | Released |
 | PHASE-04 | UC-012 | T01 | | Blocked |
 | PHASE-04 | UC-013 | T01 | | Blocked |
 | PHASE-04 | UC-014 | T01 | | Blocked |
