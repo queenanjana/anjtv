@@ -55,10 +55,10 @@ def test_duplicate_file_names_get_unique_links(tmp_path):
 
 
 @req("REQ-002")
-def test_station_conf_plays_content_all_day():
-    conf = stations.station_conf(Channel(2, "Sitcom Gold", slot_minutes=60), catalog.Path("/s/catalog"))["station_conf"]
+def test_station_conf_plays_content_all_day(tmp_path):
+    conf = stations.station_conf(Channel(2, "Sitcom Gold", slot_minutes=60), tmp_path / "catalog")["station_conf"]
     assert conf["channel_number"] == 2 and conf["network_name"] == "Sitcom Gold"
-    assert conf["schedule_increment"] == 60 and conf["content_dir"] == "/s/catalog/ch002"
+    assert conf["schedule_increment"] == 60 and conf["content_dir"] == str(tmp_path / "catalog" / "ch002")
     assert conf["monday"] == stations.ALL_DAY and len(conf["day_templates"][stations.ALL_DAY]) == 24
 
 
