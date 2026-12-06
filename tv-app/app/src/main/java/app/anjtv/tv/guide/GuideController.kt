@@ -5,8 +5,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import app.anjtv.tv.DebugState
 import app.anjtv.tv.data.AnjtvApi
+import app.anjtv.tv.data.GuideProgram
 import app.anjtv.tv.data.ServerClock
 import app.anjtv.tv.data.isUnauthorized
+import app.anjtv.tv.ui.Screens
 import java.time.Instant
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -24,6 +26,9 @@ class GuideController(
     var grid by mutableStateOf<GuideGrid?>(null)
         private set
     var message by mutableStateOf<String?>(null)
+        private set
+    /** The future program whose details show over the Guide, if any. */
+    var details by mutableStateOf<GuideProgram?>(null)
         private set
 
     private var loadJob: Job? = null
@@ -54,8 +59,28 @@ class GuideController(
         loadJob?.cancel()
         isOpen = false
         grid = null
+        details = null
         listOf("rows", "column_minutes", "visible_hours", "now_marker", "window_start", "window_end",
-            "hours_ahead").forEach { DebugState["guide_$it"] = null }
+            "hours_ahead", "focus_channel", "focus_when", "focus_title").forEach { DebugState["guide_$it"] = null }
+    }
+
+    /**
+     * OK on the focused cell: a program on now (or already over) returns its channel to tune;
+     * a future one opens its details instead and returns null.
+     */
+    fun select(): Int? {
+        val current = grid ?: return null
+        val cell = current.focused() ?: return null
+        val channel = current.focusedChannel?.number ?: return null
+        if (!cell.start.isAfter(clock.now())) return channel
+        details = cell.program ?: return null // an empty future slot has nothing to show
+        DebugState["screen"] = DETAILS_SCREEN
+        return null
+    }
+
+    fun closeDetails() {
+        details = null
+        DebugState["screen"] = SCREEN
     }
 
     fun moveRow(delta: Int) = grid?.let { show(it.moveRow(delta)) }
@@ -76,9 +101,13 @@ class GuideController(
         DebugState["guide_window_start"] = grid.windowStart.toString()
         DebugState["guide_window_end"] = grid.windowEnd.toString()
         DebugState["guide_hours_ahead"] = "%.2f".format(java.util.Locale.ROOT, grid.hoursAheadOf(now))
+        DebugState["guide_focus_channel"] = grid.focusedChannel?.number?.toString()
+        DebugState["guide_focus_when"] = grid.focusWhen(now)
+        DebugState["guide_focus_title"] = grid.focused()?.program?.title ?: ""
     }
 
     companion object {
-        const val SCREEN = "Guide"
+        const val SCREEN = Screens.GUIDE
+        const val DETAILS_SCREEN = Screens.PROGRAM_DETAILS
     }
 }

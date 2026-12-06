@@ -41,8 +41,8 @@ private val ROW_BLUE = Color(0xFF1B2A8C)
 private val GOLD = Color(0xFFFFC400)
 private val NOW_RED = Color(0xFFFF3B3B)
 private val CHANNEL_COLUMN = 220.dp
-private val ROW_HEIGHT = 72.dp
-private val HEADER_HEIGHT = 48.dp
+private val ROW_HEIGHT = 56.dp
+private val HEADER_HEIGHT = 40.dp
 private const val MARKER_TICK_MS = 30_000L
 
 /** The full-screen cable-box Guide (REQ-019); times show in the TV's own time zone. */
@@ -54,14 +54,14 @@ fun GuideScreen(guide: GuideController, clock: () -> Instant) {
             value = clock()
         }
     }
-    Column(Modifier.fillMaxSize().background(NAVY).padding(horizontal = 48.dp, vertical = 32.dp).testTag(Screens.GUIDE)) {
-        Text("GUIDE", color = GOLD, fontSize = 36.sp, fontWeight = FontWeight.Bold)
+    Column(Modifier.fillMaxSize().background(NAVY).padding(horizontal = 48.dp, vertical = 24.dp).testTag(Screens.GUIDE)) {
+        Text("GUIDE", color = GOLD, fontSize = 32.sp, fontWeight = FontWeight.Bold)
         val grid = guide.grid
         if (grid == null) {
             Text(guide.message ?: "", color = Color.White, fontSize = 28.sp, modifier = Modifier.padding(top = 24.dp))
             return@Column
         }
-        BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 16.dp)) {
+        BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 8.dp)) {
             val perMinute = (maxWidth - CHANNEL_COLUMN) / GuideGrid.VISIBLE.toMinutes().toFloat()
             Column {
                 TimeHeader(grid, perMinute)
@@ -74,6 +74,11 @@ fun GuideScreen(guide: GuideController, clock: () -> Instant) {
             }
         }
     }
+    val grid = guide.grid
+    guide.details?.let { program ->
+        val channel = grid?.focusedChannel?.let { "${it.number}  ${it.name}" } ?: ""
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { ProgramDetails(program, channel) }
+    }
 }
 
 @Composable
@@ -81,7 +86,7 @@ private fun TimeHeader(grid: GuideGrid, perMinute: Dp) {
     val clock = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withZone(ZoneId.systemDefault())
     Box(Modifier.fillMaxWidth().height(HEADER_HEIGHT)) {
         grid.columns.forEach { start ->
-            Text(clock.format(start), color = GOLD, fontSize = 24.sp,
+            Text(clock.format(start), color = GOLD, fontSize = 20.sp,
                 modifier = Modifier.offset(x = CHANNEL_COLUMN + perMinute * minutes(grid.windowStart, start) + 8.dp)
                     .align(Alignment.CenterStart))
         }
@@ -95,7 +100,7 @@ private fun GuideRow(grid: GuideGrid, row: Int, perMinute: Dp) {
     Row(Modifier.fillMaxWidth().height(ROW_HEIGHT)) {
         Box(Modifier.width(CHANNEL_COLUMN).fillMaxHeight().padding(2.dp).background(ROW_BLUE).padding(horizontal = 12.dp),
             contentAlignment = Alignment.CenterStart) {
-            Text("${channel.number}  ${channel.name}", color = GOLD, fontSize = 24.sp, fontWeight = FontWeight.Bold,
+            Text("${channel.number}  ${channel.name}", color = GOLD, fontSize = 20.sp, fontWeight = FontWeight.Bold,
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Box(Modifier.fillMaxSize()) {
@@ -115,7 +120,7 @@ private fun ProgramCell(cell: GuideCell, focused: Boolean, modifier: Modifier) {
         .background(if (focused) GOLD else ROW_BLUE)
         .border(if (focused) 3.dp else 0.dp, Color.White)
         .padding(horizontal = 10.dp), contentAlignment = Alignment.CenterStart) {
-        Text(cell.program?.title ?: "", color = if (focused) Color.Black else Color.White, fontSize = 22.sp,
+        Text(cell.program?.title ?: "", color = if (focused) Color.Black else Color.White, fontSize = 20.sp,
             maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }

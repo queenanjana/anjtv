@@ -100,6 +100,20 @@ data class GuideGrid(
         return copy(windowStart = start.coerceIn(origin, latest))
     }
 
+    /** Where the focused cell sits against [now]: on now, the next one, later, or already over. */
+    fun focusWhen(now: Instant): String {
+        val cell = focused() ?: return "none"
+        val row = cells(focusRow)
+        val current = row.indexOfFirst { now in it }
+        val index = row.indexOf(cell)
+        return when {
+            index == current || now in cell -> "now"
+            current >= 0 && index == current + 1 -> "next"
+            cell.start.isAfter(now) -> "later"
+            else -> "past"
+        }
+    }
+
     /** Hours from [now] to the end of the visible window (the acceptance driver reads it). */
     fun hoursAheadOf(now: Instant): Double = Duration.between(now, windowEnd).toMillis() / 3_600_000.0
 

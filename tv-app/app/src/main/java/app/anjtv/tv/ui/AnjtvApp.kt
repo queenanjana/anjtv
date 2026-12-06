@@ -18,6 +18,7 @@ object Screens {
     const val NO_SIGNAL = "NoSignal"
     const val CHANNEL_BANNER = "ChannelBanner"
     const val GUIDE = "Guide"
+    const val PROGRAM_DETAILS = "ProgramDetails"
 }
 
 @OptIn(ExperimentalComposeUiApi::class)

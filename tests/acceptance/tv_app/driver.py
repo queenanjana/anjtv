@@ -96,7 +96,11 @@ class TvDriver:
     def launch_configured(self) -> None:
         """Start the app paired and on live TV, pairing it first if it has no token."""
         self.launch()
-        current = self._wait_until(lambda s: s.get("screen") in ("Setup", "LiveTv", "NoSignal"), 20) or {}
+        current = self._wait_until(lambda s: s.get("screen") in ("Setup", "LiveTv", "NoSignal", "Guide",
+                                                                 "ProgramDetails"), 20) or {}
+        for _ in range(2):  # a Guide left open by an earlier test (REQ-019): Back closes it
+            if self.state().get("screen") in ("Guide", "ProgramDetails"):
+                self.press("BACK")
         if current.get("screen") == "Setup":
             self.enter_backend_address(self.backend_url)
             self._pair(self.read_pairing_code())
@@ -146,6 +150,24 @@ class TvDriver:
             has_now_marker=current["guide_now_marker"] == "true",
             hours_ahead_of_now=float(current["guide_hours_ahead"]),
         )
+
+    def guide_focus(self, channel: int, when: str, max_presses: int = 60) -> None:
+        """Move the Guide's focus to `channel`'s program airing now, or the one after it (`next`)."""
+        state = self._wait_until(lambda s: s.get("screen") == "Guide" and bool(s.get("guide_rows")), 15)
+        assert state, f"the guide is not open: {self._shown()}"
+        rows = [int(n) for n in state["guide_rows"].split(",")]
+        assert channel in rows, f"channel {channel} is not in the guide: {rows}"
+        steps = rows.index(channel) - rows.index(int(state["guide_focus_channel"]))
+        self.press("DPAD_DOWN" if steps > 0 else "DPAD_UP", times=abs(steps))
+        for _ in range(max_presses):  # back to the program on now
+            if self.state().get("guide_focus_when") == "now":
+                break
+            self.press("DPAD_LEFT")
+        if when == "next":
+            self.press("DPAD_RIGHT")
+        focus = self.state()
+        assert focus.get("guide_focus_channel") == str(channel) and focus.get("guide_focus_when") == when, \
+            f"guide focus is not on channel {channel} ({when}): {self._shown()}"
 
     def read_pairing_code(self) -> str:
         current = self._wait_until(lambda s: bool(s.get("pairing_code")), 20)

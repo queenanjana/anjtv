@@ -87,4 +87,14 @@ class GuideGridTest {
         assertEquals(grid.windowStart, cells.first().start)
         assertEquals(grid.windowEnd, cells.last().end)
     }
+
+    @Test
+    fun focusIsNowNextLaterOrPast() {
+        var grid = GuideGrid.openAt(now, channels, 2)
+        assertEquals("now", grid.focusWhen(now))
+        grid = grid.moveTime(+1)
+        assertEquals("next", grid.focusWhen(now))
+        assertEquals("later", grid.moveTime(+1).focusWhen(now))
+        assertEquals("past", GuideGrid.openAt(now, channels, 2).focusWhen(at(45)))
+    }
 }
