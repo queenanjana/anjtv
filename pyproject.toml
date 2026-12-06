@@ -10,6 +10,9 @@ dynamic = ["version"]
 description = "90s-style cable TV service built on FieldStation42"
 license = { text = "MPL-2.0" }
 requires-python = ">=3.11"
+# What the headless backend needs. FS42's desktop extras (PySide6, textual, evdev, mpv) stay in
+# install/requirements.in for FS42's own player and UI.
+dependencies = ["fastapi", "uvicorn", "requests", "jsonschema", "ffmpeg-python", "mutagen", "rich"]
 
 [project.scripts]
 # anjtv CLIs are added here as they are implemented (anjtv-build, anjtv-sync, ...).

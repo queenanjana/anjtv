@@ -1,0 +1,22 @@
+# anjtv backend: FS42 web console and API, with anjtv's settings (REQ-001, REQ-003).
+[Unit]
+Description=anjtv backend (FieldStation42 fork)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=anjtv
+Group=anjtv
+EnvironmentFile=/etc/anjtv/anjtv.env
+WorkingDirectory=/opt/anjtv/current
+ExecStart=/opt/anjtv/current/.venv/bin/anjtv-server --no-env-file
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+ProtectSystem=full
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/anjtv
+
+[Install]
+WantedBy=multi-user.target
