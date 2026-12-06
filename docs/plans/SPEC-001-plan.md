@@ -683,22 +683,22 @@ The tested commands are in [`docs/deployment.md`](../deployment.md) (UC-030-T05)
 | PHASE-03 | UC-011 | T02 | #43 | Released |
 | PHASE-04 | UC-012 | T01 | #25 | In review |
 | PHASE-04 | UC-013 | T01 | #27 | In review |
-| PHASE-04 | UC-014 | T01 | | Not started |
-| PHASE-04 | UC-015 | T01 | | Not started |
-| PHASE-04 | UC-015 | T02 | | Not started |
-| PHASE-04 | UC-016 | T01 | | Not started |
-| PHASE-04 | UC-016 | T02 | | Not started |
-| PHASE-04 | UC-016 | T03 | | Not started |
+| PHASE-04 | UC-014 | T01 | | Blocked |
+| PHASE-04 | UC-015 | T01 | | Blocked |
+| PHASE-04 | UC-015 | T02 | | Blocked |
+| PHASE-04 | UC-016 | T01 | | Blocked |
+| PHASE-04 | UC-016 | T02 | | Blocked |
+| PHASE-04 | UC-016 | T03 | | Blocked |
 | PHASE-04 | UC-017 | T01 | #29 | Merged to phase |
 | PHASE-04 | UC-018 | T01 | #32 | Merged to phase |
 | PHASE-04 | UC-018 | T02 | #44 | Merged to phase |
-| PHASE-04 | UC-018 | T03 | #46 | Merged to phase |
+| PHASE-04 | UC-018 | T03 | #46 | In review |
 | PHASE-04 | UC-018 | T04 | #47 | In review |
 | PHASE-04 | UC-019 | T01 | #48 | In review |
-| PHASE-04 | UC-019 | T02 | | Not started |
-| PHASE-04 | UC-020 | T01 | | Not started |
-| PHASE-04 | UC-020 | T02 | | Not started |
-| PHASE-04 | UC-021 | T01 | | Not started |
+| PHASE-04 | UC-019 | T02 | | Blocked |
+| PHASE-04 | UC-020 | T01 | | Blocked |
+| PHASE-04 | UC-020 | T02 | | Blocked |
+| PHASE-04 | UC-021 | T01 | | Blocked |
 | PHASE-05 | UC-022 | T01 | | Blocked |
 | PHASE-05 | UC-023 | T01 | | Blocked |
 | PHASE-05 | UC-023 | T02 | | Blocked |
