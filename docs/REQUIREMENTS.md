@@ -1,6 +1,6 @@
 # Requirements: anjtv
 
-- Last updated: 2026-12-05T23:30:00.000Z
+- Last updated: 2026-12-06T01:14:32.372Z
 
 What the application does now. Every functionality or behaviour change updates this file in the same change.
 See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
@@ -33,18 +33,20 @@ See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
 ### REQ-003: Secrets stay out of the repo
 - Status: Proposed
 - Acceptance criteria:
-  - WHEN the backend needs the Plex URL or token THE SYSTEM SHALL read them only from environment variables (`ANJTV_PLEX_URL`, `ANJTV_PLEX_TOKEN`), loaded from `/etc/anjtv/anjtv.env` in deployments.
-  - WHEN the token is missing THE SYSTEM SHALL exit non-zero with a message saying which variable is missing.
-  - WHEN logging or returning errors THE SYSTEM SHALL never include the Plex token.
+  - WHEN the backend or its CLIs need a secret THE SYSTEM SHALL read it only from environment variables: `ANJTV_PLEX_URL`, `ANJTV_PLEX_TOKEN`, `ANJTV_API_KEY` and `ANJTV_WEBHOOK_SECRET`.
+  - WHEN running as a service THE SYSTEM SHALL load them from `/etc/anjtv/anjtv.env` (owner `root`, group `anjtv`, mode 640) via systemd `EnvironmentFile=`, running as the non-root `anjtv` user; WHEN a CLI runs THE SYSTEM SHALL load the same file by default, or another file given with `--env-file`, or none with `--no-env-file`.
+  - WHEN a required variable is missing THE SYSTEM SHALL exit non-zero with a message naming the missing variable.
+  - WHEN logging or returning errors THE SYSTEM SHALL never include any secret value.
+  - WHEN the repo is checked out THE SYSTEM SHALL document every variable in `.env.example` with empty values, and SHALL keep no secret values in tracked files (including FS42's `confs/main_config.json`, whose `api_key` is overridden by `ANJTV_API_KEY`).
 - Specs: [SPEC-001](specs/SPEC-001-plex-channels-guide-google-tv.md)
 - Tests: `tests/acceptance/platform/test_secrets.py` (acceptance, pending)
-- Interfaces: `file:/etc/anjtv/anjtv.env` · `cli:anjtv-sync` · `cli:anjtv-build`
+- Interfaces: `file:/etc/anjtv/anjtv.env` · `file:.env.example` · `cli:anjtv-sync` · `cli:anjtv-build` · `cli:station_42`
 
 ### REQ-004: API authentication
 - Status: Proposed
 - Acceptance criteria:
-  - WHEN a request to any `/v1/` endpoint lacks a valid API key (FS42's `api_key`) THE SYSTEM SHALL respond 401 with `application/problem+json`.
-  - WHEN Plex calls the webhook THE SYSTEM SHALL accept a separate webhook secret in the URL query instead (Plex can't send custom headers).
+  - WHEN a request to any `/v1/` endpoint lacks a valid API key (`ANJTV_API_KEY`) THE SYSTEM SHALL respond 401 with `application/problem+json`.
+  - WHEN Plex calls the webhook THE SYSTEM SHALL accept the separate webhook secret (`ANJTV_WEBHOOK_SECRET`) in the URL query instead (Plex can't send custom headers).
 - Specs: [SPEC-001](specs/SPEC-001-plex-channels-guide-google-tv.md)
 - Tests: `tests/acceptance/api/test_auth.py` (acceptance, pending)
 - Interfaces: `GET /v1/channels` · `GET /v1/guide` · `GET /v1/channels/{channel_number}/now-playing` · `GET /v1/media/{media_id}` · `POST /v1/plex/webhooks`
@@ -208,4 +210,5 @@ See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
 
 ## Changelog
 <!-- Newest first. ISO 8601 UTC. One line per change: what changed and why. -->
+- 2026-12-06T01:14:32.372Z: REQ-003 and REQ-004 amended in review (SPEC-001): all secrets incl. API key and webhook secret in /etc/anjtv/anjtv.env (root:anjtv, 640), loaded via systemd EnvironmentFile; `.env.example` documents them.
 - 2026-12-05T23:30:00.000Z: REQ-001 to REQ-020 proposed (SPEC-001: FS42 fork, Plex sync, commercials, Guide API, Google TV app).

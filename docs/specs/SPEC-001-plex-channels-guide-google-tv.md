@@ -7,7 +7,7 @@
 - Approved by:
 - Approved at:
 - Requirements: adds REQ-001, REQ-002, REQ-003, REQ-004, REQ-005, REQ-006, REQ-007, REQ-008, REQ-009, REQ-010, REQ-011, REQ-012, REQ-013, REQ-014, REQ-015, REQ-016, REQ-017, REQ-018, REQ-019, REQ-020 · changes none · retires none
-- Interfaces: `cli:station_42` · `cli:anjtv-build` · `cli:anjtv-sync` · `file:config/anjtv.toml` · `file:/etc/anjtv/anjtv.env` · `file:confs/*.json` · `POST /v1/plex/webhooks` · `GET /v1/sync-runs/latest` · `GET /v1/channels` · `GET /v1/guide` · `GET /v1/channels/{channel_number}/now-playing` · `GET /v1/media/{media_id}` · `screen:Setup` · `screen:LiveTv` · `screen:ChannelBanner` · `screen:Guide` · `screen:NoSignal`
+- Interfaces: `cli:station_42` · `cli:anjtv-build` · `cli:anjtv-sync` · `file:config/anjtv.toml` · `file:/etc/anjtv/anjtv.env` · `file:.env.example` · `file:confs/*.json` · `POST /v1/plex/webhooks` · `GET /v1/sync-runs/latest` · `GET /v1/channels` · `GET /v1/guide` · `GET /v1/channels/{channel_number}/now-playing` · `GET /v1/media/{media_id}` · `screen:Setup` · `screen:LiveTv` · `screen:ChannelBanner` · `screen:Guide` · `screen:NoSignal`
 - Supersedes: none
 
 ## Problem / Goal
@@ -42,13 +42,15 @@
 - WHEN the config is invalid (missing field, duplicate channel number, unknown commercial type) THE SYSTEM SHALL exit non-zero with a message naming the channel and field, and change nothing.
 
 #### REQ-003: Secrets stay out of the repo
-- WHEN the backend needs the Plex URL or token THE SYSTEM SHALL read them only from environment variables (`ANJTV_PLEX_URL`, `ANJTV_PLEX_TOKEN`), loaded from `/etc/anjtv/anjtv.env` in deployments.
-- WHEN the token is missing THE SYSTEM SHALL exit non-zero with a message saying which variable is missing.
-- WHEN logging or returning errors THE SYSTEM SHALL never include the Plex token.
+- WHEN the backend or its CLIs need a secret THE SYSTEM SHALL read it only from environment variables: `ANJTV_PLEX_URL`, `ANJTV_PLEX_TOKEN`, `ANJTV_API_KEY` and `ANJTV_WEBHOOK_SECRET`.
+- WHEN running as a service THE SYSTEM SHALL load them from `/etc/anjtv/anjtv.env` (owner `root`, group `anjtv`, mode 640) via systemd `EnvironmentFile=`, running as the non-root `anjtv` user; WHEN a CLI runs THE SYSTEM SHALL load the same file by default, or another file given with `--env-file`, or none with `--no-env-file`.
+- WHEN a required variable is missing THE SYSTEM SHALL exit non-zero with a message naming the missing variable.
+- WHEN logging or returning errors THE SYSTEM SHALL never include any secret value.
+- WHEN the repo is checked out THE SYSTEM SHALL document every variable in `.env.example` with empty values, and SHALL keep no secret values in tracked files (including FS42's `confs/main_config.json`, whose `api_key` is overridden by `ANJTV_API_KEY`).
 
 #### REQ-004: API authentication
-- WHEN a request to any `/v1/` endpoint lacks a valid API key (FS42's `api_key`) THE SYSTEM SHALL respond 401 with `application/problem+json`.
-- WHEN Plex calls the webhook THE SYSTEM SHALL accept a separate webhook secret in the URL query instead (Plex can't send custom headers).
+- WHEN a request to any `/v1/` endpoint lacks a valid API key (`ANJTV_API_KEY`) THE SYSTEM SHALL respond 401 with `application/problem+json`.
+- WHEN Plex calls the webhook THE SYSTEM SHALL accept the separate webhook secret (`ANJTV_WEBHOOK_SECRET`) in the URL query instead (Plex can't send custom headers).
 
 ### Plex sync
 #### REQ-005: Plex catalogue sync
@@ -148,6 +150,7 @@
   commercials = { christmas = 3, "90s" = 1 }   # weights
   ```
   - Recommended way to pick content: a Plex Collection per channel (curated in the Plex UI). Genre/year/label/title rules also work.
+- **Secrets:** one file, `/etc/anjtv/anjtv.env` (root:anjtv, 640), holds all four secrets; systemd units use `EnvironmentFile=/etc/anjtv/anjtv.env` and `User=anjtv`. The anjtv layer sets FS42's API key from `ANJTV_API_KEY` at startup, so `main_config.json` never holds it. `.env.example` at the repo root lists the variables with empty values (added with the implementation; the requirements gate treats it as an implementation file).
 - **API:** FastAPI routes added to FS42's server under `/v1/`; RFC 9457 errors; API key header `X-API-Key`; webhook at `POST /v1/plex/webhooks?key=<webhook_secret>`.
 - **CLIs (scriptable, used by tests):**
   - `anjtv-build [--config PATH] [--out DIR] [--days N] [--list-channels] [--report] [--json]`: validate config, generate station configs, build catalogue and schedule; `--report` prints per-channel commercial plays by type and gap seconds.

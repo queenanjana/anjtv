@@ -50,7 +50,13 @@ macOS ── Lima VM (Debian 13) ── Incus ── LXC container "anjtv" (Debi
 
 ## Secrets
 
-- Plex URL and token go in `/etc/anjtv/anjtv.env` **inside the container** (mode 600), never in the repo.
+- All secrets (`ANJTV_PLEX_URL`, `ANJTV_PLEX_TOKEN`, `ANJTV_API_KEY`, `ANJTV_WEBHOOK_SECRET`) go in `/etc/anjtv/anjtv.env` **inside the container**, never in the repo. `.env.example` in the repo lists them.
+- Owner `root`, group `anjtv` (the service user), mode 640:
+  ```bash
+  sudo install -m 640 -o root -g anjtv /dev/null /etc/anjtv/anjtv.env
+  ```
+- Services load it with systemd `EnvironmentFile=`; the CLIs load it by default (`--env-file` / `--no-env-file` to override).
+- Generate the API key and webhook secret with `python3 -c "import secrets; print(secrets.token_urlsafe(24))"`.
 - Get the token from Plex (Settings → "View XML" URL `X-Plex-Token`, or Plex's support article "Finding an authentication token").
 
 ## Media during development
