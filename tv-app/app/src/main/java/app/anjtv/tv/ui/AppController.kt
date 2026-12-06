@@ -15,6 +15,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import retrofit2.HttpException
 
 /** Which screen shows. Setup pairs the TV (REQ-016); LiveTv plays (REQ-017). */
 sealed interface Screen {
@@ -35,6 +36,7 @@ class AppController(private val settings: Settings, private val scope: Coroutine
     var screen by mutableStateOf<Screen>(Screen.Loading)
         private set
     private var pairingJob: Job? = null
+    private var pairingUrl: String? = null
     private var token: String? = null
     var api: AnjtvApi? = null
         private set
@@ -81,7 +83,10 @@ class AppController(private val settings: Settings, private val scope: Coroutine
             show(Screen.Setup(input, message = "Enter the server address, like 192.168.1.20"))
             return
         }
+        // The IME's Go action and the Enter key can both submit the same address.
+        if (pairingJob?.isActive == true && pairingUrl == url) return
         pairingJob?.cancel()
+        pairingUrl = url
         pairingJob = scope.launch { pair(url) }
     }
 
@@ -96,7 +101,10 @@ class AppController(private val settings: Settings, private val scope: Coroutine
             show(Screen.Setup(url, pairingCode = started.pairingCode))
             while (true) {
                 delay(POLL_MS)
-                val state = runCatching { client.pairing(started.pairingId) }.getOrNull() ?: continue
+                val polled = runCatching { client.pairing(started.pairingId) }
+                // 404: the backend no longer knows this pairing (e.g. its database was reset).
+                if ((polled.exceptionOrNull() as? HttpException)?.code() == 404) break
+                val state = polled.getOrNull() ?: continue
                 val token = state.deviceToken
                 if (token != null && state.deviceId != null) {
                     settings.savePairing(url, state.deviceId, token)
