@@ -1,0 +1,53 @@
+package app.anjtv.tv.data
+
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
+// Responses of the anjtv /v1 API (REQ-012, REQ-014, REQ-021). Required fields are non-null, so a
+// response missing one fails to parse instead of reaching the UI half-filled.
+
+@Serializable
+data class Pairing(
+    @SerialName("pairing_id") val pairingId: String,
+    @SerialName("pairing_code") val pairingCode: String,
+    @SerialName("expires_at") val expiresAt: String,
+    val status: String,
+    @SerialName("device_id") val deviceId: String? = null,
+    @SerialName("device_token") val deviceToken: String? = null,
+)
+
+@Serializable
+data class Channel(
+    @SerialName("channel_number") val number: Int,
+    val name: String,
+    @SerialName("is_on_air") val isOnAir: Boolean,
+)
+
+@Serializable
+data class ChannelList(val channels: List<Channel>)
+
+@Serializable
+data class Segment(
+    val kind: String,
+    @SerialName("media_url") val mediaUrl: String,
+    @SerialName("offset_ms") val offsetMs: Long,
+    @SerialName("duration_ms") val durationMs: Long,
+    @SerialName("segment_start_time") val startTime: String,
+    @SerialName("segment_end_time") val endTime: String,
+    @SerialName("program_title") val programTitle: String,
+)
+
+@Serializable
+data class Program(
+    val title: String,
+    @SerialName("start_time") val startTime: String,
+    @SerialName("end_time") val endTime: String,
+)
+
+@Serializable
+data class NowPlaying(
+    @SerialName("channel_number") val channelNumber: Int,
+    val segment: Segment,
+    val program: Program,
+    val upcoming: List<Segment>,
+)
