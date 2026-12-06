@@ -39,3 +39,24 @@ def test_req002_invalid_config_names_field_and_changes_nothing(cli, scratch_dir,
     assert result.returncode != 0
     assert field in result.stderr
     assert cli("test", "-e", f"{scratch_dir}/confs").returncode != 0
+
+
+@pytest.mark.req("REQ-002")
+def test_req002_export_import_round_trip(cli, admin, scratch_dir):
+    """[REQ-002][SPEC-001] --export writes the DB line-up as TOML; --import restores it."""
+    before = admin("GET", "/v1/admin/channels").json()["channels"]
+    cli("mkdir", "-p", scratch_dir)
+    assert cli("anjtv-build", "--export", f"{scratch_dir}/lineup.toml").returncode == 0
+    assert cli("anjtv-build", "--import", f"{scratch_dir}/lineup.toml").returncode == 0
+    assert admin("GET", "/v1/admin/channels").json()["channels"] == before
+
+
+@pytest.mark.req("REQ-002")
+def test_req002_invalid_import_changes_nothing(cli, admin, scratch_dir):
+    """[REQ-002][SPEC-001] An invalid import is refused and the line-up is unchanged."""
+    before = admin("GET", "/v1/admin/channels").json()["channels"]
+    cli("mkdir", "-p", scratch_dir)
+    cli("sh", "-c", f"printf '[[channels]]\\nname = \"No Number\"\\n' > {scratch_dir}/bad.toml")
+    result = cli("anjtv-build", "--import", f"{scratch_dir}/bad.toml")
+    assert result.returncode != 0 and "number" in result.stderr
+    assert admin("GET", "/v1/admin/channels").json()["channels"] == before

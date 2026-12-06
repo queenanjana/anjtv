@@ -95,7 +95,7 @@ macOS ── Lima VM (Debian 13) ── Incus ── LXC container "anjtv" (Debi
 
 | Local (Mac) | Production |
 |---|---|
-| Lima VM | The Plex host (Proxmox or other LXC host, to confirm) |
-| `incus launch images:debian/13 anjtv` | Debian LXC container beside Plex |
-| `incus config device add … disk` | Host bind mount of the media dataset, read-only |
+| Lima VM | The Proxmox host |
+| `incus launch images:debian/13 anjtv` | `pct create` Debian 13 LXC beside Plex, administered over SSH |
+| `incus config device add … disk` | Proxmox mount point, read-only (`mp0: <host path>,mp=/mnt/media,ro=1`) |
 | `incus config device add … proxy` | Container gets its own LAN IP; API on `:4242` |

@@ -7,7 +7,8 @@ pytestmark = [pytest.mark.spec("SPEC-001"), pytest.mark.pending]
 
 CLIENT_ENDPOINTS = [("GET", "/v1/channels"), ("GET", "/v1/guide"),
                     ("GET", "/v1/channels/2/now-playing"), ("GET", "/v1/media/x")]
-ADMIN_ENDPOINTS = [("GET", "/v1/devices"), ("GET", "/v1/sync-runs/latest")]
+ADMIN_ENDPOINTS = [("GET", "/v1/devices"), ("GET", "/v1/sync-runs/latest"), ("GET", "/v1/admin/channels"),
+                   ("GET", "/v1/admin/media-items"), ("GET", "/v1/admin/categories")]
 
 
 def _is_problem(response, status):

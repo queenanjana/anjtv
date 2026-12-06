@@ -26,11 +26,11 @@ def test_req025_single_db_with_fs42_and_anjtv_tables(cli):
 
 
 @pytest.mark.req("REQ-025")
-def test_req025_channels_written_on_build(cli):
-    """[REQ-025][SPEC-001] After a build, anjtv_channels matches the channel line-up."""
-    assert cli("anjtv-build").returncode == 0
+def test_req025_channels_stored_in_db(cli, admin):
+    """[REQ-025][SPEC-001] anjtv_channels matches the line-up the admin API reports."""
     rows = json.loads(_query(cli, "SELECT channel_number, name FROM anjtv_channels ORDER BY channel_number"))
-    assert rows and all(r["name"] for r in rows)
+    listed = admin("GET", "/v1/admin/channels").json()["channels"]
+    assert [(r["channel_number"], r["name"]) for r in rows] == [(c["channel_number"], c["name"]) for c in listed]
 
 
 @pytest.mark.req("REQ-025")
