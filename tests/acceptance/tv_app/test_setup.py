@@ -5,12 +5,12 @@ pytestmark = [pytest.mark.spec("SPEC-001")]
 
 
 @pytest.mark.req("REQ-016")
-def test_req016_pairing_flow(tv, admin, base_url):
+def test_req016_pairing_flow(tv, admin):
     """[REQ-016][SPEC-001] Setup shows a pairing code; after approval the app tunes live TV."""
     tv.clear_app_data()
     tv.launch()
     assert tv.on_screen("Setup")
-    tv.enter_backend_address(base_url)
+    tv.enter_backend_address(tv.backend_url)  # the address as the TV reaches the backend
     code = tv.read_pairing_code()
     pending = admin("GET", "/v1/device-pairings", params={"pairing_code": code}).json()
     pairing_id = pending["pairings"][0]["pairing_id"]

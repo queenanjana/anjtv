@@ -24,6 +24,7 @@ from collections.abc import Callable
 
 PACKAGE = "app.anjtv.tv"
 ACTIVITY = f"{PACKAGE}/.MainActivity"
+CLEAR_FIELD_KEYS = 120  # longer than any backend address
 STATE_PREFIX = "anjtv."
 POLL_S = 0.5
 TUNE_TIMEOUT_S = 8
@@ -104,6 +105,8 @@ class TvDriver:
 
     def enter_backend_address(self, url: str) -> None:
         assert self.wait_for_screen("Setup", timeout_s=15)
+        # the field keeps the last address after a failed attempt: clear it, don't append
+        self._shell("input", "keyevent", "KEYCODE_MOVE_END", *["KEYCODE_DEL"] * CLEAR_FIELD_KEYS)
         self._shell("input", "text", shlex.quote(url))
         self.press("ENTER")
 
