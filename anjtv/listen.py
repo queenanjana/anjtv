@@ -55,6 +55,9 @@ def run(app, host: str = "", port: int = 4242, **kwargs) -> None:
     """Drop-in for `uvicorn.run` that ignores `host` and binds the configured addresses."""
     addresses = bind_addresses()
     log.info("listening on %s, port %d", ", ".join(addresses), port)
+    from anjtv import mtls
+
+    mtls.start(app)  # REQ-024: optional client-certificate listener beside this one
     server = uvicorn.Server(uvicorn.Config(app, port=port, **kwargs))
     server.run(sockets=open_sockets(addresses, port))
 
