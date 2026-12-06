@@ -242,8 +242,8 @@ PHASE-01 ─┬─ PHASE-02
 
 | # | Given | When | Then | Tests |
 |---|---|---|---|---|
-| 1 | channel rules (library, collection, label, genre, year, titles, folder) | `anjtv-sync` runs | matching items (minus excludes) are catalogued with title, show, season/episode, year, summary, duration | `plex/test_sync.py::test_req005_rules_select_items_with_metadata` |
-| 2 | `title_patterns` / `exclude_title_patterns` | sync runs | case-insensitive wildcard matches are included or removed | `plex/test_sync.py::test_req005_title_patterns_include_and_exclude` |
+| 1 | channel rules (library, collection, label, genre, year, titles, folder) | `anjtv-sync` runs | matching items (minus excludes) are catalogued with title, show, season/episode, year, summary, duration | `plex/test_sync.py::test_req005_rules_select_items_with_metadata` (PHASE-05), `plex/test_sync.py::test_req005_sync_reports_items_with_metadata` |
+| 2 | `title_patterns` / `exclude_title_patterns` | sync runs | case-insensitive wildcard matches are included or removed | `plex/test_sync.py::test_req005_title_patterns_include_and_exclude` (PHASE-06), `plex/test_sync.py::test_req005_sync_title_patterns_include_and_exclude` |
 | 3 | `ANJTV_PLEX_PATH_MAP` | sync runs | mapped local paths are used | `plex/test_sync.py::test_req005_path_map_applied` |
 | 4 | an unreadable file | sync runs | it is skipped and reported | `plex/test_sync.py::test_req005_unreadable_files_skipped_and_reported` |
 | 5 | an item removed from Plex or no longer matching | the next sync runs | it is dropped | `plex/test_sync.py::test_req005_removed_items_dropped` |
@@ -254,9 +254,9 @@ PHASE-01 ─┬─ PHASE-02
 
 | Task | Summary | Depends on | Est. lines |
 |---|---|---|---|
-| SPEC-001-UC-010-T01 | Plex client module (`plexapi`, connect/read timeouts, response validation) and a Plex test fixture for acceptance tests | none | ~300 |
-| SPEC-001-UC-010-T02 | Rule engine: library/collection/label/genre/year/titles/title patterns/folder, include and exclude | T01 (stacked) | ~300 |
-| SPEC-001-UC-010-T03 | `anjtv-sync` CLI: path map, readability and media-dir checks, `anjtv_media_items` upsert/drop, symlink + `.nfo` catalogue, `--json`, `--exclude-title` | T02 (stacked) | ~350 |
+| SPEC-001-UC-010-T01 | Plex client module (Plex's JSON API over `requests`, connect/read timeouts, `jsonschema` response validation) and a fake Plex server for acceptance tests (see Risks) | none | ~300 |
+| SPEC-001-UC-010-T02 | Rule engine: library/collection/label/genre/year/titles/title patterns/folder, include and exclude; migration adding the item's library, type and Plex tags to `anjtv_media_items` so `anjtv-build` can apply the rules without calling Plex | T01 (stacked) | ~300 |
+| SPEC-001-UC-010-T03 | `anjtv-sync` CLI: path map, readability and media-dir checks, `anjtv_media_items` upsert/drop, symlink + `.nfo` catalogue (Plex items join the channel's folder files), then the `anjtv-build` rebuild; `--json`, `--exclude-title`; staging test channels 90 and 91 seeded by `scripts/dev/acceptance.sh` | T02 (stacked) | ~350 |
 
 #### SPEC-001-UC-011: Refresh automatically
 - As the admin, I want Plex additions to show up on their own, so that I never run a sync by hand.
@@ -275,7 +275,7 @@ PHASE-01 ─┬─ PHASE-02
 
 | Task | Summary | Depends on | Est. lines |
 |---|---|---|---|
-| SPEC-001-UC-011-T01 | `POST /v1/plex/webhooks` with secret check and debounced sync + rebuild queue | UC-010-T03 | ~250 |
+| SPEC-001-UC-011-T01 | `POST /v1/plex/webhooks` with secret check and debounced sync + rebuild queue. Uses the `/v1` router, problem details and admin-key check from SPEC-001-UC-012-T01 (`anjtv/api/`, names agreed with PHASE-04); if PHASE-04 hasn't merged, this task adds the same modules and whichever phase merges second rebases | UC-010-T03 | ~250 |
 | SPEC-001-UC-011-T02 | Nightly timer, `anjtv_sync_runs`, `GET /v1/sync-runs/latest` (admin key) | T01 (stacked) | ~200 |
 
 ### SPEC-001-PHASE-04: Watch live TV on Google TV
@@ -676,11 +676,11 @@ The tested commands are in [`docs/deployment.md`](../deployment.md) (UC-030-T05)
 | PHASE-02 | UC-008 | T01 | | Blocked |
 | PHASE-02 | UC-008 | T02 | | Blocked |
 | PHASE-02 | UC-009 | T01 | | Blocked |
-| PHASE-03 | UC-010 | T01 | | Blocked |
-| PHASE-03 | UC-010 | T02 | | Blocked |
-| PHASE-03 | UC-010 | T03 | | Blocked |
-| PHASE-03 | UC-011 | T01 | | Blocked |
-| PHASE-03 | UC-011 | T02 | | Blocked |
+| PHASE-03 | UC-010 | T01 | #30 | Released |
+| PHASE-03 | UC-010 | T02 | #31 | Released |
+| PHASE-03 | UC-010 | T03 | #38 | Released |
+| PHASE-03 | UC-011 | T01 | #41 | Released |
+| PHASE-03 | UC-011 | T02 | #43 | Released |
 | PHASE-04 | UC-012 | T01 | #25 | In review |
 | PHASE-04 | UC-013 | T01 | | Blocked |
 | PHASE-04 | UC-014 | T01 | | Blocked |
@@ -692,9 +692,9 @@ The tested commands are in [`docs/deployment.md`](../deployment.md) (UC-030-T05)
 | PHASE-04 | UC-017 | T01 | #29 | Merged to phase |
 | PHASE-04 | UC-018 | T01 | #32 | Merged to phase |
 | PHASE-04 | UC-018 | T02 | #44 | Merged to phase |
-| PHASE-04 | UC-018 | T03 | #46 | Merged to phase |
-| PHASE-04 | UC-018 | T04 | | Blocked |
-| PHASE-04 | UC-019 | T01 | | Blocked |
+| PHASE-04 | UC-018 | T03 | #46 | In review |
+| PHASE-04 | UC-018 | T04 | #47 | In review |
+| PHASE-04 | UC-019 | T01 | #48 | In review |
 | PHASE-04 | UC-019 | T02 | | Blocked |
 | PHASE-04 | UC-020 | T01 | | Blocked |
 | PHASE-04 | UC-020 | T02 | | Blocked |
@@ -716,7 +716,8 @@ The tested commands are in [`docs/deployment.md`](../deployment.md) (UC-030-T05)
 ## Risks and Open Questions
 - **UC-001-T01 is over 500 lines.** It merges FS42's upstream history, which can't be split meaningfully. It is the one planned size exception, and its PR will say why.
 - **PHASE-04 is large** (10 use cases, about 18 PRs). It can't be split into smaller user-visible phases, because neither the API nor pairing is visible without the app. The Android tasks (UC-018 onward) can run in parallel with the backend API tasks.
-- **Plex in acceptance tests:** decided in UC-010-T01. It will use either a throwaway Plex Media Server container with a tiny test library, or a recorded fake Plex HTTP server. Acceptance tests stay black-box either way; only the Plex side is a fixture.
+- **Plex in acceptance tests (decided in UC-010-T01):** a small fake Plex HTTP server (`tests/acceptance/fixtures/fake_plex/`, standard library only) serves a tiny test library from a JSON seed, using the episode-length clips already in the local media folder. `scripts/deploy.sh local` runs it in the container as `anjtv-fake-plex.service` and points `ANJTV_PLEX_URL`/`ANJTV_PLEX_TOKEN` at it only while they are empty, so a real Plex URL and token, once set, always win. A real Plex Media Server container was rejected: it needs a claim token, a Plex account and minutes of library scanning per run. Acceptance tests stay black-box; only the Plex side is a fixture.
+- **Plex client without `plexapi`:** Plex's JSON API needs only `requests` (already a dependency), and its responses can be validated with `jsonschema` (also already a dependency), which `plexapi`'s XML objects don't allow. So no new dependency is added.
 - **TV app test driver:** Maestro or UI Automator, decided in UC-018-T02 after a quick trial on an emulator.
 - **HTTP client:** the plan uses Retrofit. The spec allowed Ktor or Retrofit; Retrofit is the more common choice on Android TV and needs no coroutine engine setup.
 - **Staging (decided by Anjana, 2026-12-06):** the local LXC is staging for now. `TARGET=staging` is an alias for `local`. A separate Proxmox staging LXC can be added later with `scripts/proxmox/create-lxc.sh`.
@@ -728,4 +729,5 @@ The tested commands are in [`docs/deployment.md`](../deployment.md) (UC-030-T05)
 <!-- Newest first. ISO 8601 UTC. Every plan change after approval: what changed, why, PR, approval, use cases added / changed / deprecated. -->
 | Date | Change | Reason | PR | Approved by | Use cases affected |
 |---|---|---|---|---|---|
+| 2026-12-06 | PHASE-03: UC-010 criteria 1 and 2 also map to `anjtv-sync --json` tests (`test_req005_sync_reports_items_with_metadata`, `test_req005_sync_title_patterns_include_and_exclude`); the `/v1/guide` and admin-API tests stay pending, marked PHASE-05 and PHASE-06. Plex fixture decided (fake Plex server); Plex client uses Plex's JSON API over `requests` instead of `plexapi`; UC-010-T02 adds a migration for Plex tags on `anjtv_media_items`; UC-011-T01 shares PHASE-04's `anjtv/api/` modules. | PHASE-03 needs criteria it can pass without the Guide or admin API; fewer dependencies; the Plex fixture decision was due in UC-010-T01 | #26 | anjana.rajan@gmail.com (chat, 2026-12-06T09:50:28.000Z) | UC-010, UC-011 changed (test mapping and task notes) |
 | 2026-12-06 | PHASE-01: status rows filled in. Criteria whose tests need a later phase's interface (`anjtv-sync`, `/v1/guide`, `/v1/channels`, the admin API) now also map to PHASE-01 tests through `anjtv-build` and FS42's API; the later-phase tests stay pending and are marked with that phase. *Local deployment* now points to `docs/deployment.md`. | PHASE-01 has no client or admin API yet, so its criteria needed tests it can pass; one source for deployment steps | #22 | anjana.rajan@gmail.com (chat, 2026-12-06T09:23:41.000Z) | UC-002, UC-003, UC-004, UC-005, UC-006 changed (test mapping only) |

@@ -9,8 +9,12 @@ for these steps; [local-dev-mac.md](dev/local-dev-mac.md) explains the Mac setup
 - Settings and secrets: `/etc/anjtv/anjtv.env` (`root:anjtv`, mode 640; variables in `.env.example`).
 - Data: `/var/lib/anjtv/` holds `anjtv.db`, `confs/`, `runtime/`, `catalog/` and `backups/`.
 - Services: `anjtv.service` (backend on port 4242) and `anjtv-schedule.timer` (daily at 04:00 UTC,
-  keeps schedules 7 days ahead).
-- Commands: `anjtv-build`, `anjtv-migrate` and `anjtv-server` are in `/usr/local/bin` and run as the `anjtv` user.
+  keeps schedules 7 days ahead), `anjtv-sync.timer` (Plex sync nightly at 03:30 UTC) and
+  `anjtv-fake-plex.service` (local container only).
+- Plex webhook (Plex Pass): in Plex Web > Settings > Webhooks add
+  `http://<anjtv address>:4242/v1/plex/webhooks?key=<ANJTV_WEBHOOK_SECRET>`. New items reach the channels
+  within about 2 minutes plus the sync time; the nightly sync catches anything missed.
+- Commands: `anjtv-build`, `anjtv-sync`, `anjtv-migrate` and `anjtv-server` are in `/usr/local/bin` and run as the `anjtv` user.
 
 ## Local container on the Mac (also staging, for now)
 1. Once: `brew install lima uv`, then put a few sample files in `~/anjtv-media`. Each channel's
@@ -19,8 +23,10 @@ for these steps; [local-dev-mac.md](dev/local-dev-mac.md) explains the Mac setup
 2. Once: `scripts/dev/create-lxc.sh` (or `--media DIR` for another folder). It creates the Lima VM
    `anjtv-host`, the Incus container `anjtv` and a `clean` snapshot.
 3. Deploy: `scripts/deploy.sh local [GIT_REF]` (default `HEAD`; a branch, tag or commit). The first
-   deploy creates `/etc/anjtv/anjtv.env` with a generated API key and webhook secret. Plex settings can
-   wait until PHASE-03. To edit the file:
+   deploy creates `/etc/anjtv/anjtv.env` with a generated API key and webhook secret. Local deploys also run a
+   fake Plex server for the acceptance tests (`anjtv-fake-plex.service`, `scripts/dev/fake-plex.sh`) and point
+   `ANJTV_PLEX_URL`, `ANJTV_PLEX_TOKEN` and `ANJTV_PLEX_PATH_MAP` at it while they are empty; put your real Plex
+   values there instead and they win. To edit the file:
    `limactl shell anjtv-host sudo incus exec anjtv -- nano /etc/anjtv/anjtv.env`, then deploy again.
 4. Open `http://127.0.0.1:4242` and log in with `ANJTV_API_KEY` from the env file:
    `limactl shell anjtv-host sudo incus exec anjtv -- grep ANJTV_API_KEY /etc/anjtv/anjtv.env`.
@@ -41,6 +47,8 @@ for these steps; [local-dev-mac.md](dev/local-dev-mac.md) explains the Mac setup
 - The schedule tests need channel 2 on air with episode-length videos (20–29 minutes, so one fills a
   30-minute slot) in `~/anjtv-media/shows/sitcoms/` (step 1 above), then deploy again. Shorter clips are
   packed several to a slot, so some start between slot boundaries.
+- The Plex tests use the fake Plex server (see step 3 above). The script adds staging test channels 90–92
+  ([staging-channels.toml](../tests/acceptance/fixtures/staging-channels.toml)) to the line-up when they're missing.
 - Run: `make acceptance TARGET=local` (`TARGET=staging` is the same container for now). Pass pytest
   options through the script, e.g. `scripts/dev/acceptance.sh local -k REQ-002`.
 - Every phase: deploy its branch locally and get a green run before opening the phase PR.

@@ -4,17 +4,14 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.tv.material3.MaterialTheme
-import androidx.tv.material3.Text
 
-/** Screen names, used as test tags so the adb test driver can tell which screen is showing. */
+/** Screen names, used as test tags and in the debug state the adb test driver reads. */
 object Screens {
     const val SETUP = "Setup"
     const val LIVE_TV = "LiveTv"
@@ -24,23 +21,14 @@ object Screens {
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-fun AnjtvApp() {
+fun AnjtvApp(controller: AppController) {
     MaterialTheme {
-        Box(
-            Modifier
-                .fillMaxSize()
-                .background(Color.Black)
-                // Exposes test tags as resource ids, so UI Automator can find screens over adb.
-                .semantics { testTagsAsResourceId = true },
-        ) {
-            SetupPlaceholder()
+        Box(Modifier.fillMaxSize().background(Color.Black).semantics { testTagsAsResourceId = true }) {
+            when (val screen = controller.screen) {
+                Screen.Loading -> Unit
+                is Screen.Setup -> SetupScreen(screen, controller::submitBackendAddress)
+                is Screen.LiveTv -> LiveTvScreen(screen.live)
+            }
         }
-    }
-}
-
-@Composable
-private fun SetupPlaceholder() {
-    Box(Modifier.fillMaxSize().testTag(Screens.SETUP), contentAlignment = Alignment.Center) {
-        Text("anjtv", color = Color.White, style = MaterialTheme.typography.displayMedium)
     }
 }

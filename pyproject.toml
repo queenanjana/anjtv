@@ -19,6 +19,7 @@ dependencies = ["fastapi", "uvicorn", "requests", "jsonschema", "ffmpeg-python",
 anjtv-server = "anjtv.server:main"
 anjtv-migrate = "anjtv.migrate:main"
 anjtv-build = "anjtv.build:main"
+anjtv-sync = "anjtv.plex.sync:main"
 
 [tool.setuptools]
 packages = { find = { include = ["anjtv*", "fs42*"] } }

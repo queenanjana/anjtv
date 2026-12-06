@@ -1,0 +1,10 @@
+[Unit]
+Description=anjtv: nightly Plex sync (REQ-006)
+
+[Timer]
+# Keep in step with anjtv/plex/sync_runs.py NIGHTLY, which GET /v1/sync-runs/latest reports.
+OnCalendar=*-*-* 03:30:00 UTC
+Persistent=true
+
+[Install]
+WantedBy=timers.target
