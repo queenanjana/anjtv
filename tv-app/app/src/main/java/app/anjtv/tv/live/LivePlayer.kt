@@ -45,8 +45,9 @@ class LivePlayer(
                 }
             }
 
-            override fun onIsPlayingChanged(isPlaying: Boolean) {
-                DebugState["playing"] = isPlaying.toString()
+            // A handoff between queued clips rebuffers briefly; the channel is still playing (REQ-017).
+            override fun onEvents(player: Player, events: Player.Events) {
+                DebugState["playing"] = isPlaying(player.playWhenReady, player.playbackState).toString()
             }
 
             override fun onPlayerError(error: PlaybackException) {
@@ -92,7 +93,11 @@ class LivePlayer(
             .build()
     }
 
-    private companion object {
-        const val LOW_WATER = 3
+    companion object {
+        private const val LOW_WATER = 3
+
+        /** Playing, or rebuffering with play still on; stopped, ended and failed players are not. */
+        fun isPlaying(playWhenReady: Boolean, state: Int): Boolean =
+            playWhenReady && (state == Player.STATE_READY || state == Player.STATE_BUFFERING)
     }
 }
