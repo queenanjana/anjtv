@@ -151,3 +151,37 @@ class Pki:
             if len(fields) == 6 and fields[0] == "V" and fields[5] == f"/CN={common_name}":
                 serials.append(fields[3])
         return serials
+
+    def issue(self, name: str, out_dir: Path) -> tuple[Path, Path]:
+        """Create a client key and CA-signed certificate for device `name` in `out_dir`.
+
+        OpenSSL keeps a copy in `newcerts/` and its index, so it can be revoked by name later.
+        """
+        check_name(name)
+        self.ensure_ca()
+        out_dir.mkdir(parents=True, exist_ok=True)
+        key, crt, csr = out_dir / f"{name}.key", out_dir / f"{name}.crt", out_dir / f"{name}.csr"
+        self.new_key_and_csr(key, csr, name)
+        try:
+            self.sign(csr, crt, "client_ext")
+        finally:
+            csr.unlink(missing_ok=True)
+        (out_dir / "ca.crt").write_bytes(self.ca_crt.read_bytes())
+        return crt, key
+
+    def revoke(self, name: str) -> int:
+        """Revoke every valid certificate issued to `name` and publish the CRL; returns the count."""
+        check_name(name)
+        serials = self.valid_serials(name)
+        cnf = self._write_cnf()
+        for serial in serials:
+            self._openssl("ca", "-batch", "-config", str(cnf), "-revoke",
+                          str(self.dir / "newcerts" / f"{serial}.pem"))
+        if serials:
+            self.update_crl(cnf)
+        return len(serials)
+
+
+def check_name(name: str) -> None:
+    if not NAME_PATTERN.match(name):
+        raise SettingsError(f"device name {name!r}: use 1-64 letters, digits, '.', '_' or '-'")
