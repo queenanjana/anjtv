@@ -99,4 +99,6 @@ def test_only_token_hash_is_stored(client):
 def test_v1_and_admin_exempt_from_fs42_auth(client):
     from fs42.fs42_server import auth as fs42_auth
     assert fs42_auth.is_public("/v1/channels") and fs42_auth.is_public("/admin/devices")
-    assert not fs42_auth.is_public("/stations")
+    assert fs42_auth.is_public("/admin")
+    for path in ("/stations", "/admin.html", "/administration", "/v1"):
+        assert not fs42_auth.is_public(path), path
