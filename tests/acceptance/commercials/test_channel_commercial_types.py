@@ -23,7 +23,6 @@ def _setup(cli, scratch_dir, folder, channel_commercials):
                     "ANJTV_MEDIA_DIRS": f"{scratch_dir}/media"})
 
 
-@pytest.mark.pending  # needs anjtv-build --report (UC-008)
 @pytest.mark.req("REQ-010")
 def test_req010_breaks_use_only_listed_types(cli, scratch_dir, episode_folder):
     """[REQ-010][SPEC-001] Breaks use only the channel's types."""
@@ -32,7 +31,6 @@ def test_req010_breaks_use_only_listed_types(cli, scratch_dir, episode_folder):
     assert set(played) <= {"acc_a", "acc_b"} and played
 
 
-@pytest.mark.pending  # needs anjtv-build --report (UC-008)
 @pytest.mark.req("REQ-010")
 def test_req010_weights_respected(cli, scratch_dir, episode_folder):
     """[REQ-010][SPEC-001] Weights set the mix (3:1 within a 15% margin)."""
@@ -42,7 +40,6 @@ def test_req010_weights_respected(cli, scratch_dir, episode_folder):
     assert 3 * 0.85 <= ratio <= 3 * 1.15
 
 
-@pytest.mark.pending  # needs anjtv-build --report (UC-008)
 @pytest.mark.req("REQ-010")
 def test_req010_commercial_free_channel(cli, scratch_dir, episode_folder):
     """[REQ-010][SPEC-001] commercials = false schedules no commercials."""
@@ -50,7 +47,6 @@ def test_req010_commercial_free_channel(cli, scratch_dir, episode_folder):
     assert report["channels"]["93"]["commercial_plays_by_type"] == {}
 
 
-@pytest.mark.pending  # needs anjtv-build --report (UC-008)
 @pytest.mark.req("REQ-010")
 def test_req010_unknown_type_lists_available(cli, scratch_dir):
     """[REQ-010][SPEC-001] An unknown type fails and lists the available ones."""
