@@ -30,11 +30,11 @@ class ConfigError(Exception):
         self.problems = problems
 
     def fields(self) -> list[tuple[str | None, str]]:
-        """(field, problem) per problem; field is None for line-up-wide ones (admin API errors)."""
+        """(field, message) per problem; field is None for line-up-wide ones (admin API errors)."""
         found = []
         for text in self.problems:
             match = _PROBLEM_RE.match(text)
-            found.append((match.group(1), text) if match else (None, text))
+            found.append((match.group(1), match.group(2)) if match else (None, text))
         return found
 
 

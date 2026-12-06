@@ -1,4 +1,4 @@
-// anjtv admin console (REQ-029). Plain JS: one shell page, one render function per section.
+// anjtv admin console (REQ-029). Plain JS: one shell page; each page script adds a render function to `pages`.
 "use strict";
 
 const pages = {};
@@ -16,7 +16,9 @@ async function api(method, path, body) {
   }
   if (!response.ok) {
     const problem = await response.json().catch(() => ({}));
-    throw new Error(problem.detail || problem.title || response.statusText);
+    const error = new Error(problem.detail || problem.title || response.statusText);
+    error.errors = problem.errors;  // [{field, message}] for a refused save
+    throw error;
   }
   return response.status === 204 ? null : response.json();
 }
@@ -30,12 +32,6 @@ function el(tag, attributes = {}, ...children) {
   node.append(...children);
   return node;
 }
-
-pages.channels = async (root) => {
-  root.append(el("h1", {}, "Channels"),
-    el("p", { class: "muted" }, "Editing channels from the console arrives in a later phase. " +
-      "Until then the line-up comes from config/anjtv.toml and anjtv-build."));
-};
 
 function timeText(stamp) {
   return stamp ? new Date(stamp).toLocaleString() : "never";
@@ -135,6 +131,9 @@ async function showConsole() {
   }
 }
 
-const loginForm = document.getElementById("login");
-if (loginForm) setUpLogin(loginForm);
-else showConsole();
+// Page scripts (channels.js, …) load after this file and add to `pages`; start once all have run.
+document.addEventListener("DOMContentLoaded", () => {
+  const loginForm = document.getElementById("login");
+  if (loginForm) setUpLogin(loginForm);
+  else showConsole();
+});
