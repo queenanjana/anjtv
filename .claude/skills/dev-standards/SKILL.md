@@ -30,7 +30,8 @@ In a cloud session (no persistent home folder), use **claude-project**. If uncle
 ## 4. Report
 - List what changed and where backups went.
 - New rules load in the next session; tell the user to start one.
-- Project targets: the files under `.claude/` or `.cursor/` must be committed to take effect for others and in cloud sessions. Commit only if the user asks.
+- Project targets also merge the required entries into the repo's `.gitignore`; relay any `warning` lines (tracked files that should be ignored) and offer to untrack them with `git rm --cached`.
+- Project targets: the files under `.claude/` or `.cursor/` and `.gitignore` must be committed to take effect for others and in cloud sessions. Commit only if the user asks.
 
 ## Check without installing
-`python3 <installed bin>/requirements_gate.py --check [repo]` reports every requirements/spec/test problem in a repo.
+`python3 <installed bin>/requirements_gate.py --check [repo]` reports every requirements/spec/test/.gitignore problem in a repo; `--fix-gitignore [repo]` adds missing required `.gitignore` entries.

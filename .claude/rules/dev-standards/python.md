@@ -6,6 +6,11 @@ paths:
 
 - Respect `.gitignore` / `.cursorignore` (see global rules): never read, search, or edit ignored paths such as `.venv/`, `venv/`, `__pycache__/`, `*.egg-info/`, `.pytest_cache/`, `staticfiles/`, `media/`, `*.sqlite3`, or `.env*`.
 
+## Virtual Environments
+- Create every local virtual environment in `.venv/` at the project root: `python3 -m venv .venv` (or `uv venv`; Poetry: `poetry config virtualenvs.in-project true`).
+- Don't create `venv/`, `env/`, `.env/` or other names; if one exists, tell the user rather than reusing or deleting it.
+- `.venv/` is a required `.gitignore` entry; never commit a virtual environment.
+
 ## General
 - Add type hints to new and changed function signatures.
 - Follow the project's formatter/linter (e.g. ruff, black) and Python version in `pyproject.toml`.

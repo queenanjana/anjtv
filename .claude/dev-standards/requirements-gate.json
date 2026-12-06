@@ -41,5 +41,15 @@
     "**/uv.lock",
     "**/Pipfile.lock",
     "**/cpanfile.snapshot"
+  ],
+  "required_gitignore": [
+    ".env",
+    "*.env",
+    "config.yml",
+    "package-lock.json",
+    "yarn.lock",
+    "*.db",
+    "*.dump",
+    ".venv/"
   ]
 }

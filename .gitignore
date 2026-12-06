@@ -1,0 +1,9 @@
+# Required by dev-standards (https://github.com/queenanjana/dev-standards). Keep these lines.
+.env
+*.env
+config.yml
+package-lock.json
+yarn.lock
+*.db
+*.dump
+.venv/

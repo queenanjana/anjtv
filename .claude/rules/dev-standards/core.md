@@ -51,7 +51,10 @@ IMPORTANT: These are the defaults for every date/time value (UI display, tags, l
 ## Scope & Safety
 - IMPORTANT: Only change what the task requires. Don't refactor, reformat, or "improve" unrelated code.
 - Ask before adding dependencies, changing public APIs/interfaces, running migrations, or deleting files.
-- IMPORTANT: Never commit secrets, credentials, or `.env` files. Never hardcode keys or tokens.
+- IMPORTANT: Never commit secrets, credentials, or `.env` / `*.env` files. Never hardcode keys or tokens.
+- **Environment templates:** document a project's environment variables in `.env.example` at the project root (the only name to use; it stays committable).
+  - One line per variable with an empty value, preceded by a comment describing what it is, its format, and where to get it: `# Postgres connection URL, e.g. from the team vault` then `DATABASE_URL=`.
+  - Never put real or default values in it, not even placeholders that look like secrets.
 
 ## Ignore Files
 - IMPORTANT: Before searching, reading, or editing, check for `.gitignore` and `.cursorignore` files in the project root and any subfolders, and treat every path they match as off-limits.
@@ -59,6 +62,12 @@ IMPORTANT: These are the defaults for every date/time value (UI display, tags, l
 - Don't use ignored files as reference for style, patterns, or reuse.
 - Never stage or commit ignored files (no `git add -f`); don't create new files in ignored locations unless asked.
 - Don't edit `.gitignore` or `.cursorignore` unless asked. If a new file type should be ignored (build output, secrets, caches), suggest the addition instead.
+- IMPORTANT: **Required entries.** Every repository's root `.gitignore` ignores these at any depth: `.env`, `*.env`, `config.yml`, `package-lock.json`, `yarn.lock`, `*.db`, `*.dump`, `.venv/`.
+  - Adding missing required entries is always allowed (exception to the rule above); `python3 .claude/dev-standards/bin/requirements_gate.py --fix-gitignore` adds them.
+  - Never remove, comment out, or re-include (`!pattern`) them, in the root or any nested ignore file, and never force-add matching files.
+  - If a matching file is already tracked, untrack it with `git rm --cached <path>` (the local copy stays) and tell the user.
+  - Checked by the requirements gate (`python3 .claude/dev-standards/bin/requirements_gate.py --check`); a project can change the list only through `required_gitignore` in its own `requirements-gate.json`, and only when the user asks.
+- **Python virtual environments** always live in `.venv/` at the project root (`python3 -m venv .venv`, `uv venv`, Poetry `virtualenvs.in-project = true`); never `venv/`, `env/` or another name.
 - Nested ignore files apply to their own folder; when `.gitignore` and `.cursorignore` overlap, a path matched by either is ignored.
 
 ## Verification

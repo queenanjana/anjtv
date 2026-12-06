@@ -8,12 +8,16 @@ Blocks Claude from finishing (exit 2, reason on stderr) when, on the current bra
   3. Tests break the traceability rules: an existing acceptance (regression) test is modified,
      moved, or deleted without an authorizing spec, or a changed test file names no REQ.
   4. A spec changes/retires REQs that its Regression Impact section does not cover.
+  5. The repository's .gitignore lacks the required entries (`required_gitignore` in the config),
+     a rule re-includes them, or files matching them are tracked. As a hook it first adds
+     missing entries to the root .gitignore itself; --check only reports.
 
 Each check blocks at most a few times per unchanged set of changes, so Claude can never loop.
 
 Usage:
   As a Claude Code Stop hook: reads the hook JSON (with "cwd") on stdin.
   Manually / other tools:     requirements_gate.py --check [path]   (reports every problem, no block limits)
+  Add required .gitignore entries: requirements_gate.py --fix-gitignore [path]
 
 Rules:  the requirements-specs and testing rules installed by dev-standards (scripts/sync.py)
 Config: ~/.claude/requirements-gate.json, overridden per key by <repo>/.claude/requirements-gate.json
@@ -30,9 +34,12 @@ import subprocess
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import gitignore_guard  # noqa: E402  (installed next to this script)
+
 CLAUDE_DIR = Path.home() / ".claude"
 STATE_DIR = CLAUDE_DIR / "state" / "requirements-gate"
-BLOCK_LIMITS = {"spec": 2, "tests": 2, "impact": 2, "requirements": 1}  # max blocks per unchanged set of changes
+BLOCK_LIMITS = {"spec": 2, "tests": 2, "impact": 2, "requirements": 1, "gitignore": 2}  # max blocks per unchanged set of changes
 APPROVED_STATUSES = {"approved", "implemented"}
 CLOSED_STATUSES = {"rejected", "superseded"}
 BASE_CANDIDATES = ("origin/main", "origin/master", "main", "master")
@@ -62,6 +69,7 @@ DEFAULTS = {
     "tests": {"acceptance_dir": "tests/acceptance", "unit_dir": "tests/unit", "retired_dir": "tests/retired"},
     "approvers": {"chat": [], "github": []},
     "non_behaviour_globs": [],
+    "required_gitignore": [],
 }
 
 
@@ -334,6 +342,41 @@ def requirements_message(changed: list[str], req_file: str) -> str:
     )
 
 
+def gitignore_message(problems: list[str], added: list[str] | None = None) -> str:
+    if added and not problems:
+        return (
+            f"Gitignore gate: added the required entries {', '.join(added)} to the root .gitignore. "
+            "Keep them, include .gitignore in your changes, and mention it in your summary.\n"
+            + RULES_HINT.format("core")
+        )
+    note = f"Added {', '.join(added)} to the root .gitignore, but problems remain:\n" if added else ""
+    return (
+        "Gitignore gate: the required .gitignore entries are not in force:\n"
+        + note
+        + f"{bullet_list(problems)}\n"
+        f"Run `python3 {Path(__file__).resolve()} --fix-gitignore` to add missing entries to the root .gitignore. "
+        "Remove any rule that re-includes them, and untrack matching files with `git rm --cached <path>` "
+        "(the local copy stays); tell the user what you untracked. Never remove the required entries.\n"
+        + RULES_HINT.format("core")
+    )
+
+
+def fix_gitignore(argv: list[str]) -> int:
+    top = git(Path(argv[0] if argv else ".").resolve(), "rev-parse", "--show-toplevel")
+    if not top:
+        print("requirements_gate: not a git repository", file=sys.stderr)
+        return 2
+    root = Path(top)
+    patterns = load_config(root).get("required_gitignore", [])
+    added = gitignore_guard.fix(root, patterns)
+    print(f"Added to .gitignore: {', '.join(added)}" if added else ".gitignore already has the required entries.")
+    remaining = gitignore_guard.problems(root, patterns)
+    if remaining:
+        print(gitignore_message(remaining), file=sys.stderr)
+        return 2
+    return 0
+
+
 def allowed_kinds(root: Path, fp: str, kinds: list[str]) -> list[str]:
     """Record a block for each kind still under its limit for this fingerprint."""
     STATE_DIR.mkdir(parents=True, exist_ok=True)
@@ -366,7 +409,10 @@ def defers_to_project_copy(root: Path) -> bool:
 
 
 def main(argv: list[str] | None = None) -> int:
-    payload, manual = read_payload(sys.argv[1:] if argv is None else argv)
+    args = sys.argv[1:] if argv is None else argv
+    if args[:1] == ["--fix-gitignore"]:
+        return fix_gitignore(args[1:])
+    payload, manual = read_payload(args)
     top = git(Path(payload.get("cwd") or ".").resolve(), "rev-parse", "--show-toplevel")
     if not top:
         return 0
@@ -398,6 +444,11 @@ def main(argv: list[str] | None = None) -> int:
         messages["impact"] = impact_message(problems)
     if (behaviour or specs) and req_file not in files:
         messages["requirements"] = requirements_message(behaviour or specs, req_file)
+    required = config.get("required_gitignore", [])
+    added = [] if manual else gitignore_guard.fix(root, required)  # the hook repairs what it safely can
+    problems = gitignore_guard.problems(root, required)
+    if added or problems:
+        messages["gitignore"] = gitignore_message(problems, added)
     if not messages:
         return 0
 

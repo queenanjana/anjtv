@@ -1,11 +1,12 @@
 {
   "source": "https://github.com/queenanjana/dev-standards",
   "source_dir": "/Users/arajan/Anjana/programming/github-repos/queenanjana/dev-standards",
-  "source_commit": "b11faf7a745f5b4ff825bdb950373ff14b19537a",
+  "source_commit": "b48eba8637ea23750aae856b0b01fff9ab54c65a",
   "target": "claude-project",
-  "installed_at": "2026-12-05T22:42:05.247Z",
+  "installed_at": "2026-12-06T01:08:02.275Z",
   "files": [
     "dev-standards/.gitignore",
+    "dev-standards/bin/gitignore_guard.py",
     "dev-standards/bin/req_impact.py",
     "dev-standards/bin/requirements_gate.py",
     "dev-standards/requirements-gate.json",
