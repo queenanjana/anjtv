@@ -23,12 +23,12 @@ class MainActivity : ComponentActivity() {
     }
 
     /**
-     * The remote's Guide key (REQ-019). Some Google TV builds handle KEYCODE_GUIDE before Compose's
-     * key handlers see it, so the activity catches it first; Menu and OK open the Guide too.
+     * The remote's Guide key (REQ-019), when it reaches the activity without a Compose handler taking
+     * it (some Google TV builds deliver KEYCODE_GUIDE that way). Menu and OK open the Guide too.
      */
-    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        if (event.keyCode == KeyEvent.KEYCODE_GUIDE && controller.toggleGuide(event.action)) return true
-        return super.dispatchKeyEvent(event)
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        if (keyCode == KeyEvent.KEYCODE_GUIDE && controller.toggleGuide()) return true
+        return super.onKeyDown(keyCode, event)
     }
 
     override fun onDestroy() {
