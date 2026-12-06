@@ -1,0 +1,152 @@
+"""Drives the anjtv Google TV app over adb for the tv_app acceptance tests (REQ-016 to REQ-020).
+
+Black box: the driver only sends key presses and reads what the app reports. The debug APK
+prints its state for `adb shell dumpsys activity` (`anjtv.<key>=<value>` lines): the screen
+showing, the tuned channel, the playing media and position, and the banner. UI Automator dumps
+are avoided because playing video keeps the UI from ever going idle.
+
+Settings (env):
+  ACCEPTANCE_ANDROID_SERIAL   adb serial of the emulator or device
+  ACCEPTANCE_TV_BACKEND_URL   backend address as the TV reaches it (default ACCEPTANCE_BASE_URL;
+                              the Android emulator reaches the Mac's localhost as 10.0.2.2)
+  ACCEPTANCE_ADB              adb command (default: adb)
+"""
+from __future__ import annotations
+
+import os
+import shlex
+import subprocess
+import time
+from collections.abc import Callable
+
+PACKAGE = "app.anjtv.tv"
+ACTIVITY = f"{PACKAGE}/.MainActivity"
+STATE_PREFIX = "anjtv."
+POLL_S = 0.5
+TUNE_TIMEOUT_S = 8
+
+
+class TvDriver:
+    def __init__(self, serial: str, backend_url: str, pair: Callable[[str], None], backend_cli: Callable[..., object]):
+        self.serial, self.backend_url = serial, backend_url
+        self._pair, self._backend_cli = pair, backend_cli
+        self._adb = shlex.split(os.environ.get("ACCEPTANCE_ADB", "adb")) + ["-s", serial]
+
+    # --- adb plumbing -------------------------------------------------------------------
+    def _shell(self, *args: str, timeout: float = 30) -> str:
+        result = subprocess.run(self._adb + ["shell", *args], capture_output=True, text=True,
+                                timeout=timeout, errors="replace")
+        return result.stdout
+
+    def state(self) -> dict[str, str]:
+        """What the app reports right now (empty when it isn't running)."""
+        out = self._shell("dumpsys", "activity", ACTIVITY)
+        found = {}
+        for line in out.splitlines():
+            line = line.strip()
+            if line.startswith(STATE_PREFIX) and "=" in line:
+                key, _, value = line[len(STATE_PREFIX):].partition("=")
+                found[key] = value
+        return found
+
+    def _wait_until(self, check: Callable[[dict[str, str]], bool], timeout_s: float) -> dict[str, str] | None:
+        deadline = time.monotonic() + timeout_s
+        while True:
+            current = self.state()
+            if check(current):
+                return current
+            if time.monotonic() >= deadline:
+                return None
+            time.sleep(POLL_S)
+
+    # --- app lifecycle ------------------------------------------------------------------
+    def launch(self) -> None:
+        self._shell("am", "start", "-W", "-n", ACTIVITY)
+        self._wait_until(lambda s: "screen" in s, 15)
+
+    def restart(self) -> None:
+        self._shell("am", "force-stop", PACKAGE)
+        self.launch()
+        self._wait_until(lambda s: s.get("screen") not in (None, "", "Loading"), 15)
+
+    def clear_app_data(self) -> None:
+        self._shell("pm", "clear", PACKAGE)
+
+    def launch_configured(self) -> None:
+        """Start the app paired and on live TV, pairing it first if it has no token."""
+        self.launch()
+        current = self._wait_until(lambda s: s.get("screen") in ("Setup", "LiveTv", "NoSignal"), 20) or {}
+        if current.get("screen") == "Setup":
+            self.enter_backend_address(self.backend_url)
+            self._pair(self.read_pairing_code())
+        assert self.wait_for_screen("LiveTv", timeout_s=30), f"app did not reach live TV: {self.state()}"
+
+    # --- input --------------------------------------------------------------------------
+    def press(self, key: str, times: int = 1) -> None:
+        for _ in range(times):
+            self._shell("input", "keyevent", f"KEYCODE_{key}")
+
+    def tune(self, channel: int) -> None:
+        for digit in str(channel):
+            self.press(digit)
+        assert self._wait_until(lambda s: s.get("channel") == str(channel), TUNE_TIMEOUT_S), \
+            f"channel {channel} did not tune: {self.state()}"
+
+    def wait(self, seconds: float) -> None:
+        time.sleep(seconds)
+
+    def enter_backend_address(self, url: str) -> None:
+        assert self.wait_for_screen("Setup", timeout_s=15)
+        self._shell("input", "text", shlex.quote(url))
+        self.press("ENTER")
+
+    # --- what the app shows -------------------------------------------------------------
+    def on_screen(self, name: str) -> bool:
+        current = self.state()
+        return current.get("screen") == name or name in current.get("overlays", "").split(",")
+
+    def wait_for_screen(self, name: str, timeout_s: float) -> bool:
+        return self._wait_until(lambda s: s.get("screen") == name, timeout_s) is not None
+
+    def read_pairing_code(self) -> str:
+        current = self._wait_until(lambda s: bool(s.get("pairing_code")), 20)
+        assert current, f"no pairing code shown: {self.state()}"
+        return current["pairing_code"]
+
+    def current_channel(self) -> int | None:
+        value = self.state().get("channel")
+        return int(value) if value else None
+
+    def banner_text(self) -> str:
+        return self.state().get("banner", "")
+
+    def is_playing(self) -> bool:
+        return self.state().get("playing") == "true"
+
+    def playback_position_ms(self, media_url: str) -> int:
+        current = self.state()
+        assert current.get("media_url") == media_url, f"playing {current.get('media_url')}, not {media_url}"
+        return int(current["position_ms"])
+
+    def wait_for_segment_change(self, timeout_s: float) -> None:
+        first = self.state().get("segment_end_time")
+        assert self._wait_until(lambda s: s.get("segment_end_time") not in (None, first), timeout_s), \
+            "the segment never changed"
+
+    # --- debug-build only ---------------------------------------------------------------
+    def debug_current_token(self) -> str:
+        return self.state()["debug_token"]
+
+    def current_device_id(self) -> str:
+        return self.state()["device_id"]
+
+    def dump_app_storage(self) -> str:
+        """Every file in the app's private storage, as text (the debug APK allows run-as)."""
+        return self._shell("run-as", PACKAGE, "sh", "-c", "find . -type f -exec cat {} + 2>/dev/null")
+
+    # --- backend outages (REQ-020) ------------------------------------------------------
+    def block_backend(self) -> None:
+        self._backend_cli("systemctl", "stop", "anjtv")
+
+    def unblock_backend(self) -> None:
+        self._backend_cli("systemctl", "start", "anjtv")

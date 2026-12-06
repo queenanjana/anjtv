@@ -9,6 +9,7 @@ Everything environment-specific comes from env vars; nothing is hardcoded:
   ACCEPTANCE_CONFIG_DIR      scratch folder on the backend host for test configs
   ACCEPTANCE_MEDIA_DIR       scratch media folder on the backend host (test commercials etc.)
   ACCEPTANCE_ANDROID_SERIAL  adb serial of the Google TV device/emulator under test
+  ACCEPTANCE_TV_BACKEND_URL  backend address as the TV reaches it (default ACCEPTANCE_BASE_URL)
 """
 import os
 import shlex
@@ -99,7 +100,16 @@ def scratch_dir():
 
 
 @pytest.fixture
-def tv():
-    """Driver for the Google TV app over adb. Implemented with the app (Maestro or UI Automator)."""
-    _env("ACCEPTANCE_ANDROID_SERIAL")
-    raise NotImplementedError("TV app driver is added with the SPEC-001 implementation")
+def tv(base_url, admin, cli):
+    """Driver for the Google TV app over adb (REQ-016 to REQ-020); see tv_app/driver.py."""
+    from tests.acceptance.tv_app.driver import TvDriver
+
+    def pair(code):
+        pairings = admin("GET", "/v1/device-pairings", params={"pairing_code": code}).json()["pairings"]
+        assert pairings, f"pairing code {code} not found"
+        approval = admin("POST", f"/v1/device-pairings/{pairings[0]['pairing_id']}/approval",
+                         json={"device_name": "acceptance-tv"})
+        assert approval.status_code == 201, approval.text
+
+    backend_url = os.environ.get("ACCEPTANCE_TV_BACKEND_URL") or base_url
+    return TvDriver(_env("ACCEPTANCE_ANDROID_SERIAL"), backend_url, pair, cli)

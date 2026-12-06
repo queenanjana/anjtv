@@ -32,3 +32,7 @@ macOS ── Lima VM (Debian 13) ── Incus ── LXC container "anjtv" (Debi
 
 - **Emulator:** Android Studio → Device Manager → a "Television" (Google TV) image. The emulator reaches the Mac at `10.0.2.2`, so the backend URL is `http://10.0.2.2:4242`.
 - **Real Google TV:** enable Developer options and network debugging, run `adb connect <tv-ip>`, and install the debug build. The backend URL is `http://<mac-lan-ip>:4242`, which works because the VM forwards port 4242 on all of the Mac's addresses.
+- **Acceptance tests (`tests/acceptance/tv_app`):** install the debug APK (`cd tv-app && ./gradlew installDebug`, or the `anjtv-tv-debug-apk` artifact from the `tv-app` CI job with `adb install -r`), then add to `~/.config/anjtv/acceptance-local.env`:
+  - `ACCEPTANCE_ANDROID_SERIAL=emulator-5554` (from `adb devices`)
+  - `ACCEPTANCE_TV_BACKEND_URL=http://10.0.2.2:4242` (emulator) or `http://<mac-lan-ip>:4242` (real TV)
+  - The driver (`tests/acceptance/tv_app/driver.py`) sends key presses with `adb shell input` and reads the debug build's state from `adb shell dumpsys activity`; it pairs the TV itself when the app shows Setup. The No Signal test stops and starts `anjtv.service` through `ACCEPTANCE_CLI`.
