@@ -24,4 +24,4 @@ if [[ -z ${ACCEPTANCE_DEVICE_TOKEN:-} ]]; then
     echo "acceptance: no device pairing API yet; tests needing a device token will fail" >&2
   fi
 fi
-exec uv run --with-requirements tests/requirements.txt pytest tests/acceptance -p no:cacheprovider "$@"
+exec uv run --no-project --with-requirements tests/requirements.txt pytest tests/acceptance -p no:cacheprovider "$@"

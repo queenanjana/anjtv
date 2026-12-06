@@ -656,22 +656,22 @@ The tested commands are in [`docs/deployment.md`](../deployment.md) (UC-030-T05)
 <!-- One row per task. States: Not started · Blocked · In progress · In review · Merged to phase · Released · Deprecated -->
 | Phase | Use case | Task | PR | State |
 |---|---|---|---|---|
-| PHASE-01 | UC-001 | T01 | #3 | Merged to phase |
-| PHASE-01 | UC-001 | T02 | #4 | Merged to phase |
-| PHASE-01 | UC-002 | T01 | #5 | Merged to phase |
-| PHASE-01 | UC-002 | T02 | #6 | Merged to phase |
-| PHASE-01 | UC-003 | T01 | #8 | Merged to phase |
-| PHASE-01 | UC-004 | T01 | #9 | Merged to phase |
-| PHASE-01 | UC-004 | T02 | #11 | Merged to phase |
-| PHASE-01 | UC-004 | T03 | #12 | Merged to phase |
-| PHASE-01 | UC-004 | T04 | #14 | Merged to phase |
-| PHASE-01 | UC-005 | T01 | #15 | Merged to phase |
-| PHASE-01 | UC-006 | T01 | #16 | Merged to phase |
-| PHASE-01 | UC-030 | T01 | #13 | Merged to phase |
-| PHASE-01 | UC-030 | T02 | #17 | Merged to phase |
-| PHASE-01 | UC-030 | T03 | #18 | Merged to phase |
-| PHASE-01 | UC-030 | T04 | #19 | Merged to phase |
-| PHASE-01 | UC-030 | T05 | #20 | Merged to phase |
+| PHASE-01 | UC-001 | T01 | #3 | Released |
+| PHASE-01 | UC-001 | T02 | #4 | Released |
+| PHASE-01 | UC-002 | T01 | #5 | Released |
+| PHASE-01 | UC-002 | T02 | #6 | Released |
+| PHASE-01 | UC-003 | T01 | #8 | Released |
+| PHASE-01 | UC-004 | T01 | #9 | Released |
+| PHASE-01 | UC-004 | T02 | #11 | Released |
+| PHASE-01 | UC-004 | T03 | #12 | Released |
+| PHASE-01 | UC-004 | T04 | #14 | Released |
+| PHASE-01 | UC-005 | T01 | #15 | Released |
+| PHASE-01 | UC-006 | T01 | #16 | Released |
+| PHASE-01 | UC-030 | T01 | #13 | Released |
+| PHASE-01 | UC-030 | T02 | #17 | Released |
+| PHASE-01 | UC-030 | T03 | #18 | Released |
+| PHASE-01 | UC-030 | T04 | #19 | Released |
+| PHASE-01 | UC-030 | T05 | #20 | Released |
 | PHASE-02 | UC-007 | T01 | | Blocked |
 | PHASE-02 | UC-008 | T01 | | Blocked |
 | PHASE-02 | UC-008 | T02 | | Blocked |
