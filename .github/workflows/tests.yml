@@ -1,11 +1,22 @@
 # anjtv tests (REQ-001). Replaces FS42's unit_tests.yml: anjtv needs Python 3.11+ (see docs/upstream.md).
+# Trimmed to save Actions minutes (private repo, 2000 min/month):
+# - PRs only, plus pushes to main (warms the pip cache every PR can read); no duplicate push runs on phase branches.
+# - Task PRs into spec-*/ phase branches test Python 3.13 only; PRs to main (and main itself) test 3.11 and 3.13.
+# - A newer push to the same PR cancels the run in progress.
+# - Docs-only and TV-app-only changes skip this workflow. Branch protection isn't available on this plan, so
+#   "unit tests" can't be a required check; if it ever is, replace paths-ignore with an in-job skip.
 name: tests
 on:
   pull_request:
+    paths-ignore: ["docs/**", "**.md", "LICENSE", "tv-app/**", ".github/workflows/tv-app.yml"]
   push:
-    branches: [main, "spec-*/**"]  # phase branches are tested after each squash merge too
+    branches: [main]
+    paths-ignore: ["docs/**", "**.md", "LICENSE", "tv-app/**", ".github/workflows/tv-app.yml"]
 permissions:
   contents: read
+concurrency:
+  group: tests-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 jobs:
   unit:
     name: unit tests (FS42 + anjtv)
@@ -13,12 +24,17 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.11", "3.13"]
+        python-version: ${{ fromJSON(startsWith(github.base_ref, 'spec-') && '["3.13"]' || '["3.11", "3.13"]') }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: |
+            install/requirements.in
+            install/requirements-dev.in
+            pyproject.toml
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
