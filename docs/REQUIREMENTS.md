@@ -316,6 +316,7 @@ See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
 
 ## Changelog
 <!-- Newest first. ISO 8601 UTC. One line per change: what changed and why. -->
+- 2026-12-06T11:50:00.000Z: No requirement change. SPEC-001 spec and plan approval records and the gate approver list now name Anjana by her GitHub noreply address instead of a personal email (repository made public).
 - 2026-12-06T05:35:24.205Z: REQ-005 amended in review (SPEC-001): title patterns and exact titles as content rules, mixed with collections, genres/labels, folders and categories.
 - 2026-12-06T05:31:33.815Z: REQ-027 to REQ-029 proposed and REQ-002, REQ-004, REQ-005, REQ-007, REQ-012, REQ-025 amended in review (SPEC-001): per-channel seasonality, content categories, web admin console; channel line-up stored in the database; Proxmox LXC production host.
 - 2026-12-06T05:05:02.314Z: REQ-021 to REQ-026 proposed and REQ-003, REQ-004, REQ-005, REQ-009, REQ-011, REQ-015, REQ-016 amended in review (SPEC-001): device pairing and tokens, tailnet-only access, optional mTLS, SQLite location, media paths in anjtv.env.
