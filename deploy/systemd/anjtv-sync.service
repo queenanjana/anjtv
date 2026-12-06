@@ -1,0 +1,13 @@
+# Nightly Plex sync and rebuild (REQ-006), in case a webhook was missed. Started by anjtv-sync.timer.
+[Unit]
+Description=anjtv: nightly Plex sync
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=anjtv
+Group=anjtv
+EnvironmentFile=/etc/anjtv/anjtv.env
+WorkingDirectory=/opt/anjtv/current
+ExecStart=/opt/anjtv/current/.venv/bin/anjtv-sync --no-env-file --trigger nightly
+ExecStartPost=+/bin/systemctl try-restart anjtv.service

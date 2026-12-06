@@ -34,7 +34,6 @@ def test_req025_channels_stored_in_db(cli, admin):
     assert [(r["channel_number"], r["name"]) for r in rows] == [(c["channel_number"], c["name"]) for c in listed]
 
 
-@pytest.mark.pending  # needs anjtv-sync (PHASE-03)
 @pytest.mark.req("REQ-025")
 def test_req025_media_metadata_stored(cli):
     """[REQ-025][SPEC-001] Sync stores Plex metadata per item."""
