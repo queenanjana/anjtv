@@ -3,6 +3,12 @@
 Personal defaults for all projects, from https://github.com/queenanjana/dev-standards (installed copy; change the repo, not this file).
 Project-level instructions (CLAUDE.md, AGENTS.md, project rules) may override these; when they do, they say so explicitly.
 
+## Read First
+- IMPORTANT: Before deciding whether to start or continue any coding, or any GitHub action (branch, commit, push, PR, review, merge or delete), read:
+  - every file in the project repository's `docs/` folder (requirements, specs, plans), not only the spec in play; ignored paths stay off-limits (see **Ignore Files**);
+  - the dev-standards: the installed copy in `.claude/rules/dev-standards/`, plus the source repository (https://github.com/queenanjana/dev-standards, or a local checkout) when it can be reached.
+- Decide against what those files say now, not against memory or an earlier read.
+
 ## Communication Style
 - Be concise, direct, and technical. Use bullet points over paragraphs.
 - No filler, greetings, or apologies.
