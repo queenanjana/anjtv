@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import fcntl
 import json
 import logging
 import os
@@ -23,6 +24,7 @@ from anjtv.plex import catalogue, media_items, rules
 from anjtv.plex.client import PlexClient, PlexError, PlexItem
 
 REQUIRED = ("ANJTV_PLEX_URL", "ANJTV_PLEX_TOKEN")
+TRIGGERS = ("manual", "webhook", "nightly")
 EXIT_FAILED = 1
 
 log = logging.getLogger(__name__)
@@ -130,11 +132,22 @@ def _print(summary: dict[str, Any], as_json: bool) -> None:
         print(f"skipped: {s['title']} ({s['local_path']}): {s['reason']}")
 
 
+@contextlib.contextmanager
+def _one_at_a_time():
+    """Wait for any other sync (webhook, nightly, manual) to finish before starting."""
+    lock = db.db_path().parent / "anjtv-sync.lock"
+    lock.parent.mkdir(parents=True, exist_ok=True)
+    with open(lock, "w") as handle:
+        fcntl.flock(handle, fcntl.LOCK_EX)
+        yield
+
+
 def _run(args: argparse.Namespace) -> int:
     values = settings.require(*REQUIRED)
     client = PlexClient(values["ANJTV_PLEX_URL"], values["ANJTV_PLEX_TOKEN"])
     try:
-        with contextlib.redirect_stdout(sys.stderr):  # FS42 prints progress; keep stdout for results
+        # FS42 prints progress; stdout stays for results
+        with _one_at_a_time(), contextlib.redirect_stdout(sys.stderr):
             summary = sync(client, tuple(args.exclude_title))
     except (PlexError, ConfigError) as exc:
         print(f"anjtv-sync: error: {settings.redact(str(exc))}", file=sys.stderr)
@@ -148,6 +161,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--json", action="store_true", help="print the summary as JSON")
     parser.add_argument("--exclude-title", action="append", default=[], metavar="TITLE",
                         help="leave items with this title out of every channel (test-only)")
+    parser.add_argument("--trigger", choices=TRIGGERS, default="manual", help=argparse.SUPPRESS)
     return cli_support.run(parser, _run, argv)
 
 
