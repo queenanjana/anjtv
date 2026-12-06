@@ -39,9 +39,12 @@ class LiveTvController(
 
     var typedDigits by mutableStateOf("")
         private set
+    var banner by mutableStateOf<BannerText?>(null)
+        private set
 
     private var tuneJob: Job? = null
     private var digitJob: Job? = null
+    private var bannerJob: Job? = null
     private val digits = DigitEntry()
     private var debugJob: Job? = null
 
@@ -93,6 +96,22 @@ class LiveTvController(
         program = nowPlaying.program
         player.tune(LivePlaylist.clips(nowPlaying, backendUrl, Instant.now()))
         onSegment(nowPlaying.segment)
+        showBanner(target)
+    }
+
+    /** The channel banner for 5 seconds after each tune (REQ-018). */
+    private fun showBanner(target: Channel) {
+        val text = BannerText.of(target, program)
+        banner = text
+        DebugState["banner"] = text.toString()
+        DebugState["overlays"] = "ChannelBanner"
+        bannerJob?.cancel()
+        bannerJob = scope.launch {
+            delay(BANNER_MS)
+            banner = null
+            DebugState["banner"] = null
+            DebugState["overlays"] = null
+        }
     }
 
     private suspend fun topUp() {
@@ -133,7 +152,12 @@ class LiveTvController(
     fun release() {
         tuneJob?.cancel()
         digitJob?.cancel()
+        bannerJob?.cancel()
         debugJob?.cancel()
         player.release()
+    }
+
+    private companion object {
+        const val BANNER_MS = 5_000L
     }
 }
