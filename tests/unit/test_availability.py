@@ -53,4 +53,8 @@ def test_build_hides_or_shows_off_air_per_when_inactive(tmp_path, monkeypatch, c
     statuses = {s["channel_number"]: s for s in json.loads(capsys.readouterr().out)}
     assert statuses[4]["hidden"] and not statuses[4]["is_on_air"]
     assert not statuses[5]["hidden"] and not statuses[5]["is_on_air"]
-    assert not list((tmp_path / "o" / "confs").glob("*.json"))
+    confs = tmp_path / "o" / "confs"
+    xmas = json.loads((confs / "anjtv_ch004.json").read_text())["station_conf"]
+    specials = json.loads((confs / "anjtv_ch005.json").read_text())["station_conf"]
+    assert xmas["hidden"] and not specials["hidden"]
+    assert xmas["day_templates"]["anjtv_all_day"] == {} == specials["day_templates"]["anjtv_all_day"]

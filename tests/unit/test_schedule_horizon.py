@@ -31,3 +31,18 @@ def test_extension_tops_up_to_horizon(end_offset_hours, expected):
 def test_slot_minutes_is_fs42_schedule_increment(slot, tmp_path):
     conf = stations.station_conf(Channel(2, "A", slot_minutes=slot), tmp_path)["station_conf"]
     assert conf["schedule_increment"] == slot
+
+
+@pytest.mark.req("REQ-008")
+def test_orphan_schedules_removed(tmp_path):
+    import sqlite3
+
+    from anjtv.fs42_runner import _drop_orphan_schedules
+
+    path = tmp_path / "a.db"
+    with sqlite3.connect(path) as connection:
+        connection.execute("CREATE TABLE liquid_blocks (station TEXT)")
+        connection.executemany("INSERT INTO liquid_blocks VALUES (?)", [("Kept",), ("Gone",), ("Gone",)])
+    _drop_orphan_schedules(str(path), {"Kept"})
+    with sqlite3.connect(path) as connection:
+        assert [r[0] for r in connection.execute("SELECT station FROM liquid_blocks")] == ["Kept"]

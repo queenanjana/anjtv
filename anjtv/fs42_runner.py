@@ -9,6 +9,7 @@ from __future__ import annotations
 import datetime
 import logging
 import math
+import sqlite3
 
 from anjtv import fs42_bridge
 
@@ -20,6 +21,16 @@ def days_to_add(end: datetime.datetime | None, now: datetime.datetime, days: int
     if end is None:
         return days + 1  # FS42 starts a new schedule at today's midnight
     return max(0, math.ceil((now + datetime.timedelta(days=days) - end) / datetime.timedelta(days=1)))
+
+
+def _drop_orphan_schedules(db_path: str, station_names: set[str]) -> None:
+    """Remove schedule blocks of stations that no longer exist (a channel renamed or removed)."""
+    with sqlite3.connect(db_path) as connection:
+        names = [row[0] for row in connection.execute("SELECT DISTINCT station FROM liquid_blocks")]
+        orphans = [name for name in names if name not in station_names]
+        connection.executemany("DELETE FROM liquid_blocks WHERE station = ?", [(n,) for n in orphans])
+    if orphans:
+        log.info("removed schedules of stations that no longer exist: %s", ", ".join(orphans))
 
 
 def build_stations(numbers: set[int], days: int, reset: bool = True) -> dict[int, str]:
@@ -52,6 +63,7 @@ def build_stations(numbers: set[int], days: int, reset: bool = True) -> dict[int
         except Exception as exc:  # FS42 raises many types; the channel goes off-air instead
             log.exception("channel %d (%s): FS42 build failed", number, station["network_name"])
             errors[number] = f"FS42 build failed: {exc}"
+    _drop_orphan_schedules(manager.server_conf["db_path"], {s["network_name"] for s in manager.stations})
     if not reset:
         LiquidAPI.prune_blocks(datetime.datetime.now() - datetime.timedelta(days=1))
     for number in numbers - {s["channel_number"] for s in manager.stations}:
