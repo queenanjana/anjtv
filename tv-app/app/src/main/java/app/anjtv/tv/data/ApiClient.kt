@@ -49,7 +49,8 @@ fun normalizeBackendUrl(input: String): String? {
     if (scheme != "http" && scheme != "https") return null
     val authority = withScheme.substringAfter("://").substringBefore('/')
     if (authority.isEmpty()) return null
+    val path = withScheme.substringAfter("://").removePrefix(authority)
     val hasPort = authority.substringAfterLast(']').contains(':')
-    val withPort = if (hasPort || scheme == "https") withScheme else withScheme.replaceFirst(authority, "$authority:4242")
-    return "$withPort/"
+    val port = if (hasPort || scheme == "https") "" else ":4242"
+    return "$scheme://$authority$port$path/"
 }

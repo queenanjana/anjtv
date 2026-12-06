@@ -50,6 +50,8 @@ class ApiClientTest {
         assertEquals("http://10.0.2.2:4242/", normalizeBackendUrl(" http://10.0.2.2:4242/ "))
         assertEquals("https://anjtv.tail1234.ts.net/", normalizeBackendUrl("https://anjtv.tail1234.ts.net"))
         assertEquals("http://anjtv-host:8080/", normalizeBackendUrl("anjtv-host:8080"))
+        assertEquals("http://tp:4242/", normalizeBackendUrl("tp"))
+        assertEquals("http://anjtv:4242/tv/", normalizeBackendUrl("anjtv/tv"))
         assertNull(normalizeBackendUrl(""))
         assertNull(normalizeBackendUrl("ftp://x"))
         assertNull(normalizeBackendUrl("two words"))
