@@ -167,3 +167,30 @@ def test_expiry_keeps_devices_that_collected_their_token(tmp_path):
         assert pairings.claim(connection, row["pairing_id"], now).device_token
         pairings.list_open(connection, now=now + timedelta(minutes=30))
         assert connection.execute("SELECT device_id FROM anjtv_devices").fetchone()[0] == device_id
+
+
+@pytest.mark.req("REQ-021")
+def test_rate_limiter_forgets_idle_addresses():
+    limiter = device_pairings.RateLimiter(2)
+    for n in range(100):
+        limiter.allow(f"10.0.0.{n}", 0)
+    assert limiter.allow("10.0.1.1", 61) and len(limiter) == 1
+
+
+def _request(peer, headers=None):
+    from starlette.requests import Request
+
+    raw = [(k.lower().encode(), v.encode()) for k, v in (headers or {}).items()]
+    return Request({"type": "http", "client": (peer, 1234), "headers": raw})
+
+
+@pytest.mark.req("REQ-021")
+def test_source_address_behind_tailscale_serve():
+    address = device_pairings._address
+    assert address(_request("192.168.1.20")) == "192.168.1.20"
+    # forwarding headers are ignored unless the peer is the local proxy
+    assert address(_request("192.168.1.20", {"X-Forwarded-For": "100.64.0.9"})) == "192.168.1.20"
+    assert address(_request("127.0.0.1", {"Tailscale-User-Login": "friend@example.com",
+                                          "X-Forwarded-For": "100.64.0.9"})) == "tailnet-user:friend@example.com"
+    assert address(_request("127.0.0.1", {"X-Forwarded-For": "100.64.0.9"})) == "100.64.0.9"
+    assert address(_request("127.0.0.1")) == "127.0.0.1"

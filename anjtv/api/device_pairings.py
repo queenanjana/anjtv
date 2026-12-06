@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import threading
 import time
-from collections import defaultdict, deque
+from collections import deque
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request, Response
@@ -24,19 +24,29 @@ class RateLimiter:
 
     def __init__(self, limit: int, window_s: float = 60.0):
         self.limit, self.window_s = limit, window_s
-        self._hits: dict[str, deque[float]] = defaultdict(deque)
+        self._hits: dict[str, deque[float]] = {}
         self._lock = threading.Lock()
 
     def allow(self, key: str, now: float | None = None) -> bool:
         now = time.monotonic() if now is None else now
         with self._lock:
-            hits = self._hits[key]
+            hits = self._hits.setdefault(key, deque())
             while hits and now - hits[0] >= self.window_s:
                 hits.popleft()
             if len(hits) >= self.limit:
                 return False
             hits.append(now)
+            self._prune(now)
             return True
+
+    def _prune(self, now: float) -> None:
+        """Forget addresses whose window has emptied, so the table doesn't grow with every address seen."""
+        idle = [key for key, hits in self._hits.items() if not hits or now - hits[-1] >= self.window_s]
+        for key in idle:
+            del self._hits[key]
+
+    def __len__(self) -> int:
+        return len(self._hits)
 
 
 limiter = RateLimiter(REQUESTS_PER_MINUTE)
@@ -47,8 +57,24 @@ class Approval(BaseModel):
     device_name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
 
 
+LOOPBACK = {"127.0.0.1", "::1"}
+
+
 def _address(request: Request) -> str:
-    return request.client.host if request.client else "unknown"
+    """Who is asking, for the rate limit and code replacement.
+
+    Over the tailnet, `tailscale serve` proxies from loopback, so every TV would share 127.0.0.1.
+    Only then are its forwarding headers trusted (Serve strips client-sent Tailscale-* headers):
+    the requester's login, else the forwarded tailnet address.
+    """
+    peer = request.client.host if request.client else "unknown"
+    if peer not in LOOPBACK:
+        return peer
+    login = request.headers.get("tailscale-user-login")
+    if login:
+        return f"tailnet-user:{login}"
+    forwarded = request.headers.get("x-forwarded-for", "").split(",")[-1].strip()
+    return forwarded or peer
 
 
 def _summary(row) -> dict:
