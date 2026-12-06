@@ -1,0 +1,63 @@
+// Commercials and Sync pages (REQ-029): commercial types with file counts (read-only; files live on
+// disk), and recent Plex syncs and rebuilds, with buttons to start either.
+"use strict";
+
+pages.commercials = async (root) => {
+  const data = await api("GET", "/v1/admin/commercial-types");
+  root.append(el("h1", {}, "Commercial types"),
+    el("p", { class: "muted" }, data.commercials_dir
+      ? `Each subfolder of ${data.commercials_dir} is a type. Add or remove videos there; they're picked up at the next rebuild.`
+      : "ANJTV_COMMERCIALS_DIR isn't set, so breaks use bumps and filler."));
+  if (!data.commercial_types.length) {
+    root.append(el("p", { class: "muted" }, "No commercial types yet."));
+    return;
+  }
+  root.append(el("table", { class: "pure-table" },
+    el("thead", {}, el("tr", {}, el("th", {}, "Type"), el("th", {}, "Files"), el("th", {}, "Channels"))),
+    el("tbody", {}, ...data.commercial_types.map((type) => el("tr", {},
+      el("td", {}, type.type_name), el("td", {}, String(type.file_count)),
+      el("td", {}, type.channel_numbers.join(", ") || "none"))))));
+};
+
+function runSummary(run) {
+  const summary = run.summary || {};
+  if (summary.error) return summary.error;
+  const channels = summary.channels || [];
+  const onAir = channels.filter((c) => c.is_on_air).length;
+  const parts = channels.length ? [`${onAir} of ${channels.length} channels on air`] : [];
+  if (summary.stored_items !== undefined) parts.push(`${summary.stored_items} Plex items`);
+  if ((summary.skipped || []).length) parts.push(`${summary.skipped.length} skipped`);
+  return parts.join(", ");
+}
+
+pages.sync = async (root) => {
+  root.replaceChildren();
+  const [{ sync_runs: runs }, latest] = await Promise.all([
+    api("GET", "/v1/sync-runs"), api("GET", "/v1/sync-runs/latest")]);
+  const state = el("p", { role: "status", class: "muted" },
+    `Next nightly sync: ${timeText(latest.next_scheduled_at)}. Runs so far: ${latest.run_count}.`);
+  const start = (label, body) => {
+    const button = el("button", { type: "button", class: "pure-button", onclick: async () => {
+      button.disabled = true;
+      state.textContent = `${label} started. This can take a few minutes; refresh to see it finish.`;
+      try {
+        await api("POST", "/v1/admin/rebuilds", body);
+        setTimeout(() => pages.sync(root), 1500);
+      } catch (problem) {
+        state.textContent = problem.message;
+        button.disabled = false;
+      }
+    } }, label);
+    return button;
+  };
+  root.append(el("h1", {}, "Sync runs"),
+    el("p", { class: "actions" }, start("Sync from Plex now", { sync: true }), start("Rebuild now", {})),
+    state,
+    runs.length ? el("table", { class: "pure-table" },
+      el("thead", {}, el("tr", {}, el("th", {}, "Started"), el("th", {}, "What"), el("th", {}, "Result"))),
+      el("tbody", {}, ...runs.map((run) => el("tr", {},
+        el("td", {}, timeText(run.started_at)),
+        el("td", {}, `${run.kind === "rebuild" ? "Rebuild" : "Sync"} (${run.trigger})`),
+        el("td", {}, run.status, el("br"), el("span", { class: "muted" }, runSummary(run)))))))
+      : el("p", { class: "muted" }, "No sync or rebuild has run yet."));
+};

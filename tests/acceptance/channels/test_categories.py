@@ -3,7 +3,7 @@ import uuid
 
 import pytest
 
-pytestmark = [pytest.mark.spec("SPEC-001"), pytest.mark.pending]
+pytestmark = [pytest.mark.spec("SPEC-001")]
 
 
 
@@ -41,9 +41,10 @@ def test_req028_channel_selects_and_excludes_by_category(admin, api, category):
                                               "categories": [category], "commercials": False})
     try:
         admin("POST", "/v1/admin/rebuilds", json={"wait": True})
-        guide = api("GET", "/v1/guide", params={"hours": 24}).json()
-        titles = {p["title"] for c in guide["channels"] if c["channel_number"] == 96 for p in c["programs"]}
-        assert item["title"] in titles
+        playing = api("GET", "/v1/channels/96/now-playing").json()
+        titles = {s["program_title"] for s in [playing["segment"], *playing["upcoming"]]}
+        # the category's item is the channel's only content; FS42 titles episodes by show or episode
+        assert titles & {item["title"], item["show_title"]}
         admin("PATCH", "/v1/admin/channels/96", json={"exclude_categories": [category]})
         admin("POST", "/v1/admin/rebuilds", json={"wait": True})
         channels = {c["channel_number"]: c for c in api("GET", "/v1/channels").json()["channels"]}

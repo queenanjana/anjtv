@@ -25,10 +25,10 @@ def run_sync(trigger: str) -> None:
         log.error("webhook-triggered sync failed (exit %d): %s", result.returncode, result.stderr[-2000:])
     else:
         log.info("webhook-triggered sync finished")
-        _reload_stations()
+        reload_stations()
 
 
-def _reload_stations() -> None:
+def reload_stations() -> None:
     """Let the running backend see station configs the rebuild changed (e.g. a channel now on air)."""
     try:
         from fs42.station_manager import StationManager
