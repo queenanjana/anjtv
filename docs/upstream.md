@@ -18,4 +18,5 @@ git diff --binary "$OLD" upstream/main | git apply -3 --index
 git status                                         # resolve any conflicts, then run the tests
 git rev-parse upstream/main                        # put this in "Last synced commit" above
 ```
+- anjtv replaces upstream's `.github/workflows/unit_tests.yml` with `tests.yml` (Python 3.11+); drop upstream changes to the old file.
 - Do it on a task branch, like any other change, and say in the PR which upstream commits it brings in.

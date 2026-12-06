@@ -1,0 +1,27 @@
+# anjtv packaging and test configuration (REQ-001).
+# FieldStation42's runtime dependencies stay in install/requirements.in, as upstream keeps them.
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "anjtv"
+dynamic = ["version"]
+description = "90s-style cable TV service built on FieldStation42"
+license = { text = "MPL-2.0" }
+requires-python = ">=3.11"
+
+[project.scripts]
+# anjtv CLIs are added here as they are implemented (anjtv-build, anjtv-sync, ...).
+
+[tool.setuptools]
+packages = { find = { include = ["anjtv*", "fs42*"] } }
+
+[tool.setuptools.dynamic]
+version = { attr = "anjtv.__version__" }
+
+[tool.pytest.ini_options]
+# Plain `pytest` runs FS42's suite and anjtv unit tests. Acceptance tests need a deployed
+# backend and run with `make acceptance`; tests/retired/ never runs.
+testpaths = ["test", "tests/unit"]
+norecursedirs = ["tests/retired", ".venv", "runtime", "catalog"]
