@@ -699,9 +699,9 @@ The tested commands are in [`docs/deployment.md`](../deployment.md) (UC-030-T05)
 | PHASE-04 | UC-020 | T01 | #50 | Released |
 | PHASE-04 | UC-020 | T02 | #51 | Released |
 | PHASE-04 | UC-021 | T01 | #52 | Released |
-| PHASE-05 | UC-022 | T01 | #64 | In review |
-| PHASE-05 | UC-023 | T01 | #65 | In review |
-| PHASE-05 | UC-023 | T02 | | In review |
+| PHASE-05 | UC-022 | T01 | #64 | Released |
+| PHASE-05 | UC-023 | T01 | #65 | Released |
+| PHASE-05 | UC-023 | T02 | #72 | Released |
 | PHASE-06 | UC-024 | T01 | | Blocked |
 | PHASE-06 | UC-024 | T02 | | Blocked |
 | PHASE-06 | UC-025 | T01 | | Blocked |

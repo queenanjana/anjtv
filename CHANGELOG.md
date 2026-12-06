@@ -2,6 +2,12 @@
 
 Newest first. One entry per released phase.
 
+## SPEC-001-PHASE-05: Cable-box Guide on Google TV (2026-12-06)
+- `GET /v1/guide?start_time=<ISO time with zone>&hours=<1..24>` (device token; defaults: now, 3 hours): per visible channel, the programs overlapping the window with title, show, season/episode, year, summary and UTC start/end. Commercial breaks are folded into their program; metadata comes from Plex, or from the file name (`S01E02`) for folder files. Bad `hours` or a zone-less time gets 400 problem details.
+- TV app: Menu, OK (or the Guide key, where the TV passes it to apps) opens a full-screen Guide: channels as rows, 30-minute columns, 3 hours on screen, a red NOW tab with what has aired shaded, times in the TV's local time zone. Arrows move cell by cell and scroll up to 24 hours ahead, even past movies and off-air channels.
+- OK on a program on now tunes it; on a future program it shows its details (show, episode, year, day and times, summary). Back or OK returns; Menu closes the Guide.
+- Verified on the local LXC: 100 acceptance tests passed (later-phase tests pending), and the 4 Guide tests passed on the Google TV emulator.
+
 ## SPEC-001-PHASE-04: Watch live TV on Google TV (2026-12-06)
 - `/v1` API on FS42's server: device tokens (stored hashed) for clients, `ANJTV_API_KEY` for admin endpoints, RFC 9457 problem details. `/v1/` and `/admin` bypass FS42's own login; everything else stays behind it.
 - Device pairing: the TV asks `POST /v1/device-pairings` for a 6-character code; the admin approves it with a name; the TV collects its token once. Codes expire after 10 minutes (and approval gives the TV a fresh 10 minutes), at most 5 are open, and requests are rate-limited per address (behind `tailscale serve`, per forwarded tailnet address).
