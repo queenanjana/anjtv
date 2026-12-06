@@ -47,7 +47,8 @@ def _lineup(args: argparse.Namespace, types: set[str] | None) -> list[Channel]:
         return store.load_channels(connection, types)
 
 
-def build(channels: list[Channel], out: Path, days: int, run_fs42: bool) -> list[ChannelStatus]:
+def build(channels: list[Channel], out: Path, days: int, run_fs42: bool,
+          reset: bool = True) -> list[ChannelStatus]:
     """Catalogues, station configs and (for the live confs/) FS42 schedules; one status each."""
     state = out.resolve().parent
     allowed = catalog.media_dirs(os.environ.get("ANJTV_MEDIA_DIRS"))
@@ -68,7 +69,7 @@ def build(channels: list[Channel], out: Path, days: int, run_fs42: bool) -> list
             confs[channel.number] = stations.station_conf(channel, state / "catalog")
     catalog.remove_stale(state / "catalog", {c.number for c in channels})
     stations.write_station_confs(out, confs)
-    errors = fs42_runner.build_stations(set(confs), days) if run_fs42 and confs else {}
+    errors = fs42_runner.build_stations(set(confs), days, reset) if run_fs42 and confs else {}
     for status in statuses:
         if status.channel_number in errors:
             status.off_air_reasons.append(errors[status.channel_number])
@@ -111,7 +112,7 @@ def _run(args: argparse.Namespace) -> int:
               "\n".join(f"{c['channel_number']:>3}  {c['name']}" for c in listing))
         return 0
     run_fs42 = args.out.resolve() == LIVE_CONFS.resolve()
-    statuses = build(channels, args.out, args.days, run_fs42)
+    statuses = build(channels, args.out, args.days, run_fs42, reset=not args.extend)
     _print(statuses, args.json)
     return 0
 
@@ -122,7 +123,10 @@ def main(argv: list[str] | None = None) -> int:
                         help="build this TOML line-up instead of the database's (the database is unchanged)")
     parser.add_argument("--out", type=Path, default=LIVE_CONFS, metavar="DIR",
                         help="where station configs go (default: confs/, which also builds FS42 schedules)")
-    parser.add_argument("--days", type=int, default=8, help="days of schedule to build from today")
+    parser.add_argument("--days", type=int, default=7, help="days of schedule to keep ahead of now (REQ-008)")
+    parser.add_argument("--extend", action="store_true",
+                        help="keep the current schedule and only extend it (the daily timer); "
+                             "without it the schedule restarts from today")
     parser.add_argument("--list-channels", action="store_true", help="list the line-up and exit")
     parser.add_argument("--json", action="store_true", help="print results as JSON")
     io = parser.add_mutually_exclusive_group()
