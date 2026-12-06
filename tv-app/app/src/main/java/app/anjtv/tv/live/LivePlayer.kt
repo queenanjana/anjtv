@@ -37,6 +37,12 @@ class LivePlayer(
                 item?.let { clips[it.mediaId] }?.let { onSegment(it.segment) }
                 val left = player.mediaItemCount - player.currentMediaItemIndex - 1
                 if (left <= LOW_WATER) onRunningLow()
+                // Drop played clips so a TV left on one channel for days keeps a short queue.
+                val played = player.currentMediaItemIndex
+                if (played > 0) {
+                    (0 until played).forEach { clips.remove(player.getMediaItemAt(it).mediaId) }
+                    player.removeMediaItems(0, played)
+                }
             }
 
             override fun onIsPlayingChanged(isPlaying: Boolean) {
