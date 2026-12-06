@@ -1,0 +1,16 @@
+/* anjtv admin console (REQ-029): mobile first, no horizontal scrolling down to 360 px. */
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; max-width: 100%; overflow-x: hidden; }
+body { font-family: system-ui, sans-serif; background: #f4f5fb; color: #1b1d2a; }
+.brand { font-weight: 800; letter-spacing: .04em; color: #1b2a8c; }
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; padding: .5rem 1rem;
+       background: #fff; border-bottom: 3px solid #ffc400; }
+.bar nav { flex: 1 1 auto; }
+.bar .pure-menu-link[aria-current="page"] { font-weight: 700; color: #1b2a8c; }
+main { padding: 1rem; max-width: 60rem; margin: 0 auto; }
+.login { max-width: 22rem; margin-top: 15vh; }
+.login input, .login button { width: 100%; }
+.error { color: #b00020; }
+.muted { color: #5b5f73; }
+table { width: 100%; border-collapse: collapse; }
+td, th { padding: .4rem; text-align: left; border-bottom: 1px solid #dde; overflow-wrap: anywhere; }

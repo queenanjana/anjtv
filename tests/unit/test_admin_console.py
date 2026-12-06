@@ -1,0 +1,94 @@
+"""[REQ-029] Admin console: login with the admin key, 12-hour session, device tokens refused."""
+import pytest
+from fastapi import APIRouter, Depends, FastAPI
+from fastapi.testclient import TestClient
+
+from anjtv import api, db
+from anjtv.admin import session
+from anjtv.api import auth
+
+KEY = "admin-key-for-tests"
+
+
+@pytest.fixture
+def client(tmp_path, monkeypatch):
+    monkeypatch.setenv("ANJTV_DB_PATH", str(tmp_path / "anjtv.db"))
+    monkeypatch.setenv("ANJTV_API_KEY", KEY)
+    db.migrate()
+    probe = APIRouter()
+
+    @probe.get("/v1/admin-probe", dependencies=[Depends(auth.require_admin_key)])
+    def admin_probe():
+        return {}
+
+    monkeypatch.setattr(api, "ROUTERS", api.ROUTERS + [probe])
+    from fs42.fs42_server import auth as fs42_auth
+    fs42_auth._login_failures.clear()
+    app = FastAPI()
+    api.install(app)
+    return TestClient(app, follow_redirects=False)
+
+
+@pytest.mark.req("REQ-029")
+def test_console_redirects_to_login_without_session(client):
+    response = client.get("/admin/devices")
+    assert response.status_code == 302 and response.headers["location"] == "/admin/login?next=%2Fadmin%2Fdevices"
+    assert "Admin key" in client.get("/admin/login").text
+
+
+@pytest.mark.req("REQ-029")
+def test_device_token_does_not_open_console(client):
+    response = client.get("/admin/channels", headers={"Authorization": "Bearer some-device-token"})
+    assert response.status_code == 302
+
+
+@pytest.mark.req("REQ-029")
+def test_login_sets_strict_httponly_12_hour_cookie(client):
+    assert client.post("/admin/session", json={"admin_key": "wrong"}).status_code == 401
+    response = client.post("/admin/session", json={"admin_key": KEY}, headers={"X-Forwarded-Proto": "https"})
+    cookie = response.headers["set-cookie"]
+    assert response.status_code == 204
+    for flag in ("HttpOnly", "SameSite=strict", "Secure", "Max-Age=43200", "Path=/"):
+        assert flag.lower() in cookie.lower()
+    client.cookies.clear()
+    client.post("/admin/session", json={"admin_key": KEY})  # plain HTTP: the test client drops Secure cookies
+    assert client.get("/admin/channels").status_code == 200
+    assert client.get("/v1/admin-probe").status_code == 200  # the console's API calls use the cookie
+
+
+@pytest.mark.req("REQ-029")
+def test_cookie_not_secure_over_plain_http(client):
+    response = client.post("/admin/session", json={"admin_key": KEY})
+    assert "secure" not in response.headers["set-cookie"].lower()
+
+
+@pytest.mark.req("REQ-029")
+def test_logout_ends_session(client):
+    client.post("/admin/session", json={"admin_key": KEY})
+    client.delete("/admin/session")
+    assert client.get("/admin/channels").status_code == 302
+
+
+@pytest.mark.req("REQ-029")
+def test_failed_logins_are_limited(client):
+    for _ in range(10):
+        client.post("/admin/session", json={"admin_key": "wrong"})
+    assert client.post("/admin/session", json={"admin_key": KEY}).status_code == 429
+
+
+@pytest.mark.req("REQ-029")
+def test_sessions_expire_and_cannot_be_forged(monkeypatch):
+    monkeypatch.setenv("ANJTV_API_KEY", KEY)
+    cookie = session.new_session(now=1000)
+    assert session.is_valid(cookie, now=1000 + 12 * 3600 - 1)
+    assert not session.is_valid(cookie, now=1000 + 12 * 3600)
+    expires, _, signature = cookie.partition(".")
+    assert not session.is_valid(f"{int(expires) + 3600}.{signature}", now=1000)
+    monkeypatch.setenv("ANJTV_API_KEY", "a-new-key")
+    assert not session.is_valid(cookie, now=1000)
+
+
+@pytest.mark.req("REQ-029")
+def test_only_known_static_files_served(client):
+    assert client.get("/admin/static/admin.js").status_code == 200
+    assert client.get("/admin/static/console.html").status_code == 404

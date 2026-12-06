@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>anjtv admin · Sign in</title>
+  <link rel="stylesheet" href="/admin/static/pure-min.css">
+  <link rel="stylesheet" href="/admin/static/admin.css">
+</head>
+<body>
+  <main class="login">
+    <h1 class="brand">anjtv</h1>
+    <form id="login" class="pure-form pure-form-stacked">
+      <label for="admin-key">Admin key</label>
+      <input id="admin-key" name="admin_key" type="password" autocomplete="current-password" required>
+      <p id="login-error" class="error" role="alert" hidden></p>
+      <button type="submit" class="pure-button pure-button-primary">Sign in</button>
+    </form>
+  </main>
+  <script src="/admin/static/admin.js"></script>
+</body>
+</html>
