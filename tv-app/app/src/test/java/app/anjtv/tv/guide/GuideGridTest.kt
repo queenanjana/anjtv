@@ -87,4 +87,37 @@ class GuideGridTest {
         assertEquals(grid.windowStart, cells.first().start)
         assertEquals(grid.windowEnd, cells.last().end)
     }
+
+    @Test
+    fun focusIsNowNextLaterOrPast() {
+        var grid = GuideGrid.openAt(now, channels, 2)
+        assertEquals("now", grid.focusWhen(now))
+        grid = grid.moveTime(+1)
+        assertEquals("next", grid.focusWhen(now))
+        assertEquals("later", grid.moveTime(+1).focusWhen(now))
+        assertEquals("past", GuideGrid.openAt(now, channels, 2).focusWhen(at(45)))
+    }
+
+    @Test
+    fun aRowOffAllDayStillScrollsBothWays() {
+        val offAir = listOf(GuideChannel(4, "Christmas Movies", false, listOf(program("Offair", -60, 24 * 60 + 60))))
+        var grid = GuideGrid.openAt(now, offAir, 4)
+        repeat(60) { grid = grid.moveTime(+1) }
+        assertEquals(grid.limit, grid.windowEnd)
+        assertEquals("Offair", grid.focused()?.program?.title)
+        repeat(60) { grid = grid.moveTime(-1) }
+        assertEquals(origin, grid.windowStart)
+    }
+
+    @Test
+    fun aMovieRunningPastTheWindowScrollsBeforeTheNextProgram() {
+        val movie = listOf(GuideChannel(4, "Movies", true,
+            listOf(program("Movie", 0, 240), program("Next", 240, 330))))
+        var grid = GuideGrid.openAt(now, movie, 4).moveTime(+1)
+        assertEquals(at(30), grid.windowStart)
+        assertEquals("Movie", grid.focused()?.program?.title)
+        repeat(2) { grid = grid.moveTime(+1) }
+        assertEquals("Next", grid.focused()?.program?.title)
+        assertEquals(at(90), grid.windowStart)
+    }
 }

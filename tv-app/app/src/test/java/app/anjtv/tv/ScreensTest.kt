@@ -9,8 +9,9 @@ class ScreensTest {
     @Test
     fun screenTagsMatchTheAcceptanceDriver() {
         assertEquals(
-            listOf("Setup", "LiveTv", "NoSignal", "ChannelBanner", "Guide"),
-            listOf(Screens.SETUP, Screens.LIVE_TV, Screens.NO_SIGNAL, Screens.CHANNEL_BANNER, Screens.GUIDE),
+            listOf("Setup", "LiveTv", "NoSignal", "ChannelBanner", "Guide", "ProgramDetails"),
+            listOf(Screens.SETUP, Screens.LIVE_TV, Screens.NO_SIGNAL, Screens.CHANNEL_BANNER, Screens.GUIDE,
+                Screens.PROGRAM_DETAILS),
         )
     }
 }

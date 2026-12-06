@@ -2,6 +2,7 @@ package app.anjtv.tv
 
 import android.content.pm.ApplicationInfo
 import android.os.Bundle
+import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.lifecycle.lifecycleScope
@@ -19,6 +20,15 @@ class MainActivity : ComponentActivity() {
         controller = AppController(applicationContext, Settings(applicationContext), lifecycleScope)
         setContent { AnjtvApp(controller) }
         controller.start()
+    }
+
+    /**
+     * The remote's Guide key (REQ-019), when it reaches the activity without a Compose handler taking
+     * it (some Google TV builds deliver KEYCODE_GUIDE that way). Menu and OK open the Guide too.
+     */
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        if (keyCode == KeyEvent.KEYCODE_GUIDE && controller.toggleGuide()) return true
+        return super.onKeyDown(keyCode, event)
     }
 
     override fun onDestroy() {

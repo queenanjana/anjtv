@@ -61,7 +61,9 @@ fun LiveTvScreen(live: LiveTvController) {
                 modifier = Modifier.align(Alignment.TopEnd).padding(48.dp))
         }
     }
-    BackHandler(enabled = live.guide.isOpen) { live.closeGuide() }
+    BackHandler(enabled = live.guide.isOpen) {
+        if (live.guide.details != null) live.guide.closeDetails() else live.closeGuide()
+    }
     LaunchedEffect(Unit) { focus.requestFocus() }
 }
 
@@ -76,9 +78,19 @@ private val SELECT_KEYS = listOf(Key.DirectionCenter, Key.Enter, Key.NumPadEnter
 private fun handleKey(live: LiveTvController, key: Key): Boolean =
     if (live.guide.isOpen) handleGuideKey(live, key) else handleLiveKey(live, key)
 
-/** In the Guide: arrows move, Guide/Menu close it (Back too, through the BackHandler). */
+/** In the Guide: arrows move, OK selects, Guide/Menu close it (Back too, through the BackHandler). */
 private fun handleGuideKey(live: LiveTvController, key: Key): Boolean {
+    if (live.guide.details != null) {
+        when (key) {
+            in SELECT_KEYS -> live.guide.closeDetails()
+            in GUIDE_KEYS -> live.closeGuide()
+            Key.Back -> return false // the BackHandler closes the details
+            else -> Unit // the grid stays put while details show
+        }
+        return true
+    }
     when (key) {
+        in SELECT_KEYS -> live.selectInGuide()
         Key.DirectionUp -> live.guide.moveRow(-1)
         Key.DirectionDown -> live.guide.moveRow(+1)
         Key.DirectionLeft -> live.guide.moveTime(-1)

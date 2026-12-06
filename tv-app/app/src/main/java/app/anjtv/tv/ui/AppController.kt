@@ -87,6 +87,13 @@ class AppController(
         show(Screen.Setup(settings.backendUrl() ?: ""))
     }
 
+    /** The Guide key: opens or closes the Guide on live TV (REQ-019); true when it was handled. */
+    fun toggleGuide(): Boolean {
+        val live = (screen as? Screen.LiveTv)?.live ?: return false
+        if (live.guide.isOpen) live.closeGuide() else live.openGuide()
+        return true
+    }
+
     fun release() {
         live?.release()
     }

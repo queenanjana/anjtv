@@ -64,6 +64,13 @@ class LiveTvController(
         DebugState["screen"] = if (failed) "NoSignal" else "LiveTv"
     }
 
+    /** OK in the Guide (REQ-019): tune a program on now; a future one shows its details. */
+    fun selectInGuide() {
+        val number = guide.select() ?: return
+        closeGuide()
+        tune(number)
+    }
+
     val player = LivePlayer(context, client,
         onSegment = ::onSegment,
         onRunningLow = { scope.launch { topUp() } },
