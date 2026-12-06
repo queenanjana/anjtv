@@ -32,14 +32,15 @@ for these steps; [local-dev-mac.md](dev/local-dev-mac.md) explains the Mac setup
   never committed):
   ```
   ACCEPTANCE_BASE_URL=http://127.0.0.1:4242
-  ACCEPTANCE_CLI=limactl shell anjtv-host sudo incus exec anjtv -- runuser -u anjtv --
+  ACCEPTANCE_CLI="limactl shell anjtv-host sudo incus exec anjtv -- runuser -u anjtv --"
   ACCEPTANCE_CONFIG_DIR=/var/tmp/anjtv-acceptance
   ACCEPTANCE_MEDIA_DIR=/var/tmp/anjtv-acceptance/media
   ACCEPTANCE_ADMIN_KEY=            # ANJTV_API_KEY from the container's env file
   ACCEPTANCE_WEBHOOK_SECRET=       # ANJTV_WEBHOOK_SECRET from the container's env file
   ```
-- The schedule tests need channel 2 on air: at least one video in `~/anjtv-media/shows/sitcoms/` (step 1
-  above), then deploy again.
+- The schedule tests need channel 2 on air with episode-length videos (20–29 minutes, so one fills a
+  30-minute slot) in `~/anjtv-media/shows/sitcoms/` (step 1 above), then deploy again. Shorter clips are
+  packed several to a slot, so some start between slot boundaries.
 - Run: `make acceptance TARGET=local` (`TARGET=staging` is the same container for now). Pass pytest
   options through the script, e.g. `scripts/dev/acceptance.sh local -k REQ-002`.
 - Every phase: deploy its branch locally and get a green run before opening the phase PR.

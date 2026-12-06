@@ -61,9 +61,14 @@ def test_req003_secrets_never_printed(cli):
 def test_req003_repo_has_no_secrets_and_documents_them(cli):
     """[REQ-003][SPEC-001] Tracked files hold no secrets; .env.example lists every variable, empty."""
     # A deployed release is a `git archive` of the repo, so it holds exactly the tracked files.
-    leaked = cli("grep", "-rnE", "--exclude-dir=.venv", "--exclude-dir=*.egg-info",
-                 r"X-Plex-Token=[A-Za-z0-9_-]{10,}|\"api_key\"\s*:\s*\"[^\"]+\"", "/opt/anjtv/current/")
-    assert leaked.stdout == ""
+    # The deployed secret values are matched inside the host, so they never reach this process.
+    names = "|".join(SECRETS)
+    assert cli("grep", "-qE", f"^ANJTV_API_KEY=.", ENV_FILE).returncode == 0
+    leaked = cli("sh", "-c", f"grep -E '^({names})=.' {ENV_FILE} | cut -d= -f2- | "
+                 "grep -rlF -f - --exclude-dir=.venv --exclude-dir='*.egg-info' /opt/anjtv/current/")
+    assert leaked.stdout == "", f"secret values found in: {leaked.stdout.split()}"
+    tokens = cli("grep", "-rlE", "--exclude-dir=.venv", r"X-Plex-Token=[A-Za-z0-9_-]{10,}", "/opt/anjtv/current/")
+    assert tokens.stdout == ""
     example = cli("cat", "/opt/anjtv/current/.env.example").stdout
     for name in SECRETS:
         assert f"\n{name}=\n" in "\n" + example + "\n"
