@@ -672,10 +672,10 @@ The tested commands are in [`docs/deployment.md`](../deployment.md) (UC-030-T05)
 | PHASE-01 | UC-030 | T03 | #18 | Released |
 | PHASE-01 | UC-030 | T04 | #19 | Released |
 | PHASE-01 | UC-030 | T05 | #20 | Released |
-| PHASE-02 | UC-007 | T01 | | Blocked |
-| PHASE-02 | UC-008 | T01 | | Blocked |
-| PHASE-02 | UC-008 | T02 | | Blocked |
-| PHASE-02 | UC-009 | T01 | | Blocked |
+| PHASE-02 | UC-007 | T01 | #34 | In review |
+| PHASE-02 | UC-008 | T01 | | Not started |
+| PHASE-02 | UC-008 | T02 | | Not started |
+| PHASE-02 | UC-009 | T01 | | Not started |
 | PHASE-03 | UC-010 | T01 | #30 | Released |
 | PHASE-03 | UC-010 | T02 | #31 | Released |
 | PHASE-03 | UC-010 | T03 | #38 | Released |
