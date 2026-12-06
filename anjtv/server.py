@@ -15,11 +15,13 @@ REQUIRED = ("ANJTV_API_KEY",)
 
 def _serve(args: argparse.Namespace) -> int:
     settings.require(*REQUIRED)
-    from anjtv import db, fs42_bridge
+    from anjtv import db, fs42_bridge, listen
 
+    listen.bind_addresses()  # fail before FS42 starts if the setting is invalid
     db.migrate()
     fs42_bridge.install()
     sys.path.insert(0, ".")
+    listen.install()
     import station_42  # FS42's entry script, at the release root
 
     sys.argv = [sys.argv[0], "--server"]
