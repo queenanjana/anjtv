@@ -16,7 +16,7 @@ def _tables(path):
 @pytest.mark.req("REQ-025")
 def test_migrate_creates_anjtv_tables_once(tmp_path):
     path = tmp_path / "sub" / "anjtv.db"
-    assert db.migrate(path) == [1]
+    assert db.migrate(path) == [version for version, _, _ in db._migrations()]
     assert TABLES <= _tables(path)
     assert db.migrate(path) == []
 
@@ -33,13 +33,13 @@ def test_migrations_keep_existing_fs42_tables(tmp_path):
 @pytest.mark.req("REQ-025")
 def test_failed_migration_is_rolled_back(tmp_path, monkeypatch):
     path = tmp_path / "anjtv.db"
-    db.migrate(path)
-    monkeypatch.setattr(db, "_migrations", lambda: [(1, "initial", ""), (2, "bad", "CREATE TABLE t (x); BROKEN;")])
+    applied = db.migrate(path)
+    monkeypatch.setattr(db, "_migrations", lambda: [(1, "initial", ""), (999, "bad", "CREATE TABLE t (x); BROKEN;")])
     with pytest.raises(sqlite3.Error):
         db.migrate(path)
     assert "t" not in _tables(path)
     with sqlite3.connect(path) as connection:
-        assert [r[0] for r in connection.execute("SELECT version FROM anjtv_schema_migrations")] == [1]
+        assert [r[0] for r in connection.execute("SELECT version FROM anjtv_schema_migrations")] == applied
 
 
 @pytest.mark.req("REQ-025")

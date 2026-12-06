@@ -1,0 +1,106 @@
+"""`/v1/device-pairings`: TVs request a code, the admin approves it, the TV collects its token (REQ-021)."""
+from __future__ import annotations
+
+import threading
+import time
+from collections import defaultdict, deque
+
+from fastapi import APIRouter, Depends, Request, Response
+from pydantic import BaseModel, Field
+
+from anjtv import db
+from anjtv.access import pairings
+from anjtv.api.auth import require_admin_key
+from anjtv.api.problems import ProblemError
+
+REQUESTS_PER_MINUTE = 10
+
+router = APIRouter(prefix="/v1/device-pairings")
+
+
+class RateLimiter:
+    """Sliding one-minute window per source address."""
+
+    def __init__(self, limit: int, window_s: float = 60.0):
+        self.limit, self.window_s = limit, window_s
+        self._hits: dict[str, deque[float]] = defaultdict(deque)
+        self._lock = threading.Lock()
+
+    def allow(self, key: str, now: float | None = None) -> bool:
+        now = time.monotonic() if now is None else now
+        with self._lock:
+            hits = self._hits[key]
+            while hits and now - hits[0] >= self.window_s:
+                hits.popleft()
+            if len(hits) >= self.limit:
+                return False
+            hits.append(now)
+            return True
+
+
+limiter = RateLimiter(REQUESTS_PER_MINUTE)
+
+
+class Approval(BaseModel):
+    device_name: str = Field(min_length=1, max_length=80)
+
+
+def _address(request: Request) -> str:
+    return request.client.host if request.client else "unknown"
+
+
+def _summary(row) -> dict:
+    return {"pairing_id": row["pairing_id"], "pairing_code": row["code"], "status": row["status"],
+            "created_at": row["created_at"], "expires_at": row["expires_at"]}
+
+
+def _raise(exc: pairings.PairingError) -> None:
+    raise ProblemError(exc.status, exc.title, exc.detail) from exc
+
+
+@router.post("", status_code=201)
+def start_pairing(request: Request) -> dict:
+    address = _address(request)
+    if not limiter.allow(address):
+        raise ProblemError(429, "Too many requests", f"at most {REQUESTS_PER_MINUTE} pairing requests a minute",
+                           headers={"Retry-After": "60"})
+    try:
+        with db.transaction() as connection:
+            row = pairings.start(connection, address)
+    except pairings.PairingError as exc:
+        _raise(exc)
+    return _summary(row)
+
+
+@router.get("", dependencies=[Depends(require_admin_key)])
+def list_pairings(pairing_code: str | None = None) -> dict:
+    with db.transaction() as connection:
+        rows = pairings.list_open(connection, pairing_code)
+    return {"pairings": [_summary(row) for row in rows]}
+
+
+@router.get("/{pairing_id}")
+def get_pairing(pairing_id: str, response: Response) -> dict:
+    """Polled by the TV. Holds the device token the first time it is read after approval."""
+    response.headers["Cache-Control"] = "no-store"
+    with db.transaction() as connection:
+        claim = pairings.claim(connection, pairing_id)
+        row = pairings.get(connection, pairing_id)
+    if row is None:
+        raise ProblemError(404, "Unknown pairing", "no pairing with that id")
+    body = _summary(row)
+    if claim is not None:
+        body["device_id"] = claim.device_id
+        if claim.device_token:
+            body["device_token"] = claim.device_token
+    return body
+
+
+@router.post("/{pairing_id}/approval", status_code=201, dependencies=[Depends(require_admin_key)])
+def approve_pairing(pairing_id: str, approval: Approval) -> dict:
+    try:
+        with db.transaction() as connection:
+            device_id = pairings.approve(connection, pairing_id, approval.device_name.strip())
+    except pairings.PairingError as exc:
+        _raise(exc)
+    return {"device_id": device_id, "device_name": approval.device_name.strip()}

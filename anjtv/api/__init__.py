@@ -8,9 +8,10 @@ from __future__ import annotations
 
 from fastapi import FastAPI
 
-from anjtv.api import problems
+from anjtv.api import device_pairings, problems
 
-ROUTERS: list = []  # each module exposes `router`; add new ones here
+# each module exposes `router`; add new ones here
+ROUTERS: list = [device_pairings.router]
 
 ANJTV_PREFIXES = ("/v1/", "/admin")
 
