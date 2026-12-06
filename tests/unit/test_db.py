@@ -33,7 +33,8 @@ def test_migrations_keep_existing_fs42_tables(tmp_path):
 @pytest.mark.req("REQ-025")
 def test_failed_migration_is_rolled_back(tmp_path, monkeypatch):
     path = tmp_path / "anjtv.db"
-    applied = db.migrate(path)
+    db.migrate(path)
+    applied = [version for version, _, _ in db._migrations()]
     monkeypatch.setattr(db, "_migrations", lambda: [(1, "initial", ""), (999, "bad", "CREATE TABLE t (x); BROKEN;")])
     with pytest.raises(sqlite3.Error):
         db.migrate(path)

@@ -3,7 +3,7 @@ import requests
 
 import pytest
 
-pytestmark = [pytest.mark.spec("SPEC-001"), pytest.mark.pending]
+pytestmark = [pytest.mark.spec("SPEC-001")]
 
 CLIENT_ENDPOINTS = [("GET", "/v1/channels"), ("GET", "/v1/guide"),
                     ("GET", "/v1/channels/2/now-playing"), ("GET", "/v1/media/x")]
@@ -16,6 +16,7 @@ def _is_problem(response, status):
             and response.headers["Content-Type"].startswith("application/problem+json"))
 
 
+@pytest.mark.pending  # needs device tokens and admin API (PHASE-04)
 @pytest.mark.req("REQ-004")
 @pytest.mark.parametrize("method, path", CLIENT_ENDPOINTS)
 def test_req004_client_endpoints_need_device_token(base_url, method, path):
@@ -25,6 +26,7 @@ def test_req004_client_endpoints_need_device_token(base_url, method, path):
         assert _is_problem(response, 401)
 
 
+@pytest.mark.pending  # needs device tokens and admin API (PHASE-04)
 @pytest.mark.req("REQ-004")
 @pytest.mark.parametrize("method, path", ADMIN_ENDPOINTS)
 def test_req004_admin_endpoints_need_admin_key(api, anon, admin, method, path):
@@ -44,6 +46,7 @@ def test_req004_webhook_uses_its_own_secret(base_url, webhook_secret):
     assert good.status_code == 204
 
 
+@pytest.mark.pending  # needs device tokens and admin API (PHASE-04)
 @pytest.mark.req("REQ-004")
 def test_req004_tokens_stored_hashed(cli):
     """[REQ-004][SPEC-001] The database holds token hashes, never the test device's token."""

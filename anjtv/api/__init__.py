@@ -8,10 +8,10 @@ from __future__ import annotations
 
 from fastapi import FastAPI
 
-from anjtv.api import device_pairings, problems
+from anjtv.api import device_pairings, plex_webhooks, problems, sync_runs
 
 # each module exposes `router`; add new ones here
-ROUTERS: list = [device_pairings.router]
+ROUTERS: list = [plex_webhooks.router, sync_runs.router, device_pairings.router]
 
 # trailing slashes, so look-alikes such as /admin.html or /v1x stay behind FS42's auth
 ANJTV_PREFIXES = ("/v1/", "/admin/")

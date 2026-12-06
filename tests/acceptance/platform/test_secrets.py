@@ -7,7 +7,6 @@ SECRETS = ("ANJTV_PLEX_URL", "ANJTV_PLEX_TOKEN", "ANJTV_API_KEY", "ANJTV_WEBHOOK
 ENV_FILE = "/etc/anjtv/anjtv.env"
 
 
-@pytest.mark.pending  # needs anjtv-sync (PHASE-03)
 @pytest.mark.req("REQ-003")
 @pytest.mark.parametrize("missing", ["ANJTV_PLEX_TOKEN", "ANJTV_PLEX_URL"])
 def test_req003_missing_variable_named(cli, missing):
@@ -34,7 +33,6 @@ def test_req003_service_loads_env_file_as_anjtv_user(cli):
     assert "User=anjtv" in unit
 
 
-@pytest.mark.pending  # needs anjtv-sync (PHASE-03)
 @pytest.mark.req("REQ-003")
 def test_req003_cli_env_file_option(cli, scratch_dir):
     """[REQ-003][SPEC-001] --env-file loads another file instead of the default."""
@@ -45,7 +43,6 @@ def test_req003_cli_env_file_option(cli, scratch_dir):
     assert "ANJTV_PLEX_TOKEN" in result.stderr
 
 
-@pytest.mark.pending  # needs anjtv-sync (PHASE-03)
 @pytest.mark.req("REQ-003")
 def test_req003_secrets_never_printed(cli):
     """[REQ-003][SPEC-001] Secret values never appear in output, even on failure."""

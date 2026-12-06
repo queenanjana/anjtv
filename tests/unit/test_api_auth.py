@@ -1,4 +1,6 @@
 """[REQ-004] /v1 authentication: device tokens (hashed), admin key, problem details."""
+import sqlite3
+
 import pytest
 from fastapi import APIRouter, Depends, FastAPI
 from fastapi.testclient import TestClient
@@ -102,3 +104,24 @@ def test_v1_and_admin_exempt_from_fs42_auth(client):
     assert fs42_auth.is_public("/admin")
     for path in ("/stations", "/admin.html", "/administration", "/v1"):
         assert not fs42_auth.is_public(path), path
+
+
+@pytest.mark.req("REQ-004")
+def test_device_lookup_closes_its_connection(client, monkeypatch):
+    from anjtv import db
+
+    opened = []
+
+    def tracking_connect(path=None):
+        # check_same_thread=False: the route runs in TestClient's worker thread
+        connection = sqlite3.connect(path or db.db_path(), check_same_thread=False)
+        connection.row_factory = sqlite3.Row
+        opened.append(connection)
+        return connection
+
+    monkeypatch.setattr(db, "connect", tracking_connect)
+    client.get("/v1/client", headers={"Authorization": "Bearer nope"})
+    assert opened
+    for connection in opened:
+        with pytest.raises(sqlite3.ProgrammingError):  # closed
+            connection.execute("SELECT 1")
