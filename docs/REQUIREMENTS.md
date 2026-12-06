@@ -1,6 +1,6 @@
 # Requirements: anjtv
 
-- Last updated: 2026-12-06T16:48:23.000Z
+- Last updated: 2026-12-07T18:20:00.000Z
 
 What the application does now. Every functionality or behaviour change updates this file in the same change.
 See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
@@ -245,7 +245,7 @@ See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
   - WHEN deployed with Tailscale THE SYSTEM SHALL be tagged `tag:anjtv-server` and documented ACLs SHALL allow only `tag:anjtv-client` devices and named friends' devices to reach it, on its service port only.
   - WHEN reached over the tailnet THE SYSTEM SHALL be served over HTTPS via `tailscale serve` (valid `*.ts.net` certificate).
 - Specs: [SPEC-001](specs/SPEC-001-plex-channels-guide-google-tv.md)
-- Tests: `tests/acceptance/access/test_network_exposure.py` (acceptance, pending)
+- Tests: `tests/acceptance/access/test_network_exposure.py` (acceptance), `tests/unit/test_listen.py`, `tests/unit/test_device_management.py` (unit)
 - Interfaces: `file:/etc/anjtv/anjtv.env` · `cli:station_42`
 
 ### REQ-024: Optional mutual TLS for self-built boxes
@@ -316,6 +316,7 @@ See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
 
 ## Changelog
 <!-- Newest first. ISO 8601 UTC. One line per change: what changed and why. -->
+- 2026-12-07T18:20:00.000Z: No requirement change. SPEC-001-PHASE-07 implements REQ-023 (criteria 2–3: `scripts/tailnet.sh`, ACL policy in `deploy/tailscale/`) and REQ-024 (`anjtv-device-cert`, mTLS listener); their acceptance tests are enabled.
 - 2026-12-06T16:48:23.000Z: REQ-029 interfaces gain `GET /v1/sync-runs` (recent syncs and rebuilds for the console's Sync page, admin key), approved by Anjana in chat (SPEC-001 plan change, PHASE-06); rebuilds started from the console are recorded in `anjtv_sync_runs` with `kind` = `rebuild`.
 - 2026-12-06T11:57:41.380Z: REQ-018 clarified (SPEC-001, owner's decision in chat): the channel banner shows times in the TV's local time zone; the API stays UTC.
 - 2026-12-06T11:50:00.000Z: No requirement change. SPEC-001 spec and plan approval records and the gate approver list now name Anjana by her GitHub noreply address instead of a personal email (repository made public).

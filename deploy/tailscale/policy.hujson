@@ -1,0 +1,30 @@
+// anjtv tailnet access rules (REQ-023). Merge these into your tailnet policy file
+// (Tailscale admin console > Access controls). Reviewed by you before applying: they change who can
+// reach what on your tailnet.
+{
+  "tagOwners": {
+    // You own both tags; only you can tag the server and client devices.
+    "tag:anjtv-server": ["autogroup:admin"],
+    "tag:anjtv-client": ["autogroup:admin"],
+  },
+
+  "grants": [
+    // Replaces the default allow-all grant ({"src": ["*"], "dst": ["*"], "ip": ["*"]}), which would
+    // let every device reach anjtv. Your own devices still reach each other as before; tagged
+    // devices (anjtv's server and clients) aren't in autogroup:member, so this rule skips them.
+    {"src": ["autogroup:member"], "dst": ["autogroup:member"], "ip": ["*"]},
+
+    // Who may watch: tagged TVs and boxes, plus each invited friend by login. HTTPS (443, tailscale
+    // serve) only; 4443 is the optional mTLS listener for self-built boxes (REQ-024).
+    {
+      "src": ["tag:anjtv-client", "friend1@example.com"],
+      "dst": ["tag:anjtv-server"],
+      "ip": ["tcp:443", "tcp:4443"],
+    },
+  ],
+
+  // Checked by Tailscale whenever the policy is saved.
+  "tests": [
+    {"src": "tag:anjtv-client", "accept": ["tag:anjtv-server:443"], "deny": ["tag:anjtv-server:4242", "tag:anjtv-server:22"]},
+  ],
+}

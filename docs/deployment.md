@@ -63,6 +63,31 @@ for these steps; [local-dev-mac.md](dev/local-dev-mac.md) explains the Mac setup
 3. Release: tag the phase's merge commit on `main` (`v0.1.0` for PHASE-01, and so on), then
    `scripts/deploy.sh prod v0.1.0`.
 
+## Remote access over the tailnet
+anjtv is never port-forwarded on the router (REQ-023). Away from home, tagged devices reach it over
+your tailnet with HTTPS from `tailscale serve`.
+1. Once, in the Tailscale admin console: turn on MagicDNS and HTTPS certificates (DNS page), merge
+   [deploy/tailscale/policy.hujson](../deploy/tailscale/policy.hujson) into your access rules
+   (replace `friend1@example.com` with your friends' logins; read its comments first, since it
+   replaces the default allow-all rule), and create a one-off, pre-approved auth key tagged
+   `tag:anjtv-server` (Settings > Keys).
+2. Join the container: `scripts/tailnet.sh local` (or `ANJTV_PROD_SSH=root@<host> scripts/tailnet.sh prod`).
+   It asks for the key (or reads `TS_AUTHKEY`), installs Tailscale, joins as `anjtv-local` (prod:
+   `anjtv`), and serves `https://<name>.<tailnet>.ts.net` to the backend on `127.0.0.1:4242`. Keep
+   `127.0.0.1` in `ANJTV_BIND_ADDRESSES`; the tailnet address doesn't need to be listed. The key isn't stored.
+   Production containers made with `scripts/proxmox/create-lxc.sh` already have `/dev/net/tun`.
+3. Each viewing device: install Tailscale (the Android TV app on a Google TV, `tailscale up
+   --auth-key=<one-off key> --advertise-tags=tag:anjtv-client` on a Linux box), then tag it
+   `tag:anjtv-client` in the admin console. In the anjtv app's Setup screen enter
+   `https://<name>.<tailnet>.ts.net` and pair it as usual. Friends' own devices only need their login
+   listed in the policy.
+4. Your own untagged devices (laptop, phone) can't reach anjtv over the tailnet with these rules; use
+   it on the LAN, or add your login to the policy's `src` (the untagged-peer acceptance test then has
+   to run from another untagged device).
+- Acceptance tests: the tailnet tests read the name with `tailscale status`. The untagged-peer test
+  runs only where you add `ACCEPTANCE_UNTAGGED_RUNNER=1` to `~/.config/anjtv/acceptance-local.env`,
+  meaning the Mac running the tests is on the tailnet, untagged and not listed in the policy.
+
 ## Self-built boxes: client certificates (optional mTLS)
 - A Linux box can be made to need a client certificate as well as its device token (REQ-024). Set in
   `/etc/anjtv/anjtv.env`, then deploy again (or restart `anjtv`):
@@ -75,7 +100,6 @@ for these steps; [local-dev-mac.md](dev/local-dev-mac.md) explains the Mac setup
 - Revoke: `anjtv-device-cert revoke <device_name>`. The listener refuses that certificate from the
   next connection; no restart is needed.
 - Local container: deploys turn it on at `https://127.0.0.1:4443` while those two settings are empty.
-
 ## Commercials
 - Put videos in subfolders of `ANJTV_COMMERCIALS_DIR` (one subfolder per type, e.g. `80s/`, `toys/`,
   `christmas/`). Which types each channel uses is set per channel; see the comments at the top of
