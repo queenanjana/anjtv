@@ -11,6 +11,7 @@ import app.anjtv.tv.data.Program
 import app.anjtv.tv.data.Segment
 import app.anjtv.tv.data.ServerClock
 import app.anjtv.tv.data.isUnauthorized
+import app.anjtv.tv.guide.GuideController
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -50,6 +51,25 @@ class LiveTvController(
     private var debugJob: Job? = null
     private var watchJob: Job? = null
     private var preferred: Int? = null
+
+    /** The Guide (REQ-019), drawn over live TV while open. */
+    val guide = GuideController(api, scope, clock, onUnauthorized)
+
+    fun now() = clock.now()
+
+    fun openGuide() = guide.open(channel?.number)
+
+    fun closeGuide() {
+        guide.close()
+        DebugState["screen"] = if (failed) "NoSignal" else "LiveTv"
+    }
+
+    /** OK in the Guide (REQ-019): tune a program on now; a future one shows its details. */
+    fun selectInGuide() {
+        val number = guide.select() ?: return
+        closeGuide()
+        tune(number)
+    }
 
     val player = LivePlayer(context, client,
         onSegment = ::onSegment,
