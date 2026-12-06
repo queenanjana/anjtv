@@ -1,12 +1,12 @@
 # SPEC-001 Implementation Plan: Plex-fed channels, commercials, Guide API and Google TV app
 
 - Spec: [SPEC-001](../specs/SPEC-001-plex-channels-guide-google-tv.md)
-- Status: In Review
+- Status: Approved
 - Author: Claude (for Anjana)
 - Created: 2026-12-06T08:05:00.000Z
 - PR: #2
-- Approved by:
-- Approved at:
+- Approved by: anjana.rajan@gmail.com (chat)
+- Approved at: 2026-12-06T08:34:12.000Z
 
 <!-- Status: Draft → In Review → Approved → Implemented (or Superseded).
      Same approval as a spec. See .claude/rules/dev-standards/implementation-plans.md. -->
