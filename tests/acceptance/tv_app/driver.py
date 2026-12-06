@@ -10,6 +10,9 @@ Settings (env):
   ACCEPTANCE_TV_BACKEND_URL   backend address as the TV reaches it (default ACCEPTANCE_BASE_URL;
                               the Android emulator reaches the Mac's localhost as 10.0.2.2)
   ACCEPTANCE_ADB              adb command (default: adb)
+  ACCEPTANCE_SERVICE_CLI      command prefix that runs a root command on the backend host, used to
+                              stop and start anjtv.service (default ACCEPTANCE_CLI, which usually
+                              runs as the anjtv user and then can't)
 """
 from __future__ import annotations
 
@@ -145,8 +148,17 @@ class TvDriver:
         return self._shell("run-as", PACKAGE, "sh", "-c", "find . -type f -exec cat {} + 2>/dev/null")
 
     # --- backend outages (REQ-020) ------------------------------------------------------
+    def _service(self, action: str) -> None:
+        prefix = os.environ.get("ACCEPTANCE_SERVICE_CLI")
+        command = ("systemctl", action, "anjtv")
+        if prefix:
+            result = subprocess.run(shlex.split(prefix) + list(command), capture_output=True, text=True, timeout=120)
+        else:
+            result = self._backend_cli(*command)
+        assert result.returncode == 0, f"systemctl {action} anjtv failed: {result.stderr}"
+
     def block_backend(self) -> None:
-        self._backend_cli("systemctl", "stop", "anjtv")
+        self._service("stop")
 
     def unblock_backend(self) -> None:
-        self._backend_cli("systemctl", "start", "anjtv")
+        self._service("start")
