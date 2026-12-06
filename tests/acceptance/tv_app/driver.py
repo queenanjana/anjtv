@@ -1,5 +1,7 @@
 """Drives the anjtv Google TV app over adb for the tv_app acceptance tests (REQ-016 to REQ-020).
 
+The Guide (REQ-019) reports its grid as `anjtv.guide_*` lines.
+
 Black box: the driver only sends key presses and reads what the app reports. The debug APK
 prints its state for `adb shell dumpsys activity` (`anjtv.<key>=<value>` lines): the screen
 showing, the tuned channel, the playing media and position, and the banner. UI Automator dumps
@@ -21,6 +23,7 @@ import shlex
 import subprocess
 import time
 from collections.abc import Callable
+from dataclasses import dataclass
 
 PACKAGE = "app.anjtv.tv"
 ACTIVITY = f"{PACKAGE}/.MainActivity"
@@ -28,6 +31,16 @@ CLEAR_FIELD_KEYS = 120  # longer than any backend address
 STATE_PREFIX = "anjtv."
 POLL_S = 0.5
 TUNE_TIMEOUT_S = 8
+
+
+@dataclass(frozen=True)
+class GuideGridState:
+    """The Guide grid as the app reports it (REQ-019)."""
+    row_channels: list[int]
+    column_minutes: int
+    visible_hours: int
+    has_now_marker: bool
+    hours_ahead_of_now: float
 
 
 class TvDriver:
@@ -121,6 +134,18 @@ class TvDriver:
 
     def wait_for_screen(self, name: str, timeout_s: float) -> bool:
         return self._wait_until(lambda s: s.get("screen") == name, timeout_s) is not None
+
+    def guide_grid(self, timeout_s: float = 15) -> GuideGridState:
+        """The open Guide's grid, once it has loaded."""
+        current = self._wait_until(lambda s: s.get("screen") == "Guide" and bool(s.get("guide_rows")), timeout_s)
+        assert current, f"the guide did not open: {self._shown()}"
+        return GuideGridState(
+            row_channels=[int(n) for n in current["guide_rows"].split(",")],
+            column_minutes=int(current["guide_column_minutes"]),
+            visible_hours=int(current["guide_visible_hours"]),
+            has_now_marker=current["guide_now_marker"] == "true",
+            hours_ahead_of_now=float(current["guide_hours_ahead"]),
+        )
 
     def read_pairing_code(self) -> str:
         current = self._wait_until(lambda s: bool(s.get("pairing_code")), 20)

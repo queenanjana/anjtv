@@ -1,8 +1,10 @@
 """[REQ-019][SPEC-001] Navigable Guide."""
 import pytest
 
-pytestmark = [pytest.mark.spec("SPEC-001"), pytest.mark.pending]
+pytestmark = [pytest.mark.spec("SPEC-001")]
 
+# enabled by SPEC-001-UC-023-T02 (24-hour scrolling, selection and details)
+UC_023_T02 = pytest.mark.pending(reason="SPEC-001-UC-023-T02")
 
 
 @pytest.mark.req("REQ-019")
@@ -16,6 +18,7 @@ def test_req019_guide_grid_layout(tv, open_key):
     assert grid.column_minutes == 30 and grid.visible_hours == 3 and grid.has_now_marker
 
 
+@UC_023_T02
 @pytest.mark.req("REQ-019")
 def test_req019_scrolls_24_hours(tv):
     """[REQ-019][SPEC-001] Guide scrolls up to 24 hours ahead."""
@@ -25,6 +28,7 @@ def test_req019_scrolls_24_hours(tv):
     assert 21 <= tv.guide_grid().hours_ahead_of_now <= 24
 
 
+@UC_023_T02
 @pytest.mark.req("REQ-019")
 def test_req019_select_now_tunes_future_shows_details(tv):
     """[REQ-019][SPEC-001] Selecting a current program tunes; a future one shows details."""
