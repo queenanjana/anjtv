@@ -8,9 +8,9 @@ from __future__ import annotations
 
 from fastapi import FastAPI
 
-from anjtv.api import plex_webhooks, problems
+from anjtv.api import plex_webhooks, problems, sync_runs
 
-ROUTERS: list = [plex_webhooks.router]  # each module exposes `router`; add new ones here
+ROUTERS: list = [plex_webhooks.router, sync_runs.router]  # each module exposes `router`; add new ones here
 
 ANJTV_PREFIXES = ("/v1/", "/admin")
 

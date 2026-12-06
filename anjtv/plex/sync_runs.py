@@ -1,0 +1,42 @@
+"""Sync history in `anjtv_sync_runs` and the nightly schedule (REQ-006).
+
+`anjtv-sync.timer` runs the nightly sync at NIGHTLY (UTC); keep the two in step.
+"""
+from __future__ import annotations
+
+import json
+import sqlite3
+from datetime import datetime, time, timedelta, timezone
+from typing import Any
+
+from anjtv.timeutil import utc_now, utc_stamp
+
+NIGHTLY = time(3, 30, tzinfo=timezone.utc)
+
+
+def start(connection: sqlite3.Connection, trigger: str) -> int:
+    with connection:
+        cursor = connection.execute("INSERT INTO anjtv_sync_runs (trigger, started_at, status) VALUES (?, ?, 'running')",
+                                    (trigger, utc_stamp(utc_now())))
+    return cursor.lastrowid
+
+
+def finish(connection: sqlite3.Connection, run_id: int, status: str, summary: dict[str, Any]) -> None:
+    with connection:
+        connection.execute("UPDATE anjtv_sync_runs SET finished_at = ?, status = ?, summary = ? WHERE sync_run_id = ?",
+                           (utc_stamp(utc_now()), status, json.dumps(summary), run_id))
+
+
+def next_nightly(now: datetime | None = None) -> datetime:
+    now = now or utc_now()
+    today = datetime.combine(now.date(), NIGHTLY)
+    return today if today > now else today + timedelta(days=1)
+
+
+def latest(connection: sqlite3.Connection, now: datetime | None = None) -> dict[str, Any]:
+    """The last run (all None before the first), the total run count and the next nightly run."""
+    row = connection.execute("SELECT sync_run_id, trigger, started_at, finished_at, status FROM anjtv_sync_runs "
+                             "ORDER BY sync_run_id DESC LIMIT 1").fetchone()
+    count = connection.execute("SELECT COUNT(*) FROM anjtv_sync_runs").fetchone()[0]
+    last = dict(row) if row else dict.fromkeys(("sync_run_id", "trigger", "started_at", "finished_at", "status"))
+    return {**last, "run_count": count, "next_scheduled_at": utc_stamp(next_nightly(now))}

@@ -60,6 +60,10 @@ ln -sfn "$release" /opt/anjtv/current
 if [[ $target == local ]]; then bash "$release/scripts/dev/fake-plex.sh" "$release"; fi
 echo "==> Building channels"
 anjtv-build || echo "deploy: anjtv-build failed; see above (the backend still starts)" >&2
+if grep -q '^ANJTV_PLEX_URL=.' /etc/anjtv/anjtv.env; then
+  echo "==> Syncing from Plex"
+  anjtv-sync || echo "deploy: anjtv-sync failed; see above (the backend still starts)" >&2
+fi
 systemctl restart anjtv.service
 for _ in $(seq 1 60); do
   if curl -fsS -o /dev/null http://127.0.0.1:4242/login; then echo "==> anjtv is up ($sha)"; exit 0; fi
