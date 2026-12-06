@@ -64,7 +64,7 @@ def _matches(name: str, include: tuple[str, ...], exclude: tuple[str, ...]) -> b
     return not any(fnmatch.fnmatch(lowered, p.lower()) for p in exclude)
 
 
-def _videos(folder: Path) -> list[Path]:
+def find_videos(folder: Path) -> list[Path]:
     found = []
     for root, dirs, files in os.walk(folder, followlinks=True):
         dirs[:] = sorted(d for d in dirs if not d.startswith("."))
@@ -83,7 +83,7 @@ def select_files(channel: Channel, allowed: list[Path], result: CatalogResult) -
         elif not folder.is_dir() or not os.access(folder, os.R_OK | os.X_OK):
             result.problems.append(f"media folder {folder} is missing or not readable")
         else:
-            selected += [f for f in _videos(folder)
+            selected += [f for f in find_videos(folder)
                          if _matches(f.stem, channel.title_patterns, channel.exclude_title_patterns)]
     return selected
 

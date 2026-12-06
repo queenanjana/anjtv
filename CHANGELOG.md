@@ -2,6 +2,14 @@
 
 Newest first. One entry per released phase.
 
+## SPEC-001-PHASE-02: Commercials by folder (2026-12-06)
+- Each subfolder of `ANJTV_COMMERCIALS_DIR` is a commercial type; added or removed files apply at the next build, with no config change.
+- Per channel: `commercials` unset (every type), a list of types, a table of type = weight, or `false` (commercial-free). Unknown types fail validation and list the available ones. How-to at the top of `config/anjtv.example.toml`.
+- Breaks are all commercials, weighted by type; with no commercial files, breaks use static filler and the build warns once per channel.
+- No dead air: what's left of a slot after the last clip that fits plays static (`runtime/static_long.mp4`, made by `install.sh`).
+- `anjtv-build --report [--json]`: files per type, and per channel commercial plays by type and dead air seconds.
+- Verified on the local LXC: `make acceptance TARGET=local` passes (29 passed, 0 failed; later-phase tests pending).
+
 ## SPEC-001-PHASE-03: Plex-fed channels (2026-12-06)
 - `anjtv-sync` reads every Plex show and movie library and fills channels by rules: library, collection, label, genre, year range, exact titles, title patterns and folders, with `exclude_title_patterns`. Plex paths map to local ones with `ANJTV_PLEX_PATH_MAP`; items outside `ANJTV_MEDIA_DIRS` or unreadable are skipped and reported. `--json` prints the summary.
 - Plex metadata (title, show, season/episode, year, summary, duration, tags) is stored in `anjtv_media_items` and written as Kodi `.nfo` files next to each catalogued item, so FS42 shows it. `anjtv-build` keeps the Plex items between syncs.
