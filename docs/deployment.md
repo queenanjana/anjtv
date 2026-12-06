@@ -63,18 +63,6 @@ for these steps; [local-dev-mac.md](dev/local-dev-mac.md) explains the Mac setup
 3. Release: tag the phase's merge commit on `main` (`v0.1.0` for PHASE-01, and so on), then
    `scripts/deploy.sh prod v0.1.0`.
 
-## Self-built boxes: client certificates (optional mTLS)
-- A Linux box can be made to need a client certificate as well as its device token (REQ-024). Set in
-  `/etc/anjtv/anjtv.env`, then deploy again (or restart `anjtv`):
-  `ANJTV_CLIENT_CA_FILE=/var/lib/anjtv/pki/ca.crt` and `ANJTV_MTLS_ADDRESS=<tailnet IP>:4443`.
-  The CA, its key and the listener's certificate are created in `/var/lib/anjtv/pki/` on first use.
-- Issue: `anjtv-device-cert issue <device_name>` writes `<device_name>.crt`, `.key` and `ca.crt` to
-  `/var/lib/anjtv/pki/issued/<device_name>/` (or `--out DIR`). Copy them to the box (key mode 600) and
-  delete the copies left on the server. The box calls `https://<tailnet IP>:4443/v1/...` with
-  `--cert`, `--key`, `--cacert ca.crt` and its `Authorization: Bearer` device token.
-- Revoke: `anjtv-device-cert revoke <device_name>`. The listener refuses that certificate from the
-  next connection; no restart is needed.
-- Local container: deploys turn it on at `https://127.0.0.1:4443` while those two settings are empty.
 ## Remote access over the tailnet
 anjtv is never port-forwarded on the router (REQ-023). Away from home, tagged devices reach it over
 your tailnet with HTTPS from `tailscale serve`.
@@ -100,6 +88,18 @@ your tailnet with HTTPS from `tailscale serve`.
   runs only where you add `ACCEPTANCE_UNTAGGED_RUNNER=1` to `~/.config/anjtv/acceptance-local.env`,
   meaning the Mac running the tests is on the tailnet, untagged and not listed in the policy.
 
+## Self-built boxes: client certificates (optional mTLS)
+- A Linux box can be made to need a client certificate as well as its device token (REQ-024). Set in
+  `/etc/anjtv/anjtv.env`, then deploy again (or restart `anjtv`):
+  `ANJTV_CLIENT_CA_FILE=/var/lib/anjtv/pki/ca.crt` and `ANJTV_MTLS_ADDRESS=<tailnet IP>:4443`.
+  The CA, its key and the listener's certificate are created in `/var/lib/anjtv/pki/` on first use.
+- Issue: `anjtv-device-cert issue <device_name>` writes `<device_name>.crt`, `.key` and `ca.crt` to
+  `/var/lib/anjtv/pki/issued/<device_name>/` (or `--out DIR`). Copy them to the box (key mode 600) and
+  delete the copies left on the server. The box calls `https://<tailnet IP>:4443/v1/...` with
+  `--cert`, `--key`, `--cacert ca.crt` and its `Authorization: Bearer` device token.
+- Revoke: `anjtv-device-cert revoke <device_name>`. The listener refuses that certificate from the
+  next connection; no restart is needed.
+- Local container: deploys turn it on at `https://127.0.0.1:4443` while those two settings are empty.
 ## Commercials
 - Put videos in subfolders of `ANJTV_COMMERCIALS_DIR` (one subfolder per type, e.g. `80s/`, `toys/`,
   `christmas/`). Which types each channel uses is set per channel; see the comments at the top of
