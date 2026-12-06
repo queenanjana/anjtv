@@ -10,6 +10,7 @@ from anjtv import api, db
 from anjtv.access import pairings
 from anjtv.access.tokens import hash_token
 from anjtv.api import device_pairings
+from anjtv.api.problems import ProblemError
 from anjtv.timeutil import utc_now
 
 ADMIN = {"X-API-Key": "admin-key-for-tests"}
@@ -71,6 +72,9 @@ def test_unknown_or_used_pairing_refused(client):
 def test_device_name_required(client):
     pairing_id = client.post("/v1/device-pairings").json()["pairing_id"]
     assert _approve(client, pairing_id, name="").status_code == 400
+    assert _approve(client, pairing_id, name="   ").status_code == 400
+    approved = _approve(client, pairing_id, name="  Den  ")
+    assert approved.status_code == 201 and approved.json()["device_name"] == "Den"
 
 
 @pytest.mark.req("REQ-021")
@@ -95,6 +99,14 @@ def test_at_most_five_open_pairings(tmp_path):
         with pytest.raises(pairings.PairingError) as refused:
             pairings.start(connection, "10.0.0.9")
     assert refused.value.status == 429
+    assert 0 < refused.value.retry_after_s <= pairings.LIFETIME.total_seconds()
+
+
+@pytest.mark.req("REQ-021")
+def test_too_many_open_pairings_sends_retry_after():
+    with pytest.raises(ProblemError) as raised:
+        device_pairings._raise(pairings.PairingError(429, "Too many open pairings", "full", retry_after_s=42))
+    assert raised.value.headers == {"Retry-After": "42"}
 
 
 @pytest.mark.req("REQ-021")
@@ -119,3 +131,39 @@ def test_code_expires_after_ten_minutes(tmp_path):
         with pytest.raises(pairings.PairingError) as refused:
             pairings.approve(connection, row["pairing_id"], "TV", later)
     assert refused.value.status == 409
+
+
+@pytest.mark.req("REQ-021")
+def test_approval_gives_the_tv_ten_minutes_to_collect(tmp_path):
+    db.migrate(tmp_path / "a.db")
+    now = utc_now()
+    with db.transaction(tmp_path / "a.db") as connection:
+        row = pairings.start(connection, "10.0.0.1", now)
+        pairings.approve(connection, row["pairing_id"], "TV", now + timedelta(minutes=9))
+        claim = pairings.claim(connection, row["pairing_id"], now + timedelta(minutes=18))
+    assert claim is not None and claim.device_token
+
+
+@pytest.mark.req("REQ-021")
+def test_uncollected_approval_expires_and_removes_the_device(tmp_path):
+    db.migrate(tmp_path / "a.db")
+    now = utc_now()
+    with db.transaction(tmp_path / "a.db") as connection:
+        row = pairings.start(connection, "10.0.0.1", now)
+        pairings.approve(connection, row["pairing_id"], "TV", now)
+        assert pairings.claim(connection, row["pairing_id"], now + timedelta(minutes=10)) is None
+        expired = pairings.get(connection, row["pairing_id"])
+        assert expired["status"] == "expired" and expired["device_id"] is None
+        assert connection.execute("SELECT COUNT(*) FROM anjtv_devices").fetchone()[0] == 0
+
+
+@pytest.mark.req("REQ-021")
+def test_expiry_keeps_devices_that_collected_their_token(tmp_path):
+    db.migrate(tmp_path / "a.db")
+    now = utc_now()
+    with db.transaction(tmp_path / "a.db") as connection:
+        row = pairings.start(connection, "10.0.0.1", now)
+        device_id = pairings.approve(connection, row["pairing_id"], "TV", now)
+        assert pairings.claim(connection, row["pairing_id"], now).device_token
+        pairings.list_open(connection, now=now + timedelta(minutes=30))
+        assert connection.execute("SELECT device_id FROM anjtv_devices").fetchone()[0] == device_id

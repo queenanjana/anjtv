@@ -4,9 +4,10 @@ from __future__ import annotations
 import threading
 import time
 from collections import defaultdict, deque
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request, Response
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, StringConstraints
 
 from anjtv import db
 from anjtv.access import pairings
@@ -42,7 +43,8 @@ limiter = RateLimiter(REQUESTS_PER_MINUTE)
 
 
 class Approval(BaseModel):
-    device_name: str = Field(min_length=1, max_length=80)
+    # stripped before the length check, so a name of only spaces is refused
+    device_name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
 
 
 def _address(request: Request) -> str:
@@ -55,7 +57,8 @@ def _summary(row) -> dict:
 
 
 def _raise(exc: pairings.PairingError) -> None:
-    raise ProblemError(exc.status, exc.title, exc.detail) from exc
+    headers = {"Retry-After": str(exc.retry_after_s)} if exc.retry_after_s else None
+    raise ProblemError(exc.status, exc.title, exc.detail, headers=headers) from exc
 
 
 @router.post("", status_code=201)
@@ -100,7 +103,7 @@ def get_pairing(pairing_id: str, response: Response) -> dict:
 def approve_pairing(pairing_id: str, approval: Approval) -> dict:
     try:
         with db.transaction() as connection:
-            device_id = pairings.approve(connection, pairing_id, approval.device_name.strip())
+            device_id = pairings.approve(connection, pairing_id, approval.device_name)
     except pairings.PairingError as exc:
         _raise(exc)
-    return {"device_id": device_id, "device_name": approval.device_name.strip()}
+    return {"device_id": device_id, "device_name": approval.device_name}

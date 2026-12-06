@@ -3,10 +3,13 @@
 A TV asks for a pairing and shows its 6-character code; the admin approves the code with a
 device name. The TV then collects its device token once. The token is generated at that moment
 and only its hash is stored (REQ-004), so no plain token ever reaches the database. Until then
-the new device holds an unusable placeholder hash.
+the new device holds an unusable placeholder hash. Approval gives the TV a fresh 10 minutes to
+collect the token; if it doesn't, the pairing expires and the placeholder device is removed, so
+no device is left that can never sign in.
 """
 from __future__ import annotations
 
+import math
 import secrets
 import sqlite3
 import uuid
@@ -24,9 +27,10 @@ UNCLAIMED = "unclaimed:"  # token_hash prefix of an approved device that hasn't 
 
 
 class PairingError(Exception):
-    def __init__(self, status: int, title: str, detail: str):
+    def __init__(self, status: int, title: str, detail: str, retry_after_s: int | None = None):
         super().__init__(detail)
         self.status, self.title, self.detail = status, title, detail
+        self.retry_after_s = retry_after_s
 
 
 @dataclass(frozen=True)
@@ -36,8 +40,21 @@ class Claim:
 
 
 def _expire(connection: sqlite3.Connection, now: datetime) -> None:
-    connection.execute("UPDATE anjtv_device_pairings SET status = 'expired' "
-                       "WHERE status IN ('pending', 'approved') AND expires_at <= ?", (utc_stamp(now),))
+    stamp = utc_stamp(now)
+    uncollected = connection.execute("SELECT device_id, pairing_id FROM anjtv_device_pairings "
+                                     "WHERE status = 'approved' AND expires_at <= ?", (stamp,)).fetchall()
+    connection.execute("UPDATE anjtv_device_pairings SET status = 'expired', device_id = NULL "
+                       "WHERE status IN ('pending', 'approved') AND expires_at <= ?", (stamp,))
+    # the placeholder hash names the pairing, so only a device that never got its token is removed
+    connection.executemany("DELETE FROM anjtv_devices WHERE device_id = ? AND token_hash = ?",
+                           [(row["device_id"], UNCLAIMED + row["pairing_id"]) for row in uncollected])
+
+
+def _seconds_until_a_slot(connection: sqlite3.Connection, now: datetime) -> int:
+    oldest = connection.execute("SELECT MIN(expires_at) FROM anjtv_device_pairings "
+                                "WHERE status = 'pending'").fetchone()[0]
+    expires = datetime.fromisoformat(oldest.replace("Z", "+00:00"))
+    return max(1, math.ceil((expires - now).total_seconds()))
 
 
 def _new_code(connection: sqlite3.Connection) -> str:
@@ -57,7 +74,8 @@ def start(connection: sqlite3.Connection, address: str, now: datetime | None = N
     open_count = connection.execute("SELECT COUNT(*) FROM anjtv_device_pairings WHERE status = 'pending'").fetchone()[0]
     if open_count >= MAX_OPEN:
         raise PairingError(429, "Too many open pairings",
-                           f"at most {MAX_OPEN} pairings can be open at once; approve or wait for one to expire")
+                           f"at most {MAX_OPEN} pairings can be open at once; approve or wait for one to expire",
+                           retry_after_s=_seconds_until_a_slot(connection, now))
     pairing_id = secrets.token_urlsafe(24)  # unguessable: reading it yields the device token once
     connection.execute("INSERT INTO anjtv_device_pairings (pairing_id, code, status, created_at, expires_at, "
                        "source_address) VALUES (?, ?, 'pending', ?, ?, ?)",
@@ -80,7 +98,7 @@ def list_open(connection: sqlite3.Connection, code: str | None = None,
 
 def approve(connection: sqlite3.Connection, pairing_id: str, device_name: str,
             now: datetime | None = None) -> str:
-    """Create the device for a pending pairing; return its device_id."""
+    """Create the device for a pending pairing; return its device_id. The TV then has LIFETIME to collect it."""
     now = now or utc_now()
     _expire(connection, now)
     pairing = get(connection, pairing_id)
@@ -91,13 +109,14 @@ def approve(connection: sqlite3.Connection, pairing_id: str, device_name: str,
     device_id = str(uuid.uuid4())
     connection.execute("INSERT INTO anjtv_devices (device_id, name, token_hash, created_at) VALUES (?, ?, ?, ?)",
                        (device_id, device_name, UNCLAIMED + pairing_id, utc_stamp(now)))
-    connection.execute("UPDATE anjtv_device_pairings SET status = 'approved', approved_at = ?, device_id = ? "
-                       "WHERE pairing_id = ?", (utc_stamp(now), device_id, pairing_id))
+    connection.execute("UPDATE anjtv_device_pairings SET status = 'approved', approved_at = ?, device_id = ?, "
+                       "expires_at = ? WHERE pairing_id = ?",
+                       (utc_stamp(now), device_id, utc_stamp(now + LIFETIME), pairing_id))
     return device_id
 
 
 def claim(connection: sqlite3.Connection, pairing_id: str, now: datetime | None = None) -> Claim | None:
-    """The device id once approved, with its new token the first time only; None while pending."""
+    """The device id once approved, with its new token the first time only; None while pending or expired."""
     _expire(connection, now or utc_now())
     pairing = get(connection, pairing_id)
     if pairing is None or pairing["device_id"] is None:
