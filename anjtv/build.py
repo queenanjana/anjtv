@@ -7,15 +7,18 @@ output folder: `<out>/../catalog/` and `<out>/../channel-status.json`.
 from __future__ import annotations
 
 import argparse
+import datetime
 import json
 import logging
 import os
 import sys
+import tempfile
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
+from typing import Any
 
 from anjtv import cli_support, db, fs42_runner
-from anjtv.channels import availability, catalog, commercials, stations, store
+from anjtv.channels import availability, catalog, commercials, report, stations, store
 from anjtv.channels.schema import Channel, ConfigError, commercial_types, load_lineup
 
 LIVE_CONFS = Path("confs")
@@ -89,6 +92,39 @@ def build(channels: list[Channel], out: Path, days: int, run_fs42: bool,
     return statuses
 
 
+def _report(statuses: list[ChannelStatus], channels: list[Channel], out: Path, days: int,
+            live: bool, types: dict[str, list[Path]]) -> dict[str, Any]:
+    """Statuses plus commercial plays by type and dead air for the next `days` days (REQ-010)."""
+    names = {c.number: c.name for c in channels}
+    now = datetime.datetime.now()  # FS42 schedules in naive local time
+    with tempfile.TemporaryDirectory(prefix="anjtv-report-") as tmp:
+        if live:
+            db_path = db.db_path()
+        else:
+            db_path, errors = fs42_runner.build_sandbox(out, set(names), days, Path(tmp))
+            for status in statuses:
+                if status.channel_number in errors:
+                    status.off_air_reasons.append(errors[status.channel_number])
+                    status.is_on_air = False
+        by_channel = {
+            str(s.channel_number): {**asdict(s), **report.channel_report(
+                db_path, names[s.channel_number], now, now + datetime.timedelta(days=days))}
+            for s in statuses}
+    return {"channels": by_channel,
+            "commercial_types": {name: {"file_count": len(files)} for name, files in types.items()}}
+
+
+def _print_report(result: dict[str, Any], as_json: bool) -> None:
+    if as_json:
+        print(json.dumps(result, indent=2))
+        return
+    for name, info in result["commercial_types"].items():
+        print(f"type {name:<20} {info['file_count']:>5} files")
+    for number, s in result["channels"].items():
+        plays = ", ".join(f"{t} {n}" for t, n in s["commercial_plays_by_type"].items()) or "none"
+        print(f"{number:>3}  {s['name']:<28} commercials: {plays}; dead air {s['gap_seconds']} s")
+
+
 def _print(statuses: list[ChannelStatus], as_json: bool) -> None:
     if as_json:
         print(json.dumps([asdict(s) for s in statuses], indent=2))
@@ -124,7 +160,10 @@ def _run(args: argparse.Namespace) -> int:
         return 0
     run_fs42 = args.out.resolve() == LIVE_CONFS.resolve()
     statuses = build(channels, args.out, args.days, run_fs42, reset=not args.extend, types=library)
-    _print(statuses, args.json)
+    if args.report:
+        _print_report(_report(statuses, channels, args.out, args.days, run_fs42, library), args.json)
+    else:
+        _print(statuses, args.json)
     return 0
 
 
@@ -139,6 +178,9 @@ def main(argv: list[str] | None = None) -> int:
                         help="keep the current schedule and only extend it (the daily timer); "
                              "without it the schedule restarts from today")
     parser.add_argument("--list-channels", action="store_true", help="list the line-up and exit")
+    parser.add_argument("--report", action="store_true",
+                        help="also report commercial plays by type and dead air per channel; for an --out "
+                             "other than confs/, builds a throwaway schedule to report on")
     parser.add_argument("--json", action="store_true", help="print results as JSON")
     io = parser.add_mutually_exclusive_group()
     io.add_argument("--import", dest="import_path", type=Path, metavar="PATH",
