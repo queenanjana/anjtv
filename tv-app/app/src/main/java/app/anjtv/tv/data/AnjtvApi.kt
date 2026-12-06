@@ -1,0 +1,20 @@
+package app.anjtv.tv.data
+
+import retrofit2.http.GET
+import retrofit2.http.POST
+import retrofit2.http.Path
+
+/** The client endpoints of the anjtv backend (REQ-012, REQ-014, REQ-021). */
+interface AnjtvApi {
+    @POST("v1/device-pairings")
+    suspend fun startPairing(): Pairing
+
+    @GET("v1/device-pairings/{pairing_id}")
+    suspend fun pairing(@Path("pairing_id") pairingId: String): Pairing
+
+    @GET("v1/channels")
+    suspend fun channels(): ChannelList
+
+    @GET("v1/channels/{channel_number}/now-playing")
+    suspend fun nowPlaying(@Path("channel_number") channelNumber: Int): NowPlaying
+}
