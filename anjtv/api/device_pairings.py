@@ -64,17 +64,18 @@ def _address(request: Request) -> str:
     """Who is asking, for the rate limit and code replacement.
 
     Over the tailnet, `tailscale serve` proxies from loopback, so every TV would share 127.0.0.1.
-    Only then are its forwarding headers trusted (Serve strips client-sent Tailscale-* headers):
-    the requester's login, else the forwarded tailnet address.
+    Only then are its forwarding headers trusted: the last X-Forwarded-For entry (the one Serve
+    adds) is the TV's own tailnet address. The login is only a fallback, because every TV in a
+    household is usually signed in as the same person and would otherwise share one key.
     """
     peer = request.client.host if request.client else "unknown"
     if peer not in LOOPBACK:
         return peer
-    login = request.headers.get("tailscale-user-login")
-    if login:
-        return f"tailnet-user:{login}"
     forwarded = request.headers.get("x-forwarded-for", "").split(",")[-1].strip()
-    return forwarded or peer
+    if forwarded:
+        return forwarded
+    login = request.headers.get("tailscale-user-login")
+    return f"tailnet-user:{login}" if login else peer
 
 
 def _summary(row) -> dict:

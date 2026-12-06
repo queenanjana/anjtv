@@ -190,7 +190,11 @@ def test_source_address_behind_tailscale_serve():
     assert address(_request("192.168.1.20")) == "192.168.1.20"
     # forwarding headers are ignored unless the peer is the local proxy
     assert address(_request("192.168.1.20", {"X-Forwarded-For": "100.64.0.9"})) == "192.168.1.20"
-    assert address(_request("127.0.0.1", {"Tailscale-User-Login": "friend@example.com",
-                                          "X-Forwarded-For": "100.64.0.9"})) == "tailnet-user:friend@example.com"
+    # two TVs signed in as the same person stay apart: the forwarded tailnet address wins
+    owner = {"Tailscale-User-Login": "owner@example.com"}
+    assert address(_request("127.0.0.1", {**owner, "X-Forwarded-For": "100.64.0.9"})) == "100.64.0.9"
+    assert address(_request("127.0.0.1", {**owner, "X-Forwarded-For": "100.64.0.10"})) == "100.64.0.10"
+    assert address(_request("127.0.0.1", {"X-Forwarded-For": "6.6.6.6, 100.64.0.9"})) == "100.64.0.9"
+    assert address(_request("127.0.0.1", owner)) == "tailnet-user:owner@example.com"
     assert address(_request("127.0.0.1", {"X-Forwarded-For": "100.64.0.9"})) == "100.64.0.9"
     assert address(_request("127.0.0.1")) == "127.0.0.1"
