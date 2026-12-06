@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 320x180 dp launcher banner: the anjtv wordmark on a 90s cable-blue card. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <size android:width="320dp" android:height="180dp" />
+            <gradient android:angle="270" android:startColor="#FF1B2A8C" android:endColor="#FF0A0F3C" />
+        </shape>
+    </item>
+    <item android:gravity="center" android:width="200dp" android:height="12dp" android:top="120dp">
+        <shape android:shape="rectangle">
+            <solid android:color="#FFFFC400" />
+        </shape>
+    </item>
+</layer-list>
