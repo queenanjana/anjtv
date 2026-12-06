@@ -38,6 +38,8 @@ for these steps; [local-dev-mac.md](dev/local-dev-mac.md) explains the Mac setup
   ACCEPTANCE_ADMIN_KEY=            # ANJTV_API_KEY from the container's env file
   ACCEPTANCE_WEBHOOK_SECRET=       # ANJTV_WEBHOOK_SECRET from the container's env file
   ```
+- The schedule tests need channel 2 on air: at least one video in `~/anjtv-media/shows/sitcoms/` (step 1
+  above), then deploy again.
 - Run: `make acceptance TARGET=local` (`TARGET=staging` is the same container for now). Pass pytest
   options through the script, e.g. `scripts/dev/acceptance.sh local -k REQ-002`.
 - Every phase: deploy its branch locally and get a green run before opening the phase PR.
