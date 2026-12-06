@@ -19,12 +19,23 @@ DATE_RE = re.compile(r"^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$")
 MAX_CHANNEL = 999
 
 
+_PROBLEM_RE = re.compile(r"^(?:channel \d+|channels\[\d+\])(?: \(.*\))?: ([A-Za-z_][\w.\[\]]*): (.+)$")
+
+
 class ConfigError(Exception):
     """One or more channels are invalid; `problems` lists every one."""
 
     def __init__(self, problems: list[str]):
         super().__init__("invalid channel line-up:\n" + "\n".join(f"  - {p}" for p in problems))
         self.problems = problems
+
+    def fields(self) -> list[tuple[str | None, str]]:
+        """(field, problem) per problem; field is None for line-up-wide ones (admin API errors)."""
+        found = []
+        for text in self.problems:
+            match = _PROBLEM_RE.match(text)
+            found.append((match.group(1), text) if match else (None, text))
+        return found
 
 
 @dataclass(frozen=True)

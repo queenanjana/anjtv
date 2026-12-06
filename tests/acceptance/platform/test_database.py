@@ -25,7 +25,6 @@ def test_req025_single_db_with_fs42_and_anjtv_tables(cli):
             "anjtv_devices", "anjtv_device_pairings"} <= tables
 
 
-@pytest.mark.pending  # needs the admin channels API (PHASE-06)
 @pytest.mark.req("REQ-025")
 def test_req025_channels_stored_in_db(cli, admin):
     """[REQ-025][SPEC-001] anjtv_channels matches the line-up the admin API reports."""

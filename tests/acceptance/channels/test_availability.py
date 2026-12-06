@@ -30,7 +30,6 @@ def _listed(api):
     return {c["channel_number"]: c for c in api("GET", "/v1/channels").json()["channels"]}
 
 
-@pytest.mark.pending  # needs the admin channels API (PHASE-06)
 @pytest.mark.req("REQ-027")
 def test_req027_disabled_channel_not_scheduled(api, seasonal):
     """[REQ-027][SPEC-001] enabled = false stops scheduling; default when_inactive shows off-air."""
@@ -39,7 +38,6 @@ def test_req027_disabled_channel_not_scheduled(api, seasonal):
     assert channel["is_on_air"] is False
 
 
-@pytest.mark.pending  # needs the admin channels API (PHASE-06)
 @pytest.mark.req("REQ-027")
 def test_req027_outside_window_hidden(api, seasonal):
     """[REQ-027][SPEC-001] Outside its window with when_inactive = hidden, the channel is hidden."""
@@ -49,7 +47,6 @@ def test_req027_outside_window_hidden(api, seasonal):
     assert 95 not in _listed(api)
 
 
-@pytest.mark.pending  # needs the admin channels API (PHASE-06)
 @pytest.mark.req("REQ-027")
 def test_req027_window_wrapping_new_year(api, seasonal):
     """[REQ-027][SPEC-001] A window that wraps the new year (today inside it) is on air."""
@@ -59,7 +56,6 @@ def test_req027_window_wrapping_new_year(api, seasonal):
     assert _listed(api)[95]["is_on_air"] is True
 
 
-@pytest.mark.pending  # needs the admin channels API (PHASE-06)
 @pytest.mark.req("REQ-027")
 def test_req027_no_availability_runs_year_round(api, seasonal):
     """[REQ-027][SPEC-001] No availability means always on air."""

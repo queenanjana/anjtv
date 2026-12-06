@@ -134,8 +134,8 @@ def _print(summary: dict[str, Any], as_json: bool) -> None:
 
 
 @contextlib.contextmanager
-def _one_at_a_time():
-    """Wait for any other sync (webhook, nightly, manual) to finish before starting."""
+def one_at_a_time():
+    """Wait for any other sync or console rebuild to finish before starting."""
     lock = db.db_path().parent / "anjtv-sync.lock"
     lock.parent.mkdir(parents=True, exist_ok=True)
     with open(lock, "w") as handle:
@@ -147,7 +147,7 @@ def _run(args: argparse.Namespace) -> int:
     values = settings.require(*REQUIRED)
     client = PlexClient(values["ANJTV_PLEX_URL"], values["ANJTV_PLEX_TOKEN"])
     # FS42 prints progress; stdout stays for results
-    with _one_at_a_time(), contextlib.redirect_stdout(sys.stderr):
+    with one_at_a_time(), contextlib.redirect_stdout(sys.stderr):
         db.migrate()
         with db.connect() as connection:
             run_id = sync_runs.start(connection, args.trigger)

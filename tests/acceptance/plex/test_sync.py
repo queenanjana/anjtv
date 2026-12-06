@@ -73,7 +73,6 @@ def test_req005_removed_items_dropped(cli):
     _sync(cli)  # restore
 
 
-@pytest.mark.pending  # needs the admin channels API (PHASE-06)
 @pytest.mark.req("REQ-005")
 def test_req005_title_patterns_include_and_exclude(cli, admin):
     """[REQ-005][SPEC-001] title_patterns pull in matching shows; exclude_title_patterns drop them.

@@ -30,16 +30,27 @@ def has_channels(connection: sqlite3.Connection) -> bool:
 
 
 def replace_lineup(connection: sqlite3.Connection, channels: Iterable[Channel]) -> None:
-    """Replace every channel in one transaction, keeping created_at for numbers that stay."""
+    """Replace every channel in one transaction, keeping created_at for numbers that stay, and
+    updated_at for channels whose settings didn't change (so an export/import round-trips)."""
     now = utc_stamp(utc_now())
     with connection:
-        created = dict(connection.execute("SELECT channel_number, created_at FROM anjtv_channels"))
+        before = {row[0]: row[1:] for row in connection.execute(
+            "SELECT channel_number, definition, created_at, updated_at FROM anjtv_channels")}
         connection.execute("DELETE FROM anjtv_channels")
+        rows = []
+        for c in channels:
+            definition = json.dumps(c.to_dict(), sort_keys=True)
+            old_definition, created, updated = before.get(c.number, (None, now, now))
+            rows.append((c.number, c.name, definition, created, updated if old_definition == definition else now))
         connection.executemany(
             "INSERT INTO anjtv_channels (channel_number, name, definition, created_at, updated_at) "
-            "VALUES (?, ?, ?, ?, ?)",
-            [(c.number, c.name, json.dumps(c.to_dict(), sort_keys=True), created.get(c.number, now), now)
-             for c in channels])
+            "VALUES (?, ?, ?, ?, ?)", rows)
+
+
+def timestamps(connection: sqlite3.Connection) -> dict[int, tuple[str, str]]:
+    """created_at and updated_at per channel number."""
+    return {row[0]: (row[1], row[2]) for row in connection.execute(
+        "SELECT channel_number, created_at, updated_at FROM anjtv_channels")}
 
 
 def seed_if_empty(connection: sqlite3.Connection, config: Path, types: set[str] | None) -> bool:
