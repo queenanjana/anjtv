@@ -1,0 +1,48 @@
+{
+  "_comment": "Staging Plex test library (REQ-005, SPEC-001). Episodes reuse the episode-length clips in /media/shows/sitcoms; Plex sees them under /data/media (ANJTV_PLEX_PATH_MAP=/data/media=/media).",
+  "libraries": [
+    {
+      "key": "1",
+      "title": "TV Shows",
+      "type": "show",
+      "items": [
+        {
+          "title": "Acceptance Sitcom",
+          "year": 1994,
+          "summary": "A test sitcom for anjtv acceptance tests.",
+          "collections": ["anjtv: Acceptance"],
+          "genres": ["Comedy"],
+          "episodes_from": {"glob": "/media/shows/sitcoms/*", "plex_prefix": "/data/media", "local_prefix": "/media"}
+        },
+        {
+          "title": "Acceptance Unmounted",
+          "year": 1995,
+          "collections": ["anjtv: Acceptance"],
+          "episodes": [
+            {"title": "Acceptance Unmounted Pilot", "season": 1, "episode": 1, "duration": 1320000,
+             "file": "/data/media/acceptance-unmounted/pilot.mp4"}
+          ]
+        },
+        {
+          "title": "Acceptance Trek: Origins",
+          "year": 1987,
+          "genres": ["Science Fiction"],
+          "episodes_from": {"glob": "/media/shows/sitcoms/*", "plex_prefix": "/data/media", "local_prefix": "/media"}
+        },
+        {
+          "title": "Acceptance Trek: Voyages",
+          "year": 1995,
+          "genres": ["Science Fiction"],
+          "labels": ["anjtv-acceptance"],
+          "episodes_from": {"glob": "/media/shows/sitcoms/*", "plex_prefix": "/data/media", "local_prefix": "/media"}
+        }
+      ]
+    },
+    {
+      "key": "2",
+      "title": "Movies",
+      "type": "movie",
+      "items": []
+    }
+  ]
+}

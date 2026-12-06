@@ -11,7 +11,8 @@ set -euo pipefail
 
 TARGET=${1:-}; REF=${2:-HEAD}
 case "$TARGET" in
-  local|staging) REMOTE=(limactl shell anjtv-host sudo incus exec anjtv --) ;;
+  staging) TARGET=local; REMOTE=(limactl shell anjtv-host sudo incus exec anjtv --) ;;
+  local) REMOTE=(limactl shell anjtv-host sudo incus exec anjtv --) ;;
   prod) REMOTE=(ssh -o BatchMode=yes "${ANJTV_PROD_SSH:?set ANJTV_PROD_SSH=root@<container host>}") ;;
   *) sed -n '2,9p' "$0" >&2; exit 2 ;;
 esac
@@ -41,9 +42,9 @@ echo "==> Deploying $REF ($SHA) to $TARGET"
 remote mkdir -p "$RELEASE"
 git archive --format=tar "$SHA" | remote tar -x -C "$RELEASE"
 
-remote bash -s -- "$RELEASE" "$SHA" <<'DEPLOY'
+remote bash -s -- "$RELEASE" "$SHA" "$TARGET" <<'DEPLOY'
 set -euo pipefail
-release=$1; sha=$2; db=/var/lib/anjtv/anjtv.db
+release=$1; sha=$2; target=$3; db=/var/lib/anjtv/anjtv.db
 stamp() { date -u +%Y%m%d%H%M%S%3N; }
 bash "$release/scripts/install.sh" "$release"
 backup=""
@@ -56,6 +57,7 @@ echo "$backup" > "$release/.deploy-db-backup"
 current=$(readlink -f /opt/anjtv/current 2>/dev/null || true)
 if [[ -n $current && $current != "$release" ]]; then echo "$current" > /opt/anjtv/previous; fi
 ln -sfn "$release" /opt/anjtv/current
+if [[ $target == local ]]; then bash "$release/scripts/dev/fake-plex.sh" "$release"; fi
 echo "==> Building channels"
 anjtv-build || echo "deploy: anjtv-build failed; see above (the backend still starts)" >&2
 systemctl restart anjtv.service

@@ -19,8 +19,10 @@ for these steps; [local-dev-mac.md](dev/local-dev-mac.md) explains the Mac setup
 2. Once: `scripts/dev/create-lxc.sh` (or `--media DIR` for another folder). It creates the Lima VM
    `anjtv-host`, the Incus container `anjtv` and a `clean` snapshot.
 3. Deploy: `scripts/deploy.sh local [GIT_REF]` (default `HEAD`; a branch, tag or commit). The first
-   deploy creates `/etc/anjtv/anjtv.env` with a generated API key and webhook secret. Plex settings can
-   wait until PHASE-03. To edit the file:
+   deploy creates `/etc/anjtv/anjtv.env` with a generated API key and webhook secret. Local deploys also run a
+   fake Plex server for the acceptance tests (`anjtv-fake-plex.service`, `scripts/dev/fake-plex.sh`) and point
+   `ANJTV_PLEX_URL`, `ANJTV_PLEX_TOKEN` and `ANJTV_PLEX_PATH_MAP` at it while they are empty; put your real Plex
+   values there instead and they win. To edit the file:
    `limactl shell anjtv-host sudo incus exec anjtv -- nano /etc/anjtv/anjtv.env`, then deploy again.
 4. Open `http://127.0.0.1:4242` and log in with `ANJTV_API_KEY` from the env file:
    `limactl shell anjtv-host sudo incus exec anjtv -- grep ANJTV_API_KEY /etc/anjtv/anjtv.env`.
