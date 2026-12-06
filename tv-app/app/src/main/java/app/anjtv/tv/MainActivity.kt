@@ -16,9 +16,14 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        controller = AppController(Settings(applicationContext), lifecycleScope)
+        controller = AppController(applicationContext, Settings(applicationContext), lifecycleScope)
         setContent { AnjtvApp(controller) }
         controller.start()
+    }
+
+    override fun onDestroy() {
+        controller.release()
+        super.onDestroy()
     }
 
     override fun dump(prefix: String, fd: FileDescriptor?, writer: PrintWriter, args: Array<out String>?) {

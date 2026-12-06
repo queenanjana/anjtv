@@ -1,16 +1,16 @@
 package app.anjtv.tv.ui
 
+import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import app.anjtv.tv.DebugState
-import app.anjtv.tv.data.AnjtvApi
 import app.anjtv.tv.data.SavedPairing
 import app.anjtv.tv.data.Settings
 import app.anjtv.tv.data.anjtvApi
 import app.anjtv.tv.data.httpClient
-import app.anjtv.tv.data.isUnauthorized
 import app.anjtv.tv.data.normalizeBackendUrl
+import app.anjtv.tv.live.LiveTvController
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -29,17 +29,20 @@ sealed interface Screen {
         val message: String? = null,
     ) : Screen { override val tag = Screens.SETUP }
 
-    data class LiveTv(val pairing: SavedPairing) : Screen { override val tag = Screens.LIVE_TV }
+    data class LiveTv(val live: LiveTvController) : Screen { override val tag = Screens.LIVE_TV }
 }
 
-class AppController(private val settings: Settings, private val scope: CoroutineScope) {
+class AppController(
+    private val context: Context,
+    private val settings: Settings,
+    private val scope: CoroutineScope,
+) {
     var screen by mutableStateOf<Screen>(Screen.Loading)
         private set
     private var pairingJob: Job? = null
     private var pairingUrl: String? = null
     private var token: String? = null
-    var api: AnjtvApi? = null
-        private set
+    private var live: LiveTvController? = null
 
     private fun show(next: Screen) {
         screen = next
@@ -53,28 +56,37 @@ class AppController(private val settings: Settings, private val scope: Coroutine
         if (saved == null) show(Screen.Setup(settings.backendUrl() ?: "")) else connect(saved)
     }
 
-    private fun connect(saved: SavedPairing) {
+    private suspend fun connect(saved: SavedPairing) {
         token = saved.token
-        api = anjtvApi(saved.backendUrl, httpClient { token })
+        val client = httpClient { token }
         DebugState["device_id"] = saved.deviceId
         DebugState["debug_token"] = saved.token
-        show(Screen.LiveTv(saved))
+        live?.release()
+        val controller = LiveTvController(context, client, anjtvApi(saved.backendUrl, client), saved.backendUrl, scope,
+            onUnauthorized = ::onUnauthorized)
+        live = controller
+        show(Screen.LiveTv(controller))
+        controller.start(settings.lastChannel())
     }
 
     /** The backend refused the token (revoked, REQ-016): forget it and pair again. */
-    fun onUnauthorized() = scope.launch {
+    fun onUnauthorized() {
+        scope.launch { forget() }
+    }
+
+    private suspend fun forget() {
+        live?.release()
+        live = null
         settings.forgetPairing()
         token = null
         DebugState["device_id"] = null
         DebugState["debug_token"] = null
+        DebugState["channel"] = null
         show(Screen.Setup(settings.backendUrl() ?: ""))
     }
 
-    /** Handles an API failure: true if it meant the device was revoked. */
-    fun handleFailure(error: Throwable): Boolean {
-        if (!error.isUnauthorized()) return false
-        onUnauthorized()
-        return true
+    fun release() {
+        live?.release()
     }
 
     fun submitBackendAddress(input: String) {
