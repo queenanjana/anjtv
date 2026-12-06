@@ -709,7 +709,7 @@ The tested commands are in [`docs/deployment.md`](../deployment.md) (UC-030-T05)
 | PHASE-06 | UC-026 | T01 | | Blocked |
 | PHASE-06 | UC-026 | T02 | | Blocked |
 | PHASE-06 | UC-027 | T01 | | Blocked |
-| PHASE-07 | UC-028 | T01 | | In progress |
+| PHASE-07 | UC-028 | T01 | | In review |
 | PHASE-07 | UC-029 | T01 | | In review |
 | PHASE-07 | UC-029 | T02 | | In review |
 

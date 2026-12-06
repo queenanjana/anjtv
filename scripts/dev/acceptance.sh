@@ -32,6 +32,12 @@ if ! "${cli[@]}" grep -q '^number = 93$' "$lineup"; then
   "${cli[@]}" anjtv-build
 fi
 export ACCEPTANCE_MTLS_URL=${ACCEPTANCE_MTLS_URL:-https://127.0.0.1:4443}   # scripts/dev/local-mtls.sh
+# The tailnet name the untagged-peer test (REQ-023) dials, once scripts/tailnet.sh has run.
+if [[ -z ${ACCEPTANCE_TAILNET_HOST:-} ]]; then
+  ACCEPTANCE_TAILNET_HOST=$("${cli[@]}" tailscale status --self --json 2>/dev/null |
+    python3 -c 'import json,sys; print(json.load(sys.stdin)["Self"]["DNSName"].rstrip("."))' 2>/dev/null || true)
+  export ACCEPTANCE_TAILNET_HOST
+fi
 export ACCEPTANCE_PLEX_UNMOUNTED_TITLE=${ACCEPTANCE_PLEX_UNMOUNTED_TITLE:-Acceptance Unmounted Pilot}
 
 if [[ -z ${ACCEPTANCE_DEVICE_TOKEN:-} ]]; then
