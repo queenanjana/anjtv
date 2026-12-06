@@ -1,4 +1,5 @@
 """[REQ-009][REQ-010][REQ-011] Commercial types, weighted break folders and the fallback to filler."""
+import logging
 from pathlib import Path
 
 import pytest
@@ -86,6 +87,7 @@ def test_build_links_listed_types_by_weight(tmp_path):
     assert sum(name.startswith("80s--") for name in links) == 6
     assert sum(name.startswith("toys--") for name in links) == 2
     assert all((result.folder / name).resolve().is_file() for name in links)
+    assert result.warning is None
 
 
 @req("REQ-010")
@@ -108,10 +110,21 @@ def test_same_file_name_in_subfolders_of_a_type(tmp_path):
 
 
 @req("REQ-010")
-def test_commercial_free_channel_has_no_links(tmp_path):
+def test_commercial_free_channel_has_no_links_and_no_warning(tmp_path):
     types = commercials.library(str(_library(tmp_path, {"80s": 2})))
     result = commercials.build_channel_commercials(Channel(2, "Two", commercials=False), tmp_path / "c", types)
+    assert result.link_count == 0 and result.warning is None
+
+
+@req("REQ-011")
+@pytest.mark.parametrize("setting", [True, ("empty",), ()])
+def test_no_files_warns_per_channel(tmp_path, caplog, setting):
+    types = commercials.library(str(_library(tmp_path, {"empty": 0})))
+    with caplog.at_level(logging.WARNING):
+        result = commercials.build_channel_commercials(Channel(7, "Seven", commercials=setting), tmp_path / "c", types)
     assert result.link_count == 0
+    assert "channel 7 (Seven)" in result.warning and "filler" in result.warning
+    assert result.warning in caplog.text
 
 
 @req("REQ-010")
@@ -127,3 +140,4 @@ def test_station_without_commercials_uses_filler(tmp_path):
     conf = stations.station_conf(Channel(2, "Two"), tmp_path)["station_conf"]
     assert conf["commercial_free"] is True and "commercial_dir" not in conf
     assert conf["bump_dir"].endswith("filler")
+    assert conf["be_right_back_media"] in stations.GAP_FILL_VIDEOS

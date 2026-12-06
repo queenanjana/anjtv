@@ -47,6 +47,11 @@ say "FS42 runtime files"
 for f in static.mp4 standby.png brb.png off_air_pattern.mp4 signoff.mp4; do
   [[ -f $STATE/runtime/$f ]] || install -o anjtv -g anjtv -m 644 "$RELEASE/docs/$f" "$STATE/runtime/$f"
 done
+# Fills what's left of a slot after the last commercial that fits (anjtv/channels/stations.py).
+if [[ ! -f $STATE/runtime/static_long.mp4 ]]; then
+  runuser -u anjtv -- ffmpeg -v error -stream_loop 11 -i "$STATE/runtime/static.mp4" -t 120 \
+    -vf scale=360:-2 -c:v libx264 -preset veryfast -crf 38 -c:a aac -b:a 48k "$STATE/runtime/static_long.mp4"
+fi
 
 say "Release $RELEASE"
 # FS42 uses confs/, runtime/ and catalog/ relative to its working folder; all live in $STATE.

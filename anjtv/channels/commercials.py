@@ -7,6 +7,7 @@ weight 1, and airs three times as often, however many files each type has.
 """
 from __future__ import annotations
 
+import logging
 import math
 import shutil
 from dataclasses import dataclass, field
@@ -18,12 +19,15 @@ from anjtv.channels.schema import Channel
 COMMERCIALS_TAG = "commercials"
 SEPARATOR = "--"  # link names are <type>--<file index>-<n>--<file name>, so a play maps back to its type
 
+log = logging.getLogger(__name__)
+
 
 @dataclass
 class ChannelCommercials:
     folder: Path
     weights: dict[str, int] = field(default_factory=dict)  # types the channel uses
     link_count: int = 0
+    warning: str | None = None
 
 
 def library(commercials_dir: str | None) -> dict[str, list[Path]]:
@@ -83,4 +87,9 @@ def build_channel_commercials(channel: Channel, catalog_root: Path,
                 result.link_count += 1
     shutil.rmtree(folder, ignore_errors=True)
     staging.rename(folder)
+    if channel.commercials is not False and not result.link_count:
+        listed = ", ".join(sorted(result.weights)) or "no types"
+        result.warning = (f"channel {channel.number} ({channel.name}): no commercial files "
+                          f"({listed}); breaks use filler")
+        log.warning(result.warning)
     return result

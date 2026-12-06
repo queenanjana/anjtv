@@ -18,6 +18,10 @@ PREFIX = "anjtv_ch"
 DAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
 ALL_DAY = "anjtv_all_day"
 OFF_AIR_VIDEO = "runtime/off_air_pattern.mp4"  # FS42's own, copied by install.sh
+# FS42 plays this for whatever is left of a slot after the last commercial or filler clip that
+# fits (REQ-008, REQ-011). install.sh makes a 2-minute static clip, longer than any leftover;
+# FS42's 10-second static.mp4 is enough for filler-only breaks.
+GAP_FILL_VIDEOS = ("runtime/static_long.mp4", "runtime/static.mp4")
 
 
 def file_name(number: int) -> str:
@@ -45,6 +49,7 @@ def station_conf(channel: Channel, catalog_root: Path, on_air: bool = True,
         "content_dir": str(content_dir),
         "bump_dir": str(commercial_dir or content_dir / FILLER_TAG),
         "off_air_video": OFF_AIR_VIDEO,
+        "be_right_back_media": next((v for v in GAP_FILL_VIDEOS if Path(v).is_file()), GAP_FILL_VIDEOS[-1]),
         "hidden": hidden,
         "day_templates": {ALL_DAY: day},
     }
