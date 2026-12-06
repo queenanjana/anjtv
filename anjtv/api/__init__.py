@@ -1,8 +1,8 @@
 """anjtv's `/v1` API on FS42's FastAPI app (REQ-004).
 
 `install(app)` mounts every router in ROUTERS, registers the RFC 9457 error handlers and lets
-`/v1/` and `/admin` past FS42's own auth middleware: anjtv checks device tokens and the admin
-key itself, per route.
+`/v1/` and `/admin` (the console, `/admin/…`) past FS42's own auth middleware: anjtv checks
+device tokens, the admin key and the console session itself, per route.
 """
 from __future__ import annotations
 
@@ -12,7 +12,9 @@ from anjtv.api import plex_webhooks, problems, sync_runs
 
 ROUTERS: list = [plex_webhooks.router, sync_runs.router]  # each module exposes `router`; add new ones here
 
-ANJTV_PREFIXES = ("/v1/", "/admin")
+# trailing slashes, so look-alikes such as /admin.html or /v1x stay behind FS42's auth
+ANJTV_PREFIXES = ("/v1/", "/admin/")
+ANJTV_PATHS = {"/admin"}
 
 
 def _exempt_from_fs42_auth() -> None:
@@ -20,6 +22,7 @@ def _exempt_from_fs42_auth() -> None:
 
     missing = tuple(p for p in ANJTV_PREFIXES if p not in fs42_auth.PUBLIC_PREFIXES)
     fs42_auth.PUBLIC_PREFIXES = fs42_auth.PUBLIC_PREFIXES + missing
+    fs42_auth.PUBLIC_PATHS |= ANJTV_PATHS
 
 
 def install(app: FastAPI) -> None:
