@@ -52,6 +52,7 @@ fun LiveTvScreen(live: LiveTvController) {
             },
             modifier = Modifier.fillMaxSize(),
         )
+        live.banner?.let { ChannelBanner(it, Modifier.align(Alignment.BottomCenter)) }
         if (live.typedDigits.isNotEmpty()) {
             Text(live.typedDigits, color = Color(0xFF33FF66), fontSize = 64.sp, fontFamily = FontFamily.Monospace,
                 modifier = Modifier.align(Alignment.TopEnd).padding(48.dp))
