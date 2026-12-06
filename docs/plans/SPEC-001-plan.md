@@ -22,7 +22,7 @@
   6. **PHASE-07: remote access** over the tailnet, plus optional mTLS. Only after the app works on the LAN.
 - No feature flags are needed: every phase has a real user-visible split.
 - New dependencies are the ones approved with the spec: `plexapi`, Compose for TV, Media3, and Retrofit (chosen over Ktor; see Risks). Test-only tools (Playwright, an adb driver) are added as dev dependencies when needed.
-- **Every phase is tried locally first:** before a phase PR opens, `scripts/deploy.sh local <phase branch>` and `make acceptance TARGET=local` must pass. Then the same on staging, then `scripts/deploy.sh prod <tag>` after the merge. Commands are in *Local deployment* below.
+- **Every phase is tried locally first:** before a phase PR opens, `scripts/deploy.sh local <phase branch>` and `make acceptance TARGET=local` must pass. The local LXC is also staging for now. Then `scripts/deploy.sh prod <tag>` after the merge. Commands are in *Local deployment* below.
 - Acceptance tests already exist (pending) from the spec PR. Each use case's tasks remove the pending markers for the tests listed in its criteria.
 
 ```
@@ -800,7 +800,7 @@ limactl delete anjtv-host                                          # remove ever
 - **Plex in acceptance tests:** decided in UC-010-T01. It will use either a throwaway Plex Media Server container with a tiny test library, or a recorded fake Plex HTTP server. Acceptance tests stay black-box either way; only the Plex side is a fixture.
 - **TV app test driver:** Maestro or UI Automator, decided in UC-018-T02 after a quick trial on an emulator.
 - **HTTP client:** the plan uses Retrofit. The spec allowed Ktor or Retrofit; Retrofit is the more common choice on Android TV and needs no coroutine engine setup.
-- **Staging (open question):** the testing rules call for a production-like staging environment. I recommend a second Proxmox LXC (`anjtv-staging`, x86 like production) created with the same script. The alternative is to treat the local LXC as staging. Both `deploy.sh` and `make acceptance` take `staging` as a target either way.
+- **Staging (decided by Anjana, 2026-12-06):** the local LXC is staging for now. `TARGET=staging` is an alias for `local`. A separate Proxmox staging LXC can be added later with `scripts/proxmox/create-lxc.sh`.
 - **Lima specifics:** the `--set` port-forward and `template:debian-13` syntax are for Lima 2.x. UC-030-T01 confirms every command on your Mac and corrects `docs/deployment.md` if needed.
 - **ARM64 dev vs x86-64 prod:** run the full regression suite on the Proxmox LXC before each phase PR.
 - **Major-change reviews** (Anjana reviews herself, or decides an agent review is enough): UC-003-T01 (database), UC-012-T01 (auth), UC-013-T01 (pairing), UC-024-T01 (category tables), and the first TV app screens (UC-018-T04, UC-019-T01).
