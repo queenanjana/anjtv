@@ -30,7 +30,7 @@
   - Responsive web admin console (PC and phone): channels, on-air schedules, content categories, commercials, devices, sync/rebuild.
   - Production: a Proxmox LXC, administered over SSH on the local network.
 - Out (later specs):
-  - LLM features (likely local model), including LLM-assisted classification in the admin console; the console leaves room for it but has no LLM in v1.
+  - LLM features (likely local model). Future direction: admin-triggered backend agents that classify content and curate channels (suggest categories, rules and line-ups for the admin to accept). v1 keeps the hooks (categories and rules editable through the admin API, sync and rebuild runs) but has no agent or LLM.
   - Transcoding (files must be playable by Google TV as-is; see Risks).
   - Play Store release, Chromecast/Pi/embedded clients, remote (outside home) access.
   - FS42's mpv/TV-output player stays available but isn't the target.
@@ -63,7 +63,8 @@
 
 ### Plex sync
 #### REQ-005: Plex catalogue sync
-- WHEN `anjtv-sync` runs THE SYSTEM SHALL select items per channel using its rules: any combination of Plex library, collection, label, genre, year range, show titles, a folder under `ANJTV_MEDIA_DIRS`, or anjtv categories (REQ-028), and add them to that channel's catalogue with title, show, season/episode, year, summary and duration.
+- WHEN `anjtv-sync` runs THE SYSTEM SHALL select items per channel using its rules: any combination of Plex library, collection, label, genre, year range, exact titles, title patterns, a folder under `ANJTV_MEDIA_DIRS`, or anjtv categories (REQ-028); an item matching any rule is included unless it matches an exclude rule, and add them to that channel's catalogue with title, show, season/episode, year, summary and duration.
+- WHEN a channel has `title_patterns` (case-insensitive, `*` wildcards, matched against show title for episodes and title for movies, e.g. `Star Trek*`) THE SYSTEM SHALL include every matching item; `exclude_title_patterns` SHALL remove matches.
 - WHEN a Plex file path starts with a prefix in `ANJTV_PLEX_PATH_MAP` THE SYSTEM SHALL use the mapped local path (REQ-026).
 - WHEN a selected item's file isn't readable locally THE SYSTEM SHALL skip it and report it in the sync summary.
 - WHEN items are removed from Plex or no longer match THE SYSTEM SHALL drop them from the catalogue on the next sync.
@@ -234,8 +235,17 @@
   enabled = true
   availability = [{ start = "11-15", end = "12-31" }]
   when_inactive = "hidden"
-  plex = { library = "Movies", collection = "anjtv: Christmas Movies" }
-  categories = ["christmas-movie"]      # anjtv categories (REQ-028); also: folders = ["/mnt/media/xmas"]
+  plex = { library = "Movies", collection = "anjtv: Christmas Movies", genres = ["Holiday"] }
+  title_patterns = ["*Christmas*", "*Holiday*"]
+  folders = ["/mnt/media/xmas-movies"]
+  categories = ["christmas-movie"]       # anjtv categories (REQ-028)
+  exclude_categories = ["not-for-xmas-channel"]
+
+  [[channels]]
+  number = 3
+  name = "Star Trek"
+  plex = { library = "TV Shows" }
+  title_patterns = ["Star Trek*"]       # every series, whatever's added later
   commercials = { christmas = 3, "90s" = 1 }
   ```
 - **Admin console:** served by the backend at `/admin`, reachable only on the LAN and tailnet (REQ-023). Same lightweight stack as FS42's existing web console (vanilla JS + PureCSS, no Node build step), mobile-first layout. Pages: Channels (list, edit form, add, on-air schedule), Content (search, filters, bulk category assignment), Categories, Commercials (types and file counts, read-only in v1; files are managed on disk), Devices (pending pairings, approve/name, revoke, last seen), Sync (run history, start sync/rebuild). An empty "Suggest categories" slot is reserved for the later LLM feature.
@@ -253,8 +263,8 @@
   - Production host is Proxmox: anjtv runs in its own LXC, administered over SSH on the local network.
   - Seasonality is per channel and admin-configurable (REQ-027), not hard-coded for Christmas.
   - Channel numbers 2–6 for the initial five; more channels can be added in the console.
-- Open questions for Anjana:
-  - How to pick content for the starter channels: Plex Collections, Plex genres/labels, folders, anjtv categories, or a mix? All are supported (REQ-005, REQ-028); this only decides the example config.
+  - Starter channels select content with a mix of rules: Plex Collections, genres/labels, folders, anjtv categories and titles (exact and patterns).
+- Open questions: none.
 - Risks:
   - Codecs: Google TV can't play every file (e.g. some AVI/DivX, DTS audio). No transcoding in v1; the sync report will flag likely-unplayable files. Fallback later: Plex transcode URL proxied by the backend.
   - Clock accuracy: app and backend both need NTP; live offset tolerance 2 s.

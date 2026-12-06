@@ -68,3 +68,24 @@ def test_req005_removed_items_dropped(cli):
     summary = json.loads(result.stdout)
     assert title not in [i["title"] for c in summary["channels"] for i in c.get("items", [])]
     _sync(cli)  # restore
+
+
+@pytest.mark.req("REQ-005")
+def test_req005_title_patterns_include_and_exclude(cli, admin):
+    """[REQ-005][SPEC-001] title_patterns pull in matching shows; exclude_title_patterns drop them.
+
+    Seed data: the staging Plex test library has a show titled "Acceptance Trek: Origins".
+    """
+    channel = {"channel_number": 99, "name": "Acceptance Titles", "plex": {"library": "TV Shows"},
+               "title_patterns": ["acceptance trek*"], "commercials": False}
+    assert admin("POST", "/v1/admin/channels", json=channel).status_code == 201
+    try:
+        summary = _sync(cli)
+        items = next(c for c in summary["channels"] if c["channel_number"] == 99)["items"]
+        assert items and all(i["show_title"].lower().startswith("acceptance trek") for i in items)
+        admin("PATCH", "/v1/admin/channels/99", json={"exclude_title_patterns": ["*origins*"]})
+        summary = _sync(cli)
+        items = next(c for c in summary["channels"] if c["channel_number"] == 99)["items"]
+        assert not any("origins" in i["show_title"].lower() for i in items)
+    finally:
+        admin("DELETE", "/v1/admin/channels/99")
