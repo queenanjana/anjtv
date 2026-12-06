@@ -2,12 +2,21 @@
   "enabled": true,
   "requirements_file": "docs/REQUIREMENTS.md",
   "specs_dir": "docs/specs",
+  "plans_dir": "docs/plans",
   "tests": {
     "acceptance_dir": "tests/acceptance",
     "unit_dir": "tests/unit",
     "retired_dir": "tests/retired"
   },
   "approvers": {
+    "chat": [
+      "anjana.rajan@gmail.com"
+    ],
+    "github": [
+      "queenanjana"
+    ]
+  },
+  "plan_skip_approvers": {
     "chat": [
       "anjana.rajan@gmail.com"
     ],

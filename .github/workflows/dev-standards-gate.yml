@@ -1,0 +1,21 @@
+# Installed by dev-standards (https://github.com/queenanjana/dev-standards): re-run its installer to update.
+# Make "dev-standards gate" a required status check for main (and spec-*/** branches) in the repository's
+# rules or branch protection, so unapproved specs and plans can't merge.
+name: dev-standards gate
+on:
+  pull_request:
+permissions:
+  contents: read
+  pull-requests: read
+jobs:
+  gate:
+    name: dev-standards gate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Requirements, spec and plan gate
+        run: python3 .claude/dev-standards/bin/requirements_gate.py --ci
+        env:
+          GH_TOKEN: ${{ github.token }}

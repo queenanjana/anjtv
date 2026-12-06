@@ -3,8 +3,12 @@
 
 Blocks Claude from finishing (exit 2, reason on stderr) when, on the current branch
 (committed since the default branch, plus uncommitted and untracked files):
-  1. Implementation files changed while a spec on the branch lacks valid approval.
-  2. Behaviour-affecting files or specs changed but the requirements file did not.
+  1. Implementation files changed while a spec in play lacks valid approval, or an Approved spec
+     lacks an approved implementation plan (docs/plans/SPEC-NNN-plan.md) or a verified plan skip.
+     Specs in play: specs changed on the branch, the spec named in the branch name (spec-NNN/...),
+     and specs named at the start of commit subjects (SPEC-NNN: ...).
+  2. Behaviour-affecting files or specs changed but the requirements file did not (not needed when
+     every spec in play is Approved with an approved plan: the spec PR changed the requirements).
   3. Tests break the traceability rules: an existing acceptance (regression) test is modified,
      moved, or deleted without an authorizing spec, or a changed test file names no REQ.
   4. A spec changes/retires REQs that its Regression Impact section does not cover.
@@ -17,6 +21,8 @@ Each check blocks at most a few times per unchanged set of changes, so Claude ca
 Usage:
   As a Claude Code Stop hook: reads the hook JSON (with "cwd") on stdin.
   Manually / other tools:     requirements_gate.py --check [path]   (reports every problem, no block limits)
+  GitHub Actions:             requirements_gate.py --ci [path]      (as --check; base and branch from
+                              GITHUB_BASE_REF / GITHUB_HEAD_REF; chat approvals from listed approvers count)
   Add required .gitignore entries: requirements_gate.py --fix-gitignore [path]
 
 Rules:  the requirements-specs and testing rules installed by dev-standards (scripts/sync.py)
@@ -29,6 +35,7 @@ from __future__ import annotations
 import fnmatch
 import hashlib
 import json
+import os
 import re
 import subprocess
 import sys
@@ -39,14 +46,17 @@ import gitignore_guard  # noqa: E402  (installed next to this script)
 
 CLAUDE_DIR = Path.home() / ".claude"
 STATE_DIR = CLAUDE_DIR / "state" / "requirements-gate"
-BLOCK_LIMITS = {"spec": 2, "tests": 2, "impact": 2, "requirements": 1, "gitignore": 2}  # max blocks per unchanged set of changes
+BLOCK_LIMITS = {"spec": 2, "plan": 2, "tests": 2, "impact": 2, "requirements": 1, "gitignore": 2}  # max blocks per unchanged set of changes
 APPROVED_STATUSES = {"approved", "implemented"}
 CLOSED_STATUSES = {"rejected", "superseded"}
 BASE_CANDIDATES = ("origin/main", "origin/master", "main", "master")
 FIELD_RE = re.compile(
-    r"^[ \t]*[-*]?[ \t]*\**(status|approved by|pr|requirements)\**[ \t]*:\**[ \t]*(.*?)[ \t]*$", re.I | re.M
+    r"^[ \t]*[-*]?[ \t]*\**(status|approved by|pr|requirements|plan)\**[ \t]*:\**[ \t]*(.*?)[ \t]*$", re.I | re.M
 )
 APPROVER_RE = re.compile(r"([^\s(]+)\s*\((chat|github)", re.I)
+SKIP_RE = re.compile(r"skipped\s+by\s+([^\s(]+)\s*\((chat|github)[^)]*?(\d*)\s*\)", re.I)
+BRANCH_SPEC_RE = re.compile(r"(?:^|/)spec[-_]?0*(\d+)(?![0-9])", re.I)  # spec-003/phase-01-x, spec/SPEC-003-x
+SUBJECT_SPEC_RE = re.compile(r"^\s*SPEC[-_]?0*(\d+)(?![0-9])", re.I)  # SPEC-003: ..., SPEC-003-UC-001-T01: ...
 REQ_RE = re.compile(r"\bREQ[-_]?0*(\d+)", re.I)  # REQ-031, REQ_031, REQ031
 SPEC_ID_RE = re.compile(r"SPEC[-_]?0*(\d+)", re.I)
 TEST_FILE_RE = re.compile(r"(^|/)(test_[^/]+\.py|[^/]+_test\.[^/]+|[^/]+\.(test|spec)\.[^/]+|[^/]+\.t)$")
@@ -66,8 +76,10 @@ DEFAULTS = {
     "enabled": True,
     "requirements_file": "docs/REQUIREMENTS.md",
     "specs_dir": "docs/specs",
+    "plans_dir": "docs/plans",
     "tests": {"acceptance_dir": "tests/acceptance", "unit_dir": "tests/unit", "retired_dir": "tests/retired"},
     "approvers": {"chat": [], "github": []},
+    "plan_skip_approvers": {"chat": [], "github": []},
     "non_behaviour_globs": [],
     "required_gitignore": [],
 }
@@ -93,12 +105,15 @@ def load_config(root: Path) -> dict:
     return config
 
 
-def find_base(root: Path) -> str | None:
-    """Merge-base of HEAD with the default branch; None if there is no usable commit."""
+def find_base(root: Path, ci: bool = False) -> str | None:
+    """Merge-base of HEAD with the default branch (the PR's base branch in CI); None if there is no usable commit."""
     if git(root, "rev-parse", "--verify", "-q", "HEAD") is None:
         return None
     default = git(root, "symbolic-ref", "--short", "-q", "refs/remotes/origin/HEAD")
-    for ref in ([default] if default else []) + list(BASE_CANDIDATES):
+    preferred = [default] if default else []
+    if ci and os.environ.get("GITHUB_BASE_REF"):
+        preferred = [f"origin/{os.environ['GITHUB_BASE_REF']}", os.environ["GITHUB_BASE_REF"]]
+    for ref in preferred + list(BASE_CANDIDATES):
         base = git(root, "merge-base", ref, "HEAD")
         if base:
             return base
@@ -152,7 +167,7 @@ def github_approved(root: Path, pr: str, login: str) -> str | None:
     return None
 
 
-def approval_problem(fields: dict[str, str], config: dict, root: Path) -> str | None:
+def approval_problem(fields: dict[str, str], config: dict, root: Path, ci: bool = False) -> str | None:
     match = APPROVER_RE.match(fields.get("approved by", ""))
     if not match:
         return "no valid 'Approved by: <who> (chat|GitHub PR #N)' entry"
@@ -161,6 +176,8 @@ def approval_problem(fields: dict[str, str], config: dict, root: Path) -> str | 
     if who.lower() not in allowed:
         return f"{who} is not a listed {channel} approver"
     if channel == "chat":
+        if ci:  # CI has no chat session: a listed chat approver is enough
+            return None
         session = (git(root, "config", "user.email") or "").lower()
         if session != who.lower():
             return f"session git user.email ({session or 'unset'}) is not the approver {who}"
@@ -171,7 +188,39 @@ def approval_problem(fields: dict[str, str], config: dict, root: Path) -> str | 
     return github_approved(root, pr.group(0), who)
 
 
-def unapproved_specs(root: Path, specs: list[str], config: dict) -> list[str]:
+def branch_name(root: Path, ci: bool) -> str:
+    if ci and os.environ.get("GITHUB_HEAD_REF"):
+        return os.environ["GITHUB_HEAD_REF"]
+    name = git(root, "rev-parse", "--abbrev-ref", "HEAD") or ""
+    return "" if name == "HEAD" else name
+
+
+def specs_in_play(root: Path, base: str | None, changed_specs: list[str], specs_dir: str,
+                  ci: bool) -> tuple[list[str], list[str]]:
+    """Specs this branch implements: changed specs, the spec in the branch name, and specs that
+    commit subjects start with. Returns (spec paths, problems for numbers with no spec file)."""
+    numbers = {int(n) for n in BRANCH_SPEC_RE.findall(branch_name(root, ci))}
+    if base:
+        for subject in (git(root, "log", "--format=%s", f"{base}..HEAD") or "").splitlines():
+            match = SUBJECT_SPEC_RE.match(subject)
+            if match:
+                numbers.add(int(match.group(1)))
+    found = {p: SPEC_ID_RE.search(Path(p).name) for p in changed_specs}
+    in_play = list(changed_specs)
+    have = {int(m.group(1)) for m in found.values() if m}
+    folder = root / specs_dir
+    files = sorted(folder.glob("*.md")) if folder.is_dir() else []
+    problems = []
+    for number in sorted(numbers - have):
+        matches = [f for f in files if (m := SPEC_ID_RE.match(f.name)) and int(m.group(1)) == number]
+        if matches:
+            in_play.append(matches[0].relative_to(root).as_posix())
+        else:
+            problems.append(f"SPEC-{number:03d}: named by the branch or a commit, but no spec file in {specs_dir}")
+    return in_play, problems
+
+
+def unapproved_specs(root: Path, specs: list[str], config: dict, ci: bool = False) -> list[str]:
     problems = []
     for spec in specs:
         fields = spec_fields(root / spec)
@@ -181,9 +230,74 @@ def unapproved_specs(root: Path, specs: list[str], config: dict) -> list[str]:
         if status not in APPROVED_STATUSES:
             problems.append(f"{spec}: status is '{status or 'missing'}'")
             continue
-        problem = approval_problem(fields, config, root)
+        problem = approval_problem(fields, config, root, ci)
         if problem:
             problems.append(f"{spec}: {problem}")
+    return problems
+
+
+def github_skip_problem(root: Path, pr: str, login: str, spec_number: int) -> str | None:
+    """None if `login` commented or reviewed on PR #pr with 'skip plan' and the spec ID."""
+    out = run(["gh", "pr", "view", pr, "--json", "comments,reviews"], root)
+    if out is None:
+        return f"could not verify PR #{pr} with gh (install and authenticate the GitHub CLI)"
+    data = json.loads(out)
+    for entry in data.get("comments", []) + data.get("reviews", []):
+        author = ((entry.get("author") or {}).get("login") or "").lower()
+        body = entry.get("body") or ""
+        if author == login.lower() and re.search(r"skip\s+plan", body, re.I) and \
+                spec_number in {int(n) for n in SPEC_ID_RE.findall(body)}:
+            return None
+    return f"PR #{pr} has no 'skip plan SPEC-{spec_number:03d}' comment or review from {login}"
+
+
+def skip_problem(fields: dict[str, str], spec_number: int, config: dict, root: Path, ci: bool) -> str | None:
+    """None if the spec records a valid plan skip; otherwise why not."""
+    match = SKIP_RE.search(fields.get("plan", ""))
+    if not match:
+        return "no plan skip recorded"
+    who, channel, pr = match.group(1), match.group(2).lower(), match.group(3)
+    allowed = [a.lower() for a in config.get("plan_skip_approvers", {}).get(channel, [])]
+    if who.lower() not in allowed:
+        return f"plan skip refused: {who} is not a listed {channel} plan-skip approver"
+    if channel == "chat":
+        session = (git(root, "config", "user.email") or "").lower()
+        if not ci and session != who.lower():
+            return f"plan skip refused: session git user.email ({session or 'unset'}) is not {who}"
+        return None
+    if not pr:
+        return "plan skip refused: no PR number recorded for the GitHub skip"
+    problem = github_skip_problem(root, pr, who, spec_number)
+    return f"plan skip refused: {problem}" if problem else None
+
+
+def unplanned_specs(root: Path, specs: list[str], config: dict, ci: bool = False) -> list[str]:
+    """Approved (not yet Implemented) specs whose plan is missing or not validly approved, without a valid skip."""
+    plans_dir = config.get("plans_dir", DEFAULTS["plans_dir"]).rstrip("/")
+    problems = []
+    for spec in specs:
+        fields = spec_fields(root / spec)
+        if fields.get("status", "").lower() != "approved":
+            continue
+        match = re.match(r"SPEC[-_]?(\d+)", Path(spec).name, re.I)
+        if not match:
+            continue
+        skip = skip_problem(fields, int(match.group(1)), config, root, ci)
+        if skip is None:
+            continue
+        plan = f"{plans_dir}/SPEC-{match.group(1)}-plan.md"
+        note = "" if skip == "no plan skip recorded" else f" ({skip})"
+        if not (root / plan).is_file():
+            problems.append(f"{spec}: no implementation plan at {plan}{note}")
+            continue
+        plan_fields = spec_fields(root / plan)
+        status = plan_fields.get("status", "").lower()
+        if status not in APPROVED_STATUSES:
+            problems.append(f"{plan}: status is '{status or 'missing'}'{note}")
+            continue
+        problem = approval_problem(plan_fields, config, root, ci)
+        if problem:
+            problems.append(f"{plan}: {problem}{note}")
     return problems
 
 
@@ -331,6 +445,18 @@ def spec_message(problems: list[str], config: dict) -> str:
     )
 
 
+def plan_message(problems: list[str], config: dict) -> str:
+    return (
+        "Plan gate: implementation files changed, but these approved specs have no approved implementation plan:\n"
+        f"{bullet_list(problems)}\n"
+        "Do not implement before the plan is approved. Move implementation changes off this branch "
+        "(e.g. `git stash`), write or finish the plan from the PLAN.md template, open its PR, then stop and ask "
+        "the user for approval. Only a listed plan-skip approver can skip the plan "
+        f"({json.dumps(config.get('plan_skip_approvers', {}))}).\n"
+        + RULES_HINT.format("implementation-plans")
+    )
+
+
 def requirements_message(changed: list[str], req_file: str) -> str:
     return (
         f"Requirements gate: these changes may affect behaviour, but {req_file} was not updated:\n"
@@ -390,16 +516,16 @@ def allowed_kinds(root: Path, fp: str, kinds: list[str]) -> list[str]:
     return allowed
 
 
-def read_payload(argv: list[str]) -> tuple[dict, bool]:
-    """Return (hook payload, manual check mode)."""
-    if argv[:1] == ["--check"]:
-        return {"cwd": argv[1] if len(argv) > 1 else "."}, True
+def read_payload(argv: list[str]) -> tuple[dict, bool, bool]:
+    """Return (hook payload, manual check mode, CI mode)."""
+    if argv[:1] in (["--check"], ["--ci"]):
+        return {"cwd": argv[1] if len(argv) > 1 else "."}, True, argv[0] == "--ci"
     if sys.stdin is None or sys.stdin.isatty():
-        return {}, False
+        return {}, False, False
     try:
-        return json.load(sys.stdin), False
+        return json.load(sys.stdin), False, False
     except (ValueError, OSError):
-        return {}, False
+        return {}, False, False
 
 
 def defers_to_project_copy(root: Path) -> bool:
@@ -412,7 +538,7 @@ def main(argv: list[str] | None = None) -> int:
     args = sys.argv[1:] if argv is None else argv
     if args[:1] == ["--fix-gitignore"]:
         return fix_gitignore(args[1:])
-    payload, manual = read_payload(args)
+    payload, manual, ci = read_payload(args)
     top = git(Path(payload.get("cwd") or ".").resolve(), "rev-parse", "--show-toplevel")
     if not top:
         return 0
@@ -423,7 +549,7 @@ def main(argv: list[str] | None = None) -> int:
     if not config.get("enabled", True):
         return 0
 
-    base = find_base(root)
+    base = find_base(root, ci)
     files = changed_files(root, base)
     req_file = config["requirements_file"]
     specs_dir = config["specs_dir"].rstrip("/") + "/"
@@ -432,17 +558,25 @@ def main(argv: list[str] | None = None) -> int:
     specs = [f for f in files if f.startswith(specs_dir) and f.endswith(".md") and (root / f).is_file()]
 
     messages: dict[str, str] = {}
-    if behaviour and specs:
-        problems = unapproved_specs(root, specs, config)
+    planned = False  # every spec in play is Approved with an approved plan (or skip)
+    if behaviour:
+        in_play, problems = specs_in_play(root, base, specs, specs_dir, ci)
+        problems += unapproved_specs(root, in_play, config, ci)
         if problems:
             messages["spec"] = spec_message(problems, config)
+        plan_problems = unplanned_specs(root, in_play, config, ci)
+        if plan_problems:
+            messages["plan"] = plan_message(plan_problems, config)
+        open_specs = [s for s in in_play if spec_fields(root / s).get("status", "").lower() not in CLOSED_STATUSES]
+        planned = bool(open_specs) and not problems and not plan_problems and all(
+            spec_fields(root / s).get("status", "").lower() == "approved" for s in open_specs)
     problems = test_problems(root, base, specs, config)
     if problems:
         messages["tests"] = tests_message(problems)
     problems = impact_problems(root, specs)
     if problems:
         messages["impact"] = impact_message(problems)
-    if (behaviour or specs) and req_file not in files:
+    if (behaviour or specs) and req_file not in files and not (planned and not specs):
         messages["requirements"] = requirements_message(behaviour or specs, req_file)
     required = config.get("required_gitignore", [])
     added = [] if manual else gitignore_guard.fix(root, required)  # the hook repairs what it safely can
