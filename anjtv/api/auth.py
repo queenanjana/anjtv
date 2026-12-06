@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from fastapi import Request
 
 from anjtv import db
+from anjtv.access import devices
 from anjtv.access.tokens import hash_token
 from anjtv.api.problems import ProblemError
 
@@ -46,6 +47,8 @@ def require_device(request: Request) -> Device:
     if token:
         with db.transaction() as connection:
             device = find_device(connection, token)
+            if device is not None:
+                devices.mark_seen(connection, device.device_id, request.client.host if request.client else "unknown")
     if device is None:
         raise ProblemError(401, "Unauthorized", "a valid device token is required",
                            headers={"WWW-Authenticate": "Bearer"})
