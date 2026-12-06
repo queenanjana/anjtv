@@ -612,7 +612,7 @@ PHASE-01 ─┬─ PHASE-02
 | SPEC-001-UC-029-T02 | `anjtv-device-cert issue/revoke` CLI | T01 (stacked) | ~300 |
 
 ## Local deployment (MacBook)
-What SPEC-001-UC-030 builds, as exact commands. Steps 1–2 are done once by hand. `create-lxc.sh` runs steps 3–5, and they are listed so each one can be checked or run manually. `docs/deployment.md` (UC-030-T05) will hold the final, tested version.
+What SPEC-001-UC-030 builds, as exact commands. Steps 1–2 are done once by hand. `create-lxc.sh` runs steps 3–5, and they are listed so each one can be checked or run manually. `docs/deployment.md` (UC-030-T05) will hold the final, tested version. Explanations, sample media tips and Google TV emulator/adb testing are in [`docs/dev/local-dev-mac.md`](../dev/local-dev-mac.md) only.
 
 **1. Install the tools on the Mac (once)**
 ```bash
@@ -630,7 +630,7 @@ brew install --cask android-studio android-platform-tools   # emulator + Google 
 ```bash
 cd ~/Anjana/programming/github-repos/queenanjana/anjtv && git pull
 mkdir -p ~/anjtv-media/{shows,movies,commercials}
-chmod -R a+rX ~/anjtv-media          # the unprivileged container reads it as "other"
+chmod -R a+rX ~/anjtv-media          # must be world-readable (see local-dev-mac.md)
 ```
 
 **3. Create the Lima VM (Debian 13) with the media folder shared read-only**
@@ -640,7 +640,7 @@ limactl start --name=anjtv-host --cpus=4 --memory=6 --disk=60 \
   --set '.portForwards += [{"guestPort": 4242, "hostIP": "0.0.0.0"}]' \
   --tty=false template:debian-13
 ```
-- `hostIP 0.0.0.0` lets a real Google TV on the LAN reach `http://<mac-ip>:4242`. macOS may ask to allow incoming connections.
+- macOS may ask to allow incoming connections. That's expected, because a real Google TV reaches the backend through this forward.
 
 **4. Install Incus in the VM and create the container**
 ```bash
@@ -658,7 +658,6 @@ limactl shell anjtv-host sudo incus config device add anjtv api proxy \
   listen=tcp:0.0.0.0:4242 connect=tcp:127.0.0.1:4242
 limactl shell anjtv-host sudo incus snapshot create anjtv clean
 ```
-- No `shift=true`: Lima shares folders over virtiofs, which doesn't support Incus ID-mapped mounts. Read-only media works without it, as long as the files are world-readable (step 2).
 - The code isn't mounted. `deploy.sh` copies a git snapshot into the container, the same way it deploys to production.
 
 **6. Deploy (every time)**
@@ -693,7 +692,6 @@ limactl stop anjtv-host                                            # free the Ma
 limactl delete anjtv-host                                          # remove everything
 ```
 
-**TV app (PHASE-04 on):** in Android Studio's Device Manager, create a "Television" (Google TV) emulator. The backend URL there is `http://10.0.2.2:4242`. On a real Google TV, turn on developer options and network debugging, then run `adb connect <tv-ip>` and use `http://<mac-ip>:4242`.
 
 ## Production deployment (Proxmox)
 - Once: `scripts/proxmox/create-lxc.sh`, run as root on the Proxmox host over SSH. It creates the Debian 13 LXC with `pct create`, adds read-only media mount points (`mp0: <host path>,mp=/mnt/media,ro=1`) and UID mapping. From PHASE-07 it also adds `/dev/net/tun`.
