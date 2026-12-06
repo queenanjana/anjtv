@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The backend is reached by LAN IP over plain HTTP (REQ-023); tailnet access uses HTTPS via
+     tailscale serve. Plain HTTP is therefore allowed; the device token is the access control. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>
