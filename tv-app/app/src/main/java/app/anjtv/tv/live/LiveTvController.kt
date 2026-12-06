@@ -1,0 +1,115 @@
+package app.anjtv.tv.live
+
+import android.content.Context
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import app.anjtv.tv.DebugState
+import app.anjtv.tv.data.AnjtvApi
+import app.anjtv.tv.data.Channel
+import app.anjtv.tv.data.Program
+import app.anjtv.tv.data.Segment
+import app.anjtv.tv.data.isUnauthorized
+import java.time.Instant
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import okhttp3.OkHttpClient
+
+/** Live TV (REQ-017): tunes a channel at its live position and keeps the queue topped up. */
+class LiveTvController(
+    context: Context,
+    client: OkHttpClient,
+    private val api: AnjtvApi,
+    private val backendUrl: String,
+    private val scope: CoroutineScope,
+    private val onUnauthorized: () -> Unit,
+) {
+    var channels by mutableStateOf<List<Channel>>(emptyList())
+        private set
+    var channel by mutableStateOf<Channel?>(null)
+        private set
+    var program by mutableStateOf<Program?>(null)
+        private set
+    var failed by mutableStateOf(false)
+        private set
+
+    private var tuneJob: Job? = null
+    private var debugJob: Job? = null
+
+    val player = LivePlayer(context, client,
+        onSegment = ::onSegment,
+        onRunningLow = { scope.launch { topUp() } },
+        onFailure = { unauthorized -> if (unauthorized) onUnauthorized() else fail() })
+
+    /** Load the line-up and tune `preferred` (or the first channel). */
+    fun start(preferred: Int?) {
+        tuneJob?.cancel()
+        tuneJob = scope.launch {
+            val list = call { api.channels().channels } ?: return@launch
+            channels = list
+            val target = list.firstOrNull { it.number == preferred } ?: list.firstOrNull() ?: return@launch
+            tuneNow(target)
+        }
+        debugJob = debugJob ?: scope.launch { reportDebugState() }
+    }
+
+    fun tune(number: Int) {
+        val target = channels.firstOrNull { it.number == number } ?: return
+        tuneJob?.cancel()
+        tuneJob = scope.launch { tuneNow(target) }
+    }
+
+    private suspend fun tuneNow(target: Channel) {
+        channel = target
+        DebugState["channel"] = target.number.toString()
+        val nowPlaying = call { api.nowPlaying(target.number) } ?: return
+        failed = false
+        program = nowPlaying.program
+        player.tune(LivePlaylist.clips(nowPlaying, backendUrl, Instant.now()))
+        onSegment(nowPlaying.segment)
+    }
+
+    private suspend fun topUp() {
+        val number = channel?.number ?: return
+        val nowPlaying = call { api.nowPlaying(number) } ?: return
+        player.append(LivePlaylist.newClips(player.queuedKeys, LivePlaylist.clips(nowPlaying, backendUrl, Instant.now())))
+    }
+
+    private fun onSegment(segment: Segment) {
+        DebugState["segment_end_time"] = segment.endTime
+        DebugState["media_url"] = segment.mediaUrl
+        if (segment.programTitle != program?.title) scope.launch { refreshProgram() }
+    }
+
+    private suspend fun refreshProgram() {
+        val number = channel?.number ?: return
+        program = call { api.nowPlaying(number) }?.program ?: program
+    }
+
+    private fun fail() {
+        failed = true
+    }
+
+    /** Runs an API call; a 401 sends the app to Setup, other failures mark the channel failed. */
+    private suspend fun <T> call(block: suspend () -> T): T? = runCatching { block() }.getOrElse { error ->
+        if (error.isUnauthorized()) onUnauthorized() else fail()
+        null
+    }
+
+    private suspend fun reportDebugState() {
+        while (scope.isActive) {
+            DebugState["position_ms"] = player.filePositionMs()?.toString()
+            player.currentClip()?.let { DebugState["media_url"] = it.segment.mediaUrl }
+            delay(250)
+        }
+    }
+
+    fun release() {
+        tuneJob?.cancel()
+        debugJob?.cancel()
+        player.release()
+    }
+}
