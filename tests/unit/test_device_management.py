@@ -54,6 +54,15 @@ def test_revoke_blocks_next_request(client):
 
 
 @pytest.mark.req("REQ-022")
+def test_uncollected_approval_not_listed(client):
+    with db.transaction() as connection:
+        connection.execute("INSERT INTO anjtv_devices (device_id, name, token_hash, created_at) VALUES (?, ?, ?, ?)",
+                           ("d2", "Bedroom", "unclaimed:p1", utc_stamp(utc_now())))
+    names = [d["device_name"] for d in client.get("/v1/devices", headers=ADMIN).json()["devices"]]
+    assert names == ["Living room"]
+
+
+@pytest.mark.req("REQ-022")
 def test_device_endpoints_need_admin_key(client):
     assert client.get("/v1/devices", headers=DEVICE).status_code == 401
     assert client.delete("/v1/devices/d1", headers=DEVICE).status_code == 401

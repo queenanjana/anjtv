@@ -4,14 +4,16 @@ from __future__ import annotations
 import sqlite3
 from datetime import datetime, timedelta
 
+from anjtv.access.pairings import UNCLAIMED
 from anjtv.timeutil import utc_now, utc_stamp
 
 LAST_SEEN_EVERY = timedelta(minutes=1)
 
 
 def list_active(connection: sqlite3.Connection) -> list[sqlite3.Row]:
-    return connection.execute("SELECT * FROM anjtv_devices WHERE revoked_at IS NULL "
-                              "ORDER BY created_at").fetchall()
+    """Paired devices that collected their token; an approval the TV hasn't collected yet isn't one."""
+    return connection.execute("SELECT * FROM anjtv_devices WHERE revoked_at IS NULL AND token_hash NOT LIKE ? "
+                              "ORDER BY created_at", (UNCLAIMED + "%",)).fetchall()
 
 
 def revoke(connection: sqlite3.Connection, device_id: str, now: datetime | None = None) -> bool:
