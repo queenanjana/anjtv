@@ -6,7 +6,7 @@ Newest first. One entry per released phase.
 - Optional mutual TLS, on the LAN with no Tailscale: set `ANJTV_CLIENT_CA_FILE` and `ANJTV_MTLS_ADDRESS` (`IP:PORT`, e.g. the LAN IP and 4443) and the backend also listens there, requiring a client certificate from the anjtv device CA as well as the device token.
 - `anjtv-device-cert issue <name>` makes a key and certificate; `anjtv-device-cert revoke <name>` takes effect on the next connection, without a restart.
 - Local deploys turn the listener on at `https://127.0.0.1:4443` for the acceptance tests.
-- Remote access over the tailnet moves to a follow-up phase (PHASE-08).
+- Remote access over the tailnet moves to a follow-up phase (PHASE-08, planned in PR #80).
 
 ## SPEC-001-PHASE-06: Manage channels and content in the web console (2026-12-06)
 - Categories: your own tags for Plex items. `GET/POST /v1/admin/categories`, `DELETE /v1/admin/categories/{category_name}` (reports the channels that used it) and `POST /v1/admin/category-assignments` (bulk add/remove, all or nothing). Channels can include `categories` and leave out `exclude_categories`.
