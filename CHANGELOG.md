@@ -2,7 +2,7 @@
 
 Newest first. One entry per released phase.
 
-## SPEC-001-PHASE-07: Remote access over the tailnet (2026-12-06)
+## SPEC-001-PHASE-07: Remote access over the tailnet (2026-12-07)
 - `scripts/tailnet.sh local|prod` puts the container on your tailnet as `tag:anjtv-server` with a one-off auth key (never stored) and serves the backend at `https://<name>.<tailnet>.ts.net` with `tailscale serve` (valid `*.ts.net` certificate). Nothing is port-forwarded.
 - `deploy/tailscale/policy.hujson`: access rules so only `tag:anjtv-client` devices and named friends reach anjtv, on 443 (and 4443 for mTLS). Review before merging it into your tailnet policy: it replaces the default allow-all rule.
 - Proxmox containers get `/dev/net/tun` from `scripts/proxmox/create-lxc.sh`; `tailnet.sh local` adds it to the local container.
