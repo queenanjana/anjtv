@@ -22,7 +22,7 @@ def test_req023_listens_only_on_configured_addresses(cli):
 
 
 @pytest.mark.req("REQ-023")
-@pytest.mark.pending  # SPEC-001-PHASE-07
+@pytest.mark.pending  # SPEC-001-PHASE-08
 def test_req023_tailnet_https_and_tag(cli):
     """[REQ-023][SPEC-001] Tailnet access is HTTPS via tailscale serve, tagged anjtv-server."""
     assert "tag:anjtv-server" in cli("tailscale", "status", "--self", "--json").stdout
@@ -31,7 +31,7 @@ def test_req023_tailnet_https_and_tag(cli):
 
 
 @pytest.mark.req("REQ-023")
-@pytest.mark.pending  # SPEC-001-PHASE-07
+@pytest.mark.pending  # SPEC-001-PHASE-08
 def test_req023_untagged_tailnet_peer_refused():
     """[REQ-023][SPEC-001] A tailnet device without tag:anjtv-client can't connect.
 

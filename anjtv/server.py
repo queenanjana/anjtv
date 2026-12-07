@@ -17,9 +17,10 @@ REQUIRED = ("ANJTV_API_KEY",)
 
 def _serve(args: argparse.Namespace) -> int:
     settings.require(*REQUIRED)
-    from anjtv import api, db, fs42_bridge, listen
+    from anjtv import api, db, fs42_bridge, listen, mtls
 
-    listen.bind_addresses()  # fail before FS42 starts if the setting is invalid
+    listen.bind_addresses()  # fail before FS42 starts if a setting is invalid
+    mtls.settings()
     db.migrate()
     fs42_bridge.install()
     sys.path.insert(0, ".")

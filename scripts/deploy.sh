@@ -37,6 +37,12 @@ ROLLBACK
 fi
 
 SHA=$(git rev-parse --short=12 "$REF^{commit}")
+if [[ $TARGET == local ]]; then
+  # Forward the mTLS listener (REQ-024) from the container; Lima forwards it on to the Mac's 127.0.0.1.
+  limactl shell anjtv-host sudo incus config device get anjtv mtls listen >/dev/null 2>&1 ||
+    limactl shell anjtv-host sudo incus config device add anjtv mtls proxy \
+      listen=tcp:0.0.0.0:4443 connect=tcp:127.0.0.1:4443 >/dev/null
+fi
 RELEASE=/opt/anjtv/releases/$SHA
 echo "==> Deploying $REF ($SHA) to $TARGET"
 remote mkdir -p "$RELEASE"
@@ -57,7 +63,10 @@ echo "$backup" > "$release/.deploy-db-backup"
 current=$(readlink -f /opt/anjtv/current 2>/dev/null || true)
 if [[ -n $current && $current != "$release" ]]; then echo "$current" > /opt/anjtv/previous; fi
 ln -sfn "$release" /opt/anjtv/current
-if [[ $target == local ]]; then bash "$release/scripts/dev/fake-plex.sh" "$release"; fi
+if [[ $target == local ]]; then
+  bash "$release/scripts/dev/fake-plex.sh" "$release"
+  bash "$release/scripts/dev/local-mtls.sh"
+fi
 echo "==> Building channels"
 anjtv-build || echo "deploy: anjtv-build failed; see above (the backend still starts)" >&2
 if grep -q '^ANJTV_PLEX_URL=.' /etc/anjtv/anjtv.env; then

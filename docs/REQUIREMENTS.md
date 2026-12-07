@@ -1,6 +1,6 @@
 # Requirements: anjtv
 
-- Last updated: 2026-12-06T16:48:23.000Z
+- Last updated: 2026-12-07T18:30:00.000Z
 
 What the application does now. Every functionality or behaviour change updates this file in the same change.
 See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
@@ -254,7 +254,7 @@ See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
   - WHEN `ANJTV_CLIENT_CA_FILE` is set THE SYSTEM SHALL serve an additional TLS listener (`ANJTV_MTLS_ADDRESS`) that requires a client certificate signed by that CA, in addition to the device token.
   - WHEN the admin runs `anjtv-device-cert issue <device_name>` THE SYSTEM SHALL create a client key and certificate signed by the anjtv CA; `anjtv-device-cert revoke <device_name>` SHALL make that certificate fail the handshake.
 - Specs: [SPEC-001](specs/SPEC-001-plex-channels-guide-google-tv.md)
-- Tests: `tests/acceptance/access/test_mtls.py` (acceptance, pending)
+- Tests: `tests/acceptance/access/test_mtls.py` (acceptance), `tests/unit/test_mtls.py`, `tests/unit/test_device_cert.py` (unit)
 - Interfaces: `file:/etc/anjtv/anjtv.env` · `cli:anjtv-device-cert`
 
 ## Storage and media locations
@@ -316,6 +316,7 @@ See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
 
 ## Changelog
 <!-- Newest first. ISO 8601 UTC. One line per change: what changed and why. -->
+- 2026-12-07T18:30:00.000Z: No requirement change. SPEC-001-PHASE-07 implements REQ-024 (`anjtv-device-cert`, mTLS listener, usable on the LAN) and enables its acceptance test. REQ-023 criteria 2–3 (tailnet) are left for the follow-up PHASE-08 (plan change in PR #80); their tests stay pending.
 - 2026-12-06T16:48:23.000Z: REQ-029 interfaces gain `GET /v1/sync-runs` (recent syncs and rebuilds for the console's Sync page, admin key), approved by Anjana in chat (SPEC-001 plan change, PHASE-06); rebuilds started from the console are recorded in `anjtv_sync_runs` with `kind` = `rebuild`.
 - 2026-12-06T11:57:41.380Z: REQ-018 clarified (SPEC-001, owner's decision in chat): the channel banner shows times in the TV's local time zone; the API stays UTC.
 - 2026-12-06T11:50:00.000Z: No requirement change. SPEC-001 spec and plan approval records and the gate approver list now name Anjana by her GitHub noreply address instead of a personal email (repository made public).

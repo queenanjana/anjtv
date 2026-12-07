@@ -11,7 +11,7 @@ RELEASE=${1:?usage: install.sh RELEASE_DIR}
 RELEASE=$(cd "$RELEASE" && pwd)
 ENV_FILE=/etc/anjtv/anjtv.env
 STATE=/var/lib/anjtv
-PACKAGES=(python3 python3-venv ffmpeg sqlite3 curl ca-certificates)
+PACKAGES=(python3 python3-venv ffmpeg sqlite3 curl ca-certificates openssl)
 
 say() { printf '==> %s\n' "$*"; }
 [[ $EUID -eq 0 ]] || { echo "install.sh: run as root" >&2; exit 1; }

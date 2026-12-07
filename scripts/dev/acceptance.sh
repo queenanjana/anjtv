@@ -31,6 +31,7 @@ if ! "${cli[@]}" grep -q '^number = 93$' "$lineup"; then
   "${cli[@]}" anjtv-build --import "$lineup"
   "${cli[@]}" anjtv-build
 fi
+export ACCEPTANCE_MTLS_URL=${ACCEPTANCE_MTLS_URL:-https://127.0.0.1:4443}   # scripts/dev/local-mtls.sh
 export ACCEPTANCE_PLEX_UNMOUNTED_TITLE=${ACCEPTANCE_PLEX_UNMOUNTED_TITLE:-Acceptance Unmounted Pilot}
 
 if [[ -z ${ACCEPTANCE_DEVICE_TOKEN:-} ]]; then

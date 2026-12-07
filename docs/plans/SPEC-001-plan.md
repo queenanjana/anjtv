@@ -718,8 +718,8 @@ The tested commands are in [`docs/deployment.md`](../deployment.md) (UC-030-T05)
 | PHASE-06 | UC-026 | T01 | #74 | Released |
 | PHASE-06 | UC-026 | T02 | #75 | Released |
 | PHASE-06 | UC-027 | T01 | #76 | Released |
-| PHASE-07 | UC-029 | T01 | | Blocked |
-| PHASE-07 | UC-029 | T02 | | Blocked |
+| PHASE-07 | UC-029 | T01 | #69 | Released |
+| PHASE-07 | UC-029 | T02 | #70 | Released |
 | PHASE-08 | UC-028 | T01 | | Blocked |
 | PHASE-08 | UC-028 | T02 | | Blocked |
 
