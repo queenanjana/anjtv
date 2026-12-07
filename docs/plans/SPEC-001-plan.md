@@ -12,14 +12,15 @@
      Same approval as a spec. See .claude/rules/dev-standards/implementation-plans.md. -->
 
 ## Overview
-- Seven phases. Each one gives Anjana something she can use, and each can be released on its own.
+- Eight phases. Each one gives Anjana something she can use, and each can be released on its own.
 - Order, and why:
   1. **PHASE-01: folder-fed channels on the FS42 fork.** Everything else builds on this: the fork, config, secrets, SQLite, scheduling and seasonality. You can already watch it on FS42's own console and player, with no Plex or TV app yet.
   2. **PHASE-02: commercials** and **PHASE-03: Plex** both depend only on PHASE-01, so they **can run in parallel**.
   3. **PHASE-04: watching live TV on Google TV.** This needs PHASE-01 only, so it can also start in parallel with 02/03. It includes the client API, device pairing and a minimal admin console (login + Devices page). Pairing has to be approved somewhere, and none of the API is visible without the app.
   4. **PHASE-05: the Guide** (API + TV grid) builds on the TV app.
   5. **PHASE-06: managing channels, content and categories in the web console.** Needs Plex media items (03) and the console shell (04).
-  6. **PHASE-07: remote access** over the tailnet, plus optional mTLS. Only after the app works on the LAN.
+  6. **PHASE-07: client certificates (optional mTLS)** for self-built boxes, on the LAN. No Tailscale needed.
+  7. **PHASE-08: remote access over the tailnet** (Tailscale, `tailscale serve`, access rules). A follow-up: anjtv on the same LAN as Plex doesn't need it. Requirements and setup: [docs/tailnet-access.md](../tailnet-access.md).
 - No feature flags are needed: every phase has a real user-visible split.
 - New dependencies are the ones approved with the spec: `plexapi`, Compose for TV, Media3, and Retrofit (chosen over Ktor; see Risks). Test-only tools (Playwright, an adb driver) are added as dev dependencies when needed.
 - **Every phase is tried locally first:** before a phase PR opens, `scripts/deploy.sh local <phase branch>` and `make acceptance TARGET=local` must pass. The local LXC is also staging for now. Then `scripts/deploy.sh prod <tag>` after the merge. Commands are in [`docs/deployment.md`](../deployment.md).
@@ -30,7 +31,7 @@ PHASE-01 ─┬─ PHASE-02
           ├─ PHASE-03 ─────────────┐
           └─ PHASE-04 ─┬─ PHASE-05 │
                        ├─ PHASE-06 ┘ (needs 03 and 04)
-                       └─ PHASE-07
+                       └─ PHASE-07 ── PHASE-08
 ```
 
 ## Phases
@@ -573,27 +574,11 @@ PHASE-01 ─┬─ PHASE-02
 |---|---|---|---|
 | SPEC-001-UC-027-T01 | `GET /v1/admin/commercial-types`, `GET /v1/sync-runs` (recent runs, admin key); Commercials and Sync pages | none (parallel) | ~300 |
 
-### SPEC-001-PHASE-07: Remote access over the tailnet
+### SPEC-001-PHASE-07: Client certificates for self-built boxes (optional mTLS)
 - Branch: `spec-001/phase-07-remote-access`
 - Depends on: SPEC-001-PHASE-04 (blocked until it merges)
-- User-visible result: tagged devices (yours and invited friends') watch over the tailnet with HTTPS. Self-built Linux boxes can optionally also need a client certificate.
-- Delivers: REQ-023 (criteria 2–3), REQ-024
-
-#### SPEC-001-UC-028: Tailnet-only remote access
-- As the admin, I want anjtv reachable remotely only by tagged tailnet devices over HTTPS, so that friends can watch without opening my router.
-- Requirements: REQ-023 (criteria 2–3)
-- Acceptance criteria:
-
-| # | Given | When | Then | Tests |
-|---|---|---|---|---|
-| 1 | the LXC on the tailnet as `tag:anjtv-server` | a `tag:anjtv-client` device connects | it is served over HTTPS with a valid `*.ts.net` certificate | `access/test_network_exposure.py::test_req023_tailnet_https_and_tag` |
-| 2 | an untagged tailnet peer | it connects | it is refused by the ACLs | `access/test_network_exposure.py::test_req023_untagged_tailnet_peer_refused` |
-
-- Tasks:
-
-| Task | Summary | Depends on | Est. lines |
-|---|---|---|---|
-| SPEC-001-UC-028-T01 | LXC Tailscale setup (`/dev/net/tun`), `tailscale serve` config, ACL policy snippet and docs | none | ~200 |
+- User-visible result: on the LAN, with no Tailscale, a self-built Linux box can be made to need a client certificate as well as its device token; `anjtv-device-cert` issues and revokes them.
+- Delivers: REQ-024
 
 #### SPEC-001-UC-029: Optional mutual TLS for self-built boxes
 - As the admin, I want an extra client-certificate check for Linux boxes, so that a stolen token alone isn't enough.
@@ -611,11 +596,35 @@ PHASE-01 ─┬─ PHASE-02
 | SPEC-001-UC-029-T01 | mTLS listener on `ANJTV_MTLS_ADDRESS` requiring CA-signed client certs (with CRL) | none | ~250 |
 | SPEC-001-UC-029-T02 | `anjtv-device-cert issue/revoke` CLI | T01 (stacked) | ~300 |
 
+### SPEC-001-PHASE-08: Remote access over the tailnet
+- Branch: `spec-001/phase-08-tailnet-access`
+- Depends on: SPEC-001-PHASE-07 (blocked until it merges; the access rules also open its mTLS port)
+- User-visible result: tagged devices (yours and invited friends') watch over the tailnet with HTTPS at `https://<name>.<tailnet>.ts.net`. Nothing is port-forwarded. Not needed while anjtv runs on the same LAN as Plex.
+- Delivers: REQ-023 (criteria 2–3)
+- Before it starts, Anjana sets up the Tailscale side (see [docs/tailnet-access.md](../tailnet-access.md), *Prerequisites*): MagicDNS and HTTPS certificates on, the two tags in `tagOwners`, a one-off pre-approved auth key tagged `tag:anjtv-server`, and her review of the access rules.
+
+#### SPEC-001-UC-028: Tailnet-only remote access
+- As the admin, I want anjtv reachable remotely only by tagged tailnet devices over HTTPS, so that friends can watch without opening my router.
+- Requirements: REQ-023 (criteria 2–3)
+- Acceptance criteria:
+
+| # | Given | When | Then | Tests |
+|---|---|---|---|---|
+| 1 | the LXC on the tailnet as `tag:anjtv-server` | a `tag:anjtv-client` device connects | it is served over HTTPS with a valid `*.ts.net` certificate | `access/test_network_exposure.py::test_req023_tailnet_https_and_tag` |
+| 2 | an untagged tailnet peer not listed in the access rules | it connects | it is refused by the access rules | `access/test_network_exposure.py::test_req023_untagged_tailnet_peer_refused` (runs on an untagged node with `ACCEPTANCE_UNTAGGED_RUNNER=1`) |
+
+- Tasks:
+
+| Task | Summary | Depends on | Est. lines |
+|---|---|---|---|
+| SPEC-001-UC-028-T01 | `scripts/tailnet.sh local\|prod`: install Tailscale in the container, join as `tag:anjtv-server` with a one-off auth key (prompted or `TS_AUTHKEY`, sent on stdin, never stored), `tailscale serve --https=443` to `127.0.0.1:4242`; `/dev/net/tun` for Proxmox (`create-lxc.sh`) and the local Incus container; a device's last-seen address is its tailnet address behind `tailscale serve`; `acceptance.sh` finds the tailnet name. Relands the code first written in #71 (merged to PHASE-07, then reverted there) | none | ~200 |
+| SPEC-001-UC-028-T02 | Access rules `deploy/tailscale/policy.hujson` (tag owners; tagged clients and named friends to the server on 443 and 4443 only; replaces the default allow-all rule) and the remote-access steps in `docs/deployment.md`; enable the two tailnet tests | T01 (stacked) | ~100 |
+
 ## Local deployment (MacBook)
 The tested commands are in [`docs/deployment.md`](../deployment.md) (UC-030-T05), the single source for creating the local LXC, deploying and running the acceptance tests. Background, sample media tips and Google TV emulator/adb testing are in [`docs/dev/local-dev-mac.md`](../dev/local-dev-mac.md).
 
 ## Production deployment (Proxmox)
-- Once: `scripts/proxmox/create-lxc.sh`, run as root on the Proxmox host over SSH. It creates the Debian 13 LXC with `pct create`, adds read-only media mount points (`mp0: <host path>,mp=/mnt/media,ro=1`) and UID mapping. From PHASE-07 it also adds `/dev/net/tun`.
+- Once: `scripts/proxmox/create-lxc.sh`, run as root on the Proxmox host over SSH. It creates the Debian 13 LXC with `pct create`, adds read-only media mount points (`mp0: <host path>,mp=/mnt/media,ro=1`) and UID mapping. From PHASE-08 it also adds `/dev/net/tun`.
 - Each release: tag the phase merge (`v0.1.0` for PHASE-01, and so on), then run `scripts/deploy.sh prod v0.1.0` from the Mac. It connects to the container over SSH on the LAN, backs up `anjtv.db`, installs the release and restarts the service.
 - Rollback: `scripts/deploy.sh prod --rollback` switches back to the previous release and restores its database backup.
 
@@ -709,9 +718,10 @@ The tested commands are in [`docs/deployment.md`](../deployment.md) (UC-030-T05)
 | PHASE-06 | UC-026 | T01 | #74 | Released |
 | PHASE-06 | UC-026 | T02 | #75 | Released |
 | PHASE-06 | UC-027 | T01 | #76 | Released |
-| PHASE-07 | UC-028 | T01 | | Blocked |
 | PHASE-07 | UC-029 | T01 | | Blocked |
 | PHASE-07 | UC-029 | T02 | | Blocked |
+| PHASE-08 | UC-028 | T01 | | Blocked |
+| PHASE-08 | UC-028 | T02 | | Blocked |
 
 ## Risks and Open Questions
 - **UC-001-T01 is over 500 lines.** It merges FS42's upstream history, which can't be split meaningfully. It is the one planned size exception, and its PR will say why.
@@ -729,6 +739,7 @@ The tested commands are in [`docs/deployment.md`](../deployment.md) (UC-030-T05)
 <!-- Newest first. ISO 8601 UTC. Every plan change after approval: what changed, why, PR, approval, use cases added / changed / deprecated. -->
 | Date | Change | Reason | PR | Approved by | Use cases affected |
 |---|---|---|---|---|---|
+| 2026-12-07 | New PHASE-08 (remote access over the tailnet) takes UC-028 (REQ-023 criteria 2–3) out of PHASE-07, which now delivers only optional mTLS (UC-029, REQ-024) and works on the LAN. UC-028 gets a second task (T02: access rules, docs, enabling the tests); T01 relands the code from #71, which was reverted from the PHASE-07 branch. Tailscale prerequisites and access rules documented in `docs/tailnet-access.md`. | Anjana: Tailscale isn't needed while anjtv runs on the same LAN as Plex; tailnet requirements go in their own phase, reviewed separately | #80 | Approved by Anjana (chat, 2026-12-07T18:32Z) | UC-028 moved to PHASE-08 (task T02 added); PHASE-07 scope changed |
 | 2026-12-06 | PHASE-06: UC-027-T01 adds `GET /v1/sync-runs` (admin key, recent syncs and rebuilds) for the Sync page; console rebuilds are recorded in `anjtv_sync_runs` with a `kind` column. UC-024 criterion 2's test checks now-playing instead of `/v1/guide`, so PHASE-06 doesn't need PHASE-05. | REQ-029 asks the Sync page for recent runs, but the spec's API list had only `/latest`; PHASE-05 and PHASE-06 run in parallel | #76 | 223433117+queenanjana@users.noreply.github.com (chat, decision card, 2026-12-06T16:02:00.000Z) | UC-027 changed (task), UC-024 changed (test mapping) |
 | 2026-12-06 | PHASE-03: UC-010 criteria 1 and 2 also map to `anjtv-sync --json` tests (`test_req005_sync_reports_items_with_metadata`, `test_req005_sync_title_patterns_include_and_exclude`); the `/v1/guide` and admin-API tests stay pending, marked PHASE-05 and PHASE-06. Plex fixture decided (fake Plex server); Plex client uses Plex's JSON API over `requests` instead of `plexapi`; UC-010-T02 adds a migration for Plex tags on `anjtv_media_items`; UC-011-T01 shares PHASE-04's `anjtv/api/` modules. | PHASE-03 needs criteria it can pass without the Guide or admin API; fewer dependencies; the Plex fixture decision was due in UC-010-T01 | #26 | 223433117+queenanjana@users.noreply.github.com (chat, 2026-12-06T09:50:28.000Z) | UC-010, UC-011 changed (test mapping and task notes) |
 | 2026-12-06 | PHASE-01: status rows filled in. Criteria whose tests need a later phase's interface (`anjtv-sync`, `/v1/guide`, `/v1/channels`, the admin API) now also map to PHASE-01 tests through `anjtv-build` and FS42's API; the later-phase tests stay pending and are marked with that phase. *Local deployment* now points to `docs/deployment.md`. | PHASE-01 has no client or admin API yet, so its criteria needed tests it can pass; one source for deployment steps | #22 | 223433117+queenanjana@users.noreply.github.com (chat, 2026-12-06T09:23:41.000Z) | UC-002, UC-003, UC-004, UC-005, UC-006 changed (test mapping only) |
