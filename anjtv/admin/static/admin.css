@@ -17,3 +17,19 @@ td, th { padding: .4rem; text-align: left; border-bottom: 1px solid #dde; overfl
 .pairing { padding: .75rem; margin-bottom: .75rem; background: #fff; border-left: 4px solid #ffc400; }
 .pairing input { max-width: 100%; }
 .code { font-family: ui-monospace, monospace; font-size: 1.4rem; letter-spacing: .15em; }
+.field { margin-bottom: .6rem; }
+.field input, .field select, .field textarea { width: 100%; }
+.field small { display: block; }
+fieldset { border: 1px solid #dde; margin: 0 0 1rem; padding: .5rem .75rem; min-width: 0; }
+.actions { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin: .75rem 0; }
+.danger { background: #b00020; color: #fff; }
+.channel-list { list-style: none; padding: 0; }
+.channel-list li { padding: .5rem 0; border-bottom: 1px solid #dde; overflow-wrap: anywhere; }
+.error ul { margin: .25rem 0; }
+.items { list-style: none; padding: 0; }
+.items li { padding: .4rem 0; border-bottom: 1px solid #dde; overflow-wrap: anywhere; }
+.bulk { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; padding: .5rem; background: #fff; }
+.bulk select { max-width: 100%; }
+.tag { display: inline-block; margin-left: .3rem; padding: 0 .4rem; border-radius: .6rem; background: #e3e6ff; font-size: .85em; }
+.filters details { margin-bottom: .5rem; }
+.pure-menu-horizontal { white-space: normal; }

@@ -2,6 +2,15 @@
 
 Newest first. One entry per released phase.
 
+## SPEC-001-PHASE-06: Manage channels and content in the web console (2026-12-06)
+- Categories: your own tags for Plex items. `GET/POST /v1/admin/categories`, `DELETE /v1/admin/categories/{category_name}` (reports the channels that used it) and `POST /v1/admin/category-assignments` (bulk add/remove, all or nothing). Channels can include `categories` and leave out `exclude_categories`.
+- Channels API (admin key): `GET/POST /v1/admin/channels`, `PATCH/DELETE /v1/admin/channels/{channel_number}`. Invalid definitions get 422 problem details with an `errors` list per field; duplicate numbers get 409. Changes apply at the next build.
+- `POST /v1/admin/rebuilds` rebuilds schedules now (optionally after a Plex sync); `{"wait": true}` waits for the result. Console rebuilds are recorded as runs of kind `rebuild`.
+- `GET /v1/admin/media-items`: search and filter Plex items (show, year, collection, genre, category, channel) with paging.
+- `GET /v1/admin/commercial-types` and `GET /v1/sync-runs` (recent syncs and rebuilds).
+- Admin console pages: Channels (add, edit, delete, rebuild), Content (search, filter, bulk category changes), Categories, Commercials and Sync (recent runs, sync or rebuild now).
+- Verified on the local LXC: `make acceptance TARGET=local` 97 passed; the 2 failures were one racy console test, fixed and re-run (admin console tests 15 passed). Later-phase tests stay pending.
+
 ## SPEC-001-PHASE-05: Cable-box Guide on Google TV (2026-12-06)
 - `GET /v1/guide?start_time=<ISO time with zone>&hours=<1..24>` (device token; defaults: now, 3 hours): per visible channel, the programs overlapping the window with title, show, season/episode, year, summary and UTC start/end. Commercial breaks are folded into their program; metadata comes from Plex, or from the file name (`S01E02`) for folder files. Bad `hours` or a zone-less time gets 400 problem details.
 - TV app: Menu, OK (or the Guide key, where the TV passes it to apps) opens a full-screen Guide: channels as rows, 30-minute columns, 3 hours on screen, a red NOW tab with what has aired shaded, times in the TV's local time zone. Arrows move cell by cell and scroll up to 24 hours ahead, even past movies and off-air channels.

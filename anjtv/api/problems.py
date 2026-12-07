@@ -22,10 +22,12 @@ class ProblemError(Exception):
 
 
 def problem(status: int, title: str | None = None, detail: str | None = None,
-            headers: dict[str, str] | None = None) -> JSONResponse:
+            headers: dict[str, str] | None = None, extra: dict | None = None) -> JSONResponse:
+    """`extra` adds snake_case extension members, e.g. `errors: [{field, message}]`."""
     body = {"type": "about:blank", "title": title or HTTPStatus(status).phrase, "status": status}
     if detail:
         body["detail"] = detail
+    body.update(extra or {})
     return JSONResponse(body, status_code=status, media_type=MEDIA_TYPE, headers=headers)
 
 

@@ -571,7 +571,7 @@ PHASE-01 ─┬─ PHASE-02
 
 | Task | Summary | Depends on | Est. lines |
 |---|---|---|---|
-| SPEC-001-UC-027-T01 | `GET /v1/admin/commercial-types`; Commercials and Sync pages | none (parallel) | ~300 |
+| SPEC-001-UC-027-T01 | `GET /v1/admin/commercial-types`, `GET /v1/sync-runs` (recent runs, admin key); Commercials and Sync pages | none (parallel) | ~300 |
 
 ### SPEC-001-PHASE-07: Remote access over the tailnet
 - Branch: `spec-001/phase-07-remote-access`
@@ -702,13 +702,13 @@ The tested commands are in [`docs/deployment.md`](../deployment.md) (UC-030-T05)
 | PHASE-05 | UC-022 | T01 | #64 | Released |
 | PHASE-05 | UC-023 | T01 | #65 | Released |
 | PHASE-05 | UC-023 | T02 | #72 | Released |
-| PHASE-06 | UC-024 | T01 | | Blocked |
-| PHASE-06 | UC-024 | T02 | | Blocked |
-| PHASE-06 | UC-025 | T01 | | Blocked |
-| PHASE-06 | UC-025 | T02 | | Blocked |
-| PHASE-06 | UC-026 | T01 | | Blocked |
-| PHASE-06 | UC-026 | T02 | | Blocked |
-| PHASE-06 | UC-027 | T01 | | Blocked |
+| PHASE-06 | UC-024 | T01 | #66 | Released |
+| PHASE-06 | UC-024 | T02 | #67 | Released |
+| PHASE-06 | UC-025 | T01 | #68 | Released |
+| PHASE-06 | UC-025 | T02 | #73 | Released |
+| PHASE-06 | UC-026 | T01 | #74 | Released |
+| PHASE-06 | UC-026 | T02 | #75 | Released |
+| PHASE-06 | UC-027 | T01 | #76 | Released |
 | PHASE-07 | UC-028 | T01 | | Blocked |
 | PHASE-07 | UC-029 | T01 | | Blocked |
 | PHASE-07 | UC-029 | T02 | | Blocked |
@@ -729,5 +729,6 @@ The tested commands are in [`docs/deployment.md`](../deployment.md) (UC-030-T05)
 <!-- Newest first. ISO 8601 UTC. Every plan change after approval: what changed, why, PR, approval, use cases added / changed / deprecated. -->
 | Date | Change | Reason | PR | Approved by | Use cases affected |
 |---|---|---|---|---|---|
+| 2026-12-06 | PHASE-06: UC-027-T01 adds `GET /v1/sync-runs` (admin key, recent syncs and rebuilds) for the Sync page; console rebuilds are recorded in `anjtv_sync_runs` with a `kind` column. UC-024 criterion 2's test checks now-playing instead of `/v1/guide`, so PHASE-06 doesn't need PHASE-05. | REQ-029 asks the Sync page for recent runs, but the spec's API list had only `/latest`; PHASE-05 and PHASE-06 run in parallel | #76 | 223433117+queenanjana@users.noreply.github.com (chat, decision card, 2026-12-06T16:02:00.000Z) | UC-027 changed (task), UC-024 changed (test mapping) |
 | 2026-12-06 | PHASE-03: UC-010 criteria 1 and 2 also map to `anjtv-sync --json` tests (`test_req005_sync_reports_items_with_metadata`, `test_req005_sync_title_patterns_include_and_exclude`); the `/v1/guide` and admin-API tests stay pending, marked PHASE-05 and PHASE-06. Plex fixture decided (fake Plex server); Plex client uses Plex's JSON API over `requests` instead of `plexapi`; UC-010-T02 adds a migration for Plex tags on `anjtv_media_items`; UC-011-T01 shares PHASE-04's `anjtv/api/` modules. | PHASE-03 needs criteria it can pass without the Guide or admin API; fewer dependencies; the Plex fixture decision was due in UC-010-T01 | #26 | 223433117+queenanjana@users.noreply.github.com (chat, 2026-12-06T09:50:28.000Z) | UC-010, UC-011 changed (test mapping and task notes) |
 | 2026-12-06 | PHASE-01: status rows filled in. Criteria whose tests need a later phase's interface (`anjtv-sync`, `/v1/guide`, `/v1/channels`, the admin API) now also map to PHASE-01 tests through `anjtv-build` and FS42's API; the later-phase tests stay pending and are marked with that phase. *Local deployment* now points to `docs/deployment.md`. | PHASE-01 has no client or admin API yet, so its criteria needed tests it can pass; one source for deployment steps | #22 | 223433117+queenanjana@users.noreply.github.com (chat, 2026-12-06T09:23:41.000Z) | UC-002, UC-003, UC-004, UC-005, UC-006 changed (test mapping only) |

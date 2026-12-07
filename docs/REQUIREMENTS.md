@@ -1,6 +1,6 @@
 # Requirements: anjtv
 
-- Last updated: 2026-12-06T05:35:24.205Z
+- Last updated: 2026-12-06T16:48:23.000Z
 
 What the application does now. Every functionality or behaviour change updates this file in the same change.
 See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
@@ -299,7 +299,7 @@ See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
   - WHEN a channel selects by category THE SYSTEM SHALL include the items in that category on the next rebuild, alongside any Plex-rule matches, and SHALL exclude items in a category the channel lists under `exclude_categories`.
   - WHEN a category is deleted THE SYSTEM SHALL remove its assignments and report which channels used it.
 - Specs: [SPEC-001](specs/SPEC-001-plex-channels-guide-google-tv.md)
-- Tests: `tests/acceptance/channels/test_categories.py` (acceptance, pending)
+- Tests: `tests/acceptance/channels/test_categories.py` (acceptance), `tests/unit/test_categories.py`, `tests/unit/test_plex_rules.py` (unit)
 - Interfaces: `table:anjtv_categories` · `table:anjtv_media_item_categories` · `GET /v1/admin/categories` · `POST /v1/admin/categories` · `DELETE /v1/admin/categories/{category_name}` · `POST /v1/admin/category-assignments` · `GET /v1/admin/media-items` · `cli:anjtv-build`
 
 ### REQ-029: Web admin console
@@ -311,11 +311,12 @@ See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
   - WHEN the admin opens the commercials, devices or sync pages THE SYSTEM SHALL show commercial types with file counts, devices with pairing approval and revoke (REQ-021, REQ-022), and recent sync/rebuild runs.
   - WHEN the console calls the backend THE SYSTEM SHALL use the admin endpoints (`/v1/admin/…`, `/v1/devices`, `/v1/device-pairings`), and a device token SHALL NOT open the console.
 - Specs: [SPEC-001](specs/SPEC-001-plex-channels-guide-google-tv.md)
-- Tests: `tests/acceptance/admin_console/test_admin_console.py` (acceptance, pending)
-- Interfaces: `screen:AdminConsole` · `screen:AdminChannels` · `screen:AdminContent` · `screen:DevicesAdmin` · `GET /v1/admin/channels` · `POST /v1/admin/channels` · `PATCH /v1/admin/channels/{channel_number}` · `DELETE /v1/admin/channels/{channel_number}` · `GET /v1/admin/media-items` · `POST /v1/admin/category-assignments` · `GET /v1/admin/commercial-types` · `POST /v1/admin/rebuilds` · `GET /v1/devices` · `DELETE /v1/devices/{device_id}`
+- Tests: `tests/acceptance/admin_console/test_admin_console.py` (acceptance), `tests/unit/test_admin_console.py`, `tests/unit/test_admin_channels.py`, `tests/unit/test_media_items_api.py`, `tests/unit/test_admin_commercials_sync.py` (unit)
+- Interfaces: `screen:AdminConsole` · `screen:AdminChannels` · `screen:AdminContent` · `screen:DevicesAdmin` · `GET /v1/admin/channels` · `POST /v1/admin/channels` · `PATCH /v1/admin/channels/{channel_number}` · `DELETE /v1/admin/channels/{channel_number}` · `GET /v1/admin/media-items` · `POST /v1/admin/category-assignments` · `GET /v1/admin/commercial-types` · `POST /v1/admin/rebuilds` · `GET /v1/sync-runs` · `GET /v1/sync-runs/latest` · `table:anjtv_sync_runs` · `screen:AdminCategories` · `screen:AdminCommercials` · `screen:AdminSync` · `GET /v1/devices` · `DELETE /v1/devices/{device_id}`
 
 ## Changelog
 <!-- Newest first. ISO 8601 UTC. One line per change: what changed and why. -->
+- 2026-12-06T16:48:23.000Z: REQ-029 interfaces gain `GET /v1/sync-runs` (recent syncs and rebuilds for the console's Sync page, admin key), approved by Anjana in chat (SPEC-001 plan change, PHASE-06); rebuilds started from the console are recorded in `anjtv_sync_runs` with `kind` = `rebuild`.
 - 2026-12-06T11:57:41.380Z: REQ-018 clarified (SPEC-001, owner's decision in chat): the channel banner shows times in the TV's local time zone; the API stays UTC.
 - 2026-12-06T11:50:00.000Z: No requirement change. SPEC-001 spec and plan approval records and the gate approver list now name Anjana by her GitHub noreply address instead of a personal email (repository made public).
 - 2026-12-06T05:35:24.205Z: REQ-005 amended in review (SPEC-001): title patterns and exact titles as content rules, mixed with collections, genres/labels, folders and categories.
