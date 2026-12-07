@@ -8,7 +8,6 @@
 # match). The container is unprivileged; media must be readable by "other" (or map a group).
 # Afterwards: add your SSH key to the container's root, then deploy from the Mac with
 #   ANJTV_PROD_SSH=root@<container address> scripts/deploy.sh prod <tag>
-# and join the tailnet with  ANJTV_PROD_SSH=... scripts/tailnet.sh prod
 set -euo pipefail
 
 ID=""; STORAGE=local-lvm; BRIDGE=vmbr0; TEMPLATE=""; MEDIA=()
@@ -19,11 +18,11 @@ while [[ $# -gt 0 ]]; do
     --storage) STORAGE=$2; shift 2 ;;
     --bridge) BRIDGE=$2; shift 2 ;;
     --template) TEMPLATE=$2; shift 2 ;;
-    -h|--help) sed -n '2,13p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,12p' "$0"; exit 0 ;;
     *) echo "create-lxc: unknown option $1" >&2; exit 2 ;;
   esac
 done
-[[ -n $ID && ${#MEDIA[@]} -gt 0 ]] || { sed -n '2,13p' "$0" >&2; exit 2; }
+[[ -n $ID && ${#MEDIA[@]} -gt 0 ]] || { sed -n '2,12p' "$0" >&2; exit 2; }
 command -v pct >/dev/null || { echo "create-lxc: run this on the Proxmox host (pct not found)" >&2; exit 1; }
 
 if [[ -z $TEMPLATE ]]; then
@@ -42,12 +41,6 @@ for i in "${!MEDIA[@]}"; do
   target=/mnt/media; [[ $i -gt 0 ]] && target=/mnt/media$i
   pct set "$ID" "-mp$i" "${MEDIA[$i]},mp=$target,ro=1"
 done
-
-# Tailscale (REQ-023, scripts/tailnet.sh) needs the host's TUN device inside the container.
-cat >> "/etc/pve/lxc/$ID.conf" <<'TUN'
-lxc.cgroup2.devices.allow: c 10:200 rwm
-lxc.mount.entry: /dev/net/tun dev/net/tun none bind,create=file
-TUN
 
 pct start "$ID"
 pct exec "$ID" -- bash -c 'apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq openssh-server >/dev/null'

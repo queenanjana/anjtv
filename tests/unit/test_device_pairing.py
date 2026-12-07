@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 from anjtv import api, db
 from anjtv.access import pairings
 from anjtv.access.tokens import hash_token
-from anjtv.api import auth, device_pairings
+from anjtv.api import device_pairings
 from anjtv.api.problems import ProblemError
 from anjtv.timeutil import utc_now
 
@@ -186,7 +186,7 @@ def _request(peer, headers=None):
 
 @pytest.mark.req("REQ-021")
 def test_source_address_behind_tailscale_serve():
-    address = auth.client_address
+    address = device_pairings._address
     assert address(_request("192.168.1.20")) == "192.168.1.20"
     # forwarding headers are ignored unless the peer is the local proxy
     assert address(_request("192.168.1.20", {"X-Forwarded-For": "100.64.0.9"})) == "192.168.1.20"

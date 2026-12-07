@@ -42,27 +42,6 @@ def find_device(connection: sqlite3.Connection, token: str) -> Device | None:
     return Device(row["device_id"], row["name"]) if row else None
 
 
-LOOPBACK = {"127.0.0.1", "::1"}
-
-
-def client_address(request: Request) -> str:
-    """Who is asking: for the pairing rate limit and a device's last-seen address (REQ-021, REQ-022).
-
-    Over the tailnet, `tailscale serve` proxies from loopback, so every TV would share 127.0.0.1.
-    Only then are its forwarding headers trusted: the last X-Forwarded-For entry (the one Serve
-    adds) is the TV's own tailnet address. The login is only a fallback, because every TV in a
-    household is usually signed in as the same person and would otherwise share one key.
-    """
-    peer = request.client.host if request.client else "unknown"
-    if peer not in LOOPBACK:
-        return peer
-    forwarded = request.headers.get("x-forwarded-for", "").split(",")[-1].strip()
-    if forwarded:
-        return forwarded
-    login = request.headers.get("tailscale-user-login")
-    return f"tailnet-user:{login}" if login else peer
-
-
 def require_device(request: Request) -> Device:
     """Dependency for client endpoints: the paired, unrevoked device making the request."""
     token = _bearer_token(request)
@@ -71,7 +50,7 @@ def require_device(request: Request) -> Device:
         with db.transaction() as connection:
             device = find_device(connection, token)
             if device is not None:
-                devices.mark_seen(connection, device.device_id, client_address(request))
+                devices.mark_seen(connection, device.device_id, request.client.host if request.client else "unknown")
     if device is None:
         raise ProblemError(401, "Unauthorized", "a valid device token is required",
                            headers={"WWW-Authenticate": "Bearer"})

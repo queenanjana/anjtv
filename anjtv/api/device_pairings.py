@@ -11,7 +11,7 @@ from pydantic import BaseModel, StringConstraints
 
 from anjtv import db
 from anjtv.access import pairings
-from anjtv.api.auth import client_address, require_admin_key
+from anjtv.api.auth import require_admin_key
 from anjtv.api.problems import ProblemError
 
 REQUESTS_PER_MINUTE = 10
@@ -57,6 +57,27 @@ class Approval(BaseModel):
     device_name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
 
 
+LOOPBACK = {"127.0.0.1", "::1"}
+
+
+def _address(request: Request) -> str:
+    """Who is asking, for the rate limit and code replacement.
+
+    Over the tailnet, `tailscale serve` proxies from loopback, so every TV would share 127.0.0.1.
+    Only then are its forwarding headers trusted: the last X-Forwarded-For entry (the one Serve
+    adds) is the TV's own tailnet address. The login is only a fallback, because every TV in a
+    household is usually signed in as the same person and would otherwise share one key.
+    """
+    peer = request.client.host if request.client else "unknown"
+    if peer not in LOOPBACK:
+        return peer
+    forwarded = request.headers.get("x-forwarded-for", "").split(",")[-1].strip()
+    if forwarded:
+        return forwarded
+    login = request.headers.get("tailscale-user-login")
+    return f"tailnet-user:{login}" if login else peer
+
+
 def _summary(row) -> dict:
     return {"pairing_id": row["pairing_id"], "pairing_code": row["code"], "status": row["status"],
             "created_at": row["created_at"], "expires_at": row["expires_at"]}
@@ -69,7 +90,7 @@ def _raise(exc: pairings.PairingError) -> None:
 
 @router.post("", status_code=201)
 def start_pairing(request: Request) -> dict:
-    address = client_address(request)
+    address = _address(request)
     if not limiter.allow(address):
         raise ProblemError(429, "Too many requests", f"at most {REQUESTS_PER_MINUTE} pairing requests a minute",
                            headers={"Retry-After": "60"})

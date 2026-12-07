@@ -86,27 +86,3 @@ def test_last_seen_written_at_most_once_a_minute(tmp_path):
         assert seen() == (utc_stamp(now + timedelta(seconds=40)), "10.0.0.6")
         devices.mark_seen(connection, "d", "10.0.0.6", now + timedelta(seconds=100))
         assert seen()[0] == utc_stamp(now + timedelta(seconds=100))
-
-
-@pytest.mark.req("REQ-022")
-@pytest.mark.req("REQ-023")
-def test_last_seen_address_is_the_tailnet_device_behind_tailscale_serve(tmp_path, monkeypatch):
-    monkeypatch.setenv("ANJTV_DB_PATH", str(tmp_path / "anjtv.db"))
-    monkeypatch.setenv("ANJTV_API_KEY", ADMIN["X-API-Key"])
-    db.migrate()
-    with db.transaction() as connection:
-        connection.execute("INSERT INTO anjtv_devices (device_id, name, token_hash, created_at) VALUES (?, ?, ?, ?)",
-                           ("d1", "Cabin TV", hash_token("tv-token"), utc_stamp(utc_now())))
-    probe = APIRouter()
-
-    @probe.get("/v1/probe", dependencies=[Depends(auth.require_device)])
-    def probe_route():
-        return {}
-
-    monkeypatch.setattr(api, "ROUTERS", api.ROUTERS + [probe])
-    app = FastAPI()
-    api.install(app)
-    served = TestClient(app, client=("127.0.0.1", 50000))  # tailscale serve proxies from loopback
-    served.get("/v1/probe", headers={**DEVICE, "X-Forwarded-For": "100.64.0.7"})
-    device = served.get("/v1/devices", headers=ADMIN).json()["devices"][0]
-    assert device["last_seen_address"] == "100.64.0.7"
