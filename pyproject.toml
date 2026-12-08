@@ -37,3 +37,18 @@ version = { attr = "anjtv.__version__" }
 # backend and run with `make acceptance`; tests/retired/ never runs.
 testpaths = ["test", "tests/unit"]
 norecursedirs = ["tests/retired", ".venv", "runtime", "catalog"]
+
+# Lint (dev-standards scripts/test/lint.sh): upstream FieldStation42 code is left as upstream keeps it
+# (docs/upstream.md). fs42/ has its own .ruff.toml, so ruff still checks it when lint.sh names its files.
+[tool.ruff]
+extend-exclude = ["fs42", "test", "station_42.py", "field_player.py", "page_stream", "install", "docker"]
+force-exclude = true
+
+[tool.mypy]
+strict = true
+exclude = ["^fs42/", "^test/", "^station_42\\.py$", "^field_player\\.py$", "^page_stream/"]
+
+[[tool.mypy.overrides]]
+module = ["fs42.*", "test.*", "station_42", "field_player", "page_stream.*"]
+ignore_errors = true
+follow_imports = "silent"

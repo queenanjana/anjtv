@@ -197,3 +197,6 @@ hls/
 web_urls/
 
 .fuse_hidden*
+
+# dev-standards test helpers (the lib/ rule above is for Python builds)
+!scripts/test/lib/
