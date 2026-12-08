@@ -1,4 +1,5 @@
 """[REQ-022] Device list, last-seen tracking and revoke."""
+
 from datetime import timedelta
 
 import pytest
@@ -21,8 +22,10 @@ def client(tmp_path, monkeypatch):
     monkeypatch.setenv("ANJTV_API_KEY", ADMIN["X-API-Key"])
     db.migrate()
     with db.transaction() as connection:
-        connection.execute("INSERT INTO anjtv_devices (device_id, name, token_hash, created_at) VALUES (?, ?, ?, ?)",
-                           ("d1", "Living room", hash_token("tv-token"), utc_stamp(utc_now())))
+        connection.execute(
+            "INSERT INTO anjtv_devices (device_id, name, token_hash, created_at) VALUES (?, ?, ?, ?)",
+            ("d1", "Living room", hash_token("tv-token"), utc_stamp(utc_now())),
+        )
     probe = APIRouter()
 
     @probe.get("/v1/probe", dependencies=[Depends(auth.require_device)])
@@ -41,7 +44,10 @@ def test_list_shows_last_seen_after_a_request(client):
     assert before["device_name"] == "Living room" and before["last_seen_at"] is None
     client.get("/v1/probe", headers=DEVICE)
     after = client.get("/v1/devices", headers=ADMIN).json()["devices"][0]
-    assert after["last_seen_at"].endswith("Z") and after["last_seen_address"] == "testclient"
+    assert (
+        after["last_seen_at"].endswith("Z")
+        and after["last_seen_address"] == "testclient"
+    )
 
 
 @pytest.mark.req("REQ-022")
@@ -56,9 +62,14 @@ def test_revoke_blocks_next_request(client):
 @pytest.mark.req("REQ-022")
 def test_uncollected_approval_not_listed(client):
     with db.transaction() as connection:
-        connection.execute("INSERT INTO anjtv_devices (device_id, name, token_hash, created_at) VALUES (?, ?, ?, ?)",
-                           ("d2", "Bedroom", "unclaimed:p1", utc_stamp(utc_now())))
-    names = [d["device_name"] for d in client.get("/v1/devices", headers=ADMIN).json()["devices"]]
+        connection.execute(
+            "INSERT INTO anjtv_devices (device_id, name, token_hash, created_at) VALUES (?, ?, ?, ?)",
+            ("d2", "Bedroom", "unclaimed:p1", utc_stamp(utc_now())),
+        )
+    names = [
+        d["device_name"]
+        for d in client.get("/v1/devices", headers=ADMIN).json()["devices"]
+    ]
     assert names == ["Living room"]
 
 
@@ -73,11 +84,18 @@ def test_last_seen_written_at_most_once_a_minute(tmp_path):
     db.migrate(tmp_path / "a.db")
     now = utc_now()
     with db.transaction(tmp_path / "a.db") as connection:
-        connection.execute("INSERT INTO anjtv_devices (device_id, name, token_hash, created_at) "
-                           "VALUES ('d', 'TV', 'h', ?)", (utc_stamp(now),))
+        connection.execute(
+            "INSERT INTO anjtv_devices (device_id, name, token_hash, created_at) "
+            "VALUES ('d', 'TV', 'h', ?)",
+            (utc_stamp(now),),
+        )
 
         def seen():
-            return tuple(connection.execute("SELECT last_seen_at, last_seen_address FROM anjtv_devices").fetchone())
+            return tuple(
+                connection.execute(
+                    "SELECT last_seen_at, last_seen_address FROM anjtv_devices"
+                ).fetchone()
+            )
 
         devices.mark_seen(connection, "d", "10.0.0.5", now)
         devices.mark_seen(connection, "d", "10.0.0.5", now + timedelta(seconds=30))

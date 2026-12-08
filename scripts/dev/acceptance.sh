@@ -11,7 +11,10 @@ target=${1:-local}; shift || true
 [[ $target == staging ]] && target=local
 conf="$HOME/.config/anjtv/acceptance-$target.env"
 [[ -f $conf ]] || { echo "acceptance: missing $conf (see docs/deployment.md)" >&2; exit 2; }
-set -a; . "$conf"; set +a
+set -a
+# shellcheck disable=SC1090  # settings file outside the repo
+. "$conf"
+set +a
 
 # Scratch folders on the backend host, writable by the anjtv user the CLI runs as.
 read -r -a cli <<< "${ACCEPTANCE_CLI:?}"

@@ -1,4 +1,5 @@
 """[REQ-015] Media streaming: catalogued files only, with HTTP range support."""
+
 import os
 
 import pytest
@@ -6,7 +7,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from anjtv import api, db, media_library
-from anjtv.api.auth import hash_token
+from anjtv.access.tokens import hash_token
 from anjtv.media_ids import media_id
 
 CONTENT = bytes(range(256)) * 16  # 4 KiB
@@ -18,8 +19,11 @@ def setup(tmp_path, monkeypatch):
     monkeypatch.setenv("ANJTV_DB_PATH", str(tmp_path / "anjtv.db"))
     db.migrate()
     with db.connect() as connection:
-        connection.execute("INSERT INTO anjtv_devices (device_id, name, token_hash, created_at) "
-                           "VALUES ('d', 'TV', ?, '2026-12-06T00:00:00.000Z')", (hash_token("t"),))
+        connection.execute(
+            "INSERT INTO anjtv_devices (device_id, name, token_hash, created_at) "
+            "VALUES ('d', 'TV', ?, '2026-12-06T00:00:00.000Z')",
+            (hash_token("t"),),
+        )
     media = tmp_path / "media"
     media.mkdir()
     (media / "ep1.mp4").write_bytes(CONTENT)
@@ -35,7 +39,7 @@ def setup(tmp_path, monkeypatch):
 
 @pytest.mark.req("REQ-015")
 def test_catalogued_file_streams_with_ranges(setup):
-    client, root = setup
+    client, _root = setup
     url = f"/v1/media/{media_id('catalog/ch002/content/ep1.mp4')}"
     head = client.head(url)
     assert head.status_code == 200 and head.headers["accept-ranges"] == "bytes"
@@ -52,7 +56,9 @@ def test_link_target_id_also_served(setup):
 
 
 @pytest.mark.req("REQ-015")
-@pytest.mark.parametrize("bad", ["does-not-exist", "..%2F..%2Fetc%2Fpasswd", "%2Fetc%2Fpasswd", "0" * 24])
+@pytest.mark.parametrize(
+    "bad", ["does-not-exist", "..%2F..%2Fetc%2Fpasswd", "%2Fetc%2Fpasswd", "0" * 24]
+)
 def test_unknown_or_traversal_is_404(setup, bad):
     client, _ = setup
     response = client.get(f"/v1/media/{bad}")
@@ -62,7 +68,9 @@ def test_unknown_or_traversal_is_404(setup, bad):
 @pytest.mark.req("REQ-015")
 def test_uncatalogued_file_never_served(setup):
     client, root = setup
-    response = client.get(f"/v1/media/{media_id(str(root / 'media' / 'not-catalogued.mp4'))}")
+    response = client.get(
+        f"/v1/media/{media_id(str(root / 'media' / 'not-catalogued.mp4'))}"
+    )
     assert response.status_code == 404
 
 
@@ -74,7 +82,9 @@ def test_off_air_and_slot_filler_videos_served(setup):
     for name in names:
         (root / "runtime" / name).write_bytes(b"video")
     for name in names:
-        assert client.get(f"/v1/media/{media_id('runtime/' + name)}").status_code == 200, name
+        assert (
+            client.get(f"/v1/media/{media_id('runtime/' + name)}").status_code == 200
+        ), name
 
 
 @pytest.mark.req("REQ-015")
@@ -91,7 +101,10 @@ def test_rescan_is_throttled(tmp_path):
 @pytest.mark.req("REQ-015")
 def test_needs_device_token(setup):
     client, _ = setup
-    assert client.get(f"/v1/media/{'a' * 24}", headers={"Authorization": ""}).status_code == 401
+    assert (
+        client.get(f"/v1/media/{'a' * 24}", headers={"Authorization": ""}).status_code
+        == 401
+    )
 
 
 @pytest.mark.req("REQ-015")
@@ -104,6 +117,10 @@ def test_catalogue_entries_found_through_a_symlinked_catalog(tmp_path):
     release.mkdir()
     (release / "catalog").symlink_to(tmp_path / "state" / "catalog")
     library = media_library.MediaLibrary(release / "catalog", ())
-    resolved = (tmp_path / "state" / "catalog" / "ch002" / "content" / "show.mp4").resolve()
+    resolved = (
+        tmp_path / "state" / "catalog" / "ch002" / "content" / "show.mp4"
+    ).resolve()
     assert library.path_for(media_id(str(resolved)), now=0) == str(resolved)
-    assert library.path_for(media_id(str(release / "catalog" / "ch002" / "content" / "show.mp4")), now=0)
+    assert library.path_for(
+        media_id(str(release / "catalog" / "ch002" / "content" / "show.mp4")), now=0
+    )

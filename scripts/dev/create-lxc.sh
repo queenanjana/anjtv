@@ -26,7 +26,7 @@ command -v limactl >/dev/null || { echo "create-lxc: limactl not found; run: bre
 mkdir -p "$MEDIA"/{shows,movies,commercials}
 chmod -R a+rX "$MEDIA"   # virtiofs can't ID-map, so the container reads media as "other"
 
-if limactl list -q | grep -qx "$VM"; then
+if grep -qx "$VM" <<< "$(limactl list -q)"; then
   say "Lima VM $VM exists; starting it"
   limactl start "$VM" >/dev/null 2>&1 || true
 else

@@ -1,4 +1,5 @@
 """[REQ-029][REQ-028] GET /v1/admin/media-items: search, filters, channel rules, paging."""
+
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -13,10 +14,21 @@ KEY = "unit-admin-key-e41f"
 
 
 def _item(key, title, show=None, year=1990, collections=(), genres=()):
-    return MediaItem(rating_key=key, media_type="episode" if show else "movie", library="TV" if show else "Movies",
-                     title=title, show_title=show, season_number=1 if show else None,
-                     episode_number=int(key[1:]) if show else None, year=year, summary="", duration_ms=1,
-                     local_path=f"/m/{key}.mp4", collections=collections, genres=genres)
+    return MediaItem(
+        rating_key=key,
+        media_type="episode" if show else "movie",
+        library="TV" if show else "Movies",
+        title=title,
+        show_title=show,
+        season_number=1 if show else None,
+        episode_number=int(key[1:]) if show else None,
+        year=year,
+        summary="",
+        duration_ms=1,
+        local_path=f"/m/{key}.mp4",
+        collections=collections,
+        genres=genres,
+    )
 
 
 @pytest.fixture
@@ -26,21 +38,40 @@ def client(tmp_path, monkeypatch):
     monkeypatch.delenv("ANJTV_COMMERCIALS_DIR", raising=False)
     db.migrate()
     with db.connect() as connection:
-        replace_all(connection, [_item("e1", "Pilot", "Star Trek", 1966, genres=("Sci-Fi",)),
-                                 _item("e2", "Naked Time", "Star Trek", 1966, genres=("Sci-Fi",)),
-                                 _item("m3", "Elf", year=2003, collections=("anjtv: Xmas",)),
-                                 _item("m4", "Heat", year=1995)])
+        replace_all(
+            connection,
+            [
+                _item("e1", "Pilot", "Star Trek", 1966, genres=("Sci-Fi",)),
+                _item("e2", "Naked Time", "Star Trek", 1966, genres=("Sci-Fi",)),
+                _item("m3", "Elf", year=2003, collections=("anjtv: Xmas",)),
+                _item("m4", "Heat", year=1995),
+            ],
+        )
         categories.create(connection, "xmas")
-        elf = connection.execute("SELECT media_item_id FROM anjtv_media_items WHERE title = 'Elf'").fetchone()[0]
+        elf = connection.execute(
+            "SELECT media_item_id FROM anjtv_media_items WHERE title = 'Elf'"
+        ).fetchone()[0]
         categories.assign(connection, [elf], ["xmas"], [])
-        store.replace_lineup(connection, [Channel(3, "Trek", plex={"library": "TV"}, title_patterns=("star trek*",))])
+        store.replace_lineup(
+            connection,
+            [
+                Channel(
+                    3, "Trek", plex={"library": "TV"}, title_patterns=("star trek*",)
+                )
+            ],
+        )
     app = FastAPI()
     api.install(app)
     return TestClient(app, headers={"X-API-Key": KEY})
 
 
 def _titles(client, **params):
-    return [i["title"] for i in client.get("/v1/admin/media-items", params=params).json()["media_items"]]
+    return [
+        i["title"]
+        for i in client.get("/v1/admin/media-items", params=params).json()[
+            "media_items"
+        ]
+    ]
 
 
 @pytest.mark.req("REQ-029")
@@ -56,16 +87,34 @@ def test_filters(client):
 
 @pytest.mark.req("REQ-029", "REQ-028")
 def test_items_carry_ids_metadata_and_categories(client):
-    elf = client.get("/v1/admin/media-items", params={"query": "elf"}).json()["media_items"][0]
+    elf = client.get("/v1/admin/media-items", params={"query": "elf"}).json()[
+        "media_items"
+    ][0]
     assert isinstance(elf["media_item_id"], int) and elf["categories"] == ["xmas"]
-    assert elf["collections"] == ["anjtv: Xmas"] and elf["year"] == 2003 and elf["media_type"] == "movie"
+    assert (
+        elf["collections"] == ["anjtv: Xmas"]
+        and elf["year"] == 2003
+        and elf["media_type"] == "movie"
+    )
 
 
 @pytest.mark.req("REQ-029")
 def test_paging_and_limits(client):
     first = client.get("/v1/admin/media-items", params={"page_size": 3}).json()
-    second = client.get("/v1/admin/media-items", params={"page_size": 3, "page": 2}).json()
-    assert (len(first["media_items"]), first["total"], first["has_more"]) == (3, 4, True)
+    second = client.get(
+        "/v1/admin/media-items", params={"page_size": 3, "page": 2}
+    ).json()
+    assert (len(first["media_items"]), first["total"], first["has_more"]) == (
+        3,
+        4,
+        True,
+    )
     assert (len(second["media_items"]), second["has_more"]) == (1, False)
-    assert client.get("/v1/admin/media-items", params={"page_size": 500}).status_code == 400
-    assert client.get("/v1/admin/media-items", params={"channel_number": 99}).status_code == 404
+    assert (
+        client.get("/v1/admin/media-items", params={"page_size": 500}).status_code
+        == 400
+    )
+    assert (
+        client.get("/v1/admin/media-items", params={"channel_number": 99}).status_code
+        == 404
+    )

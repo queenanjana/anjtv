@@ -5,6 +5,7 @@ systemd `EnvironmentFile=/etc/anjtv/anjtv.env`; CLIs load the same file themselv
 with `--env-file`, or none with `--no-env-file`). Variables already in the environment win over
 the file, so a caller can always override one.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -15,7 +16,12 @@ from pathlib import Path
 
 DEFAULT_ENV_FILE = Path("/etc/anjtv/anjtv.env")
 
-SECRET_NAMES = ("ANJTV_PLEX_URL", "ANJTV_PLEX_TOKEN", "ANJTV_API_KEY", "ANJTV_WEBHOOK_SECRET")
+SECRET_NAMES = (
+    "ANJTV_PLEX_URL",
+    "ANJTV_PLEX_TOKEN",
+    "ANJTV_API_KEY",
+    "ANJTV_WEBHOOK_SECRET",
+)
 REDACTED = "[redacted]"
 
 log = logging.getLogger(__name__)
@@ -28,12 +34,14 @@ class SettingsError(Exception):
 def parse_env_file(path: Path) -> dict[str, str]:
     """Parse `NAME=value` lines; `#` comments and blank lines are skipped, quotes stripped."""
     values: dict[str, str] = {}
-    for number, raw in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
+    for number, raw in enumerate(
+        path.read_text(encoding="utf-8").splitlines(), start=1
+    ):
         line = raw.strip()
         if not line or line.startswith("#"):
             continue
         if line.startswith("export "):
-            line = line[len("export "):].lstrip()
+            line = line[len("export ") :].lstrip()
         name, sep, value = line.partition("=")
         name = name.strip()
         if not sep or not name.isidentifier():
@@ -65,10 +73,17 @@ def load_env_file(path: Path | None, *, required: bool) -> None:
 def add_env_file_arguments(parser: argparse.ArgumentParser) -> None:
     """Add the standard `--env-file PATH` / `--no-env-file` options to a CLI."""
     group = parser.add_mutually_exclusive_group()
-    group.add_argument("--env-file", type=Path, metavar="PATH",
-                       help=f"load settings from PATH instead of {DEFAULT_ENV_FILE}")
-    group.add_argument("--no-env-file", action="store_true",
-                       help="load no env file; use only the environment")
+    group.add_argument(
+        "--env-file",
+        type=Path,
+        metavar="PATH",
+        help=f"load settings from PATH instead of {DEFAULT_ENV_FILE}",
+    )
+    group.add_argument(
+        "--no-env-file",
+        action="store_true",
+        help="load no env file; use only the environment",
+    )
 
 
 def load_from_args(args: argparse.Namespace) -> None:

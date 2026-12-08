@@ -1,4 +1,5 @@
 """`GET /v1/media/{media_id}`: stream a catalogued file with range support (REQ-015)."""
+
 from __future__ import annotations
 
 import re
@@ -17,7 +18,11 @@ router = APIRouter(prefix="/v1/media", dependencies=[Depends(require_device)])
 
 @router.api_route("/{media_id}", methods=["GET", "HEAD"])
 def get_media(media_id: str) -> FileResponse:
-    path = media_library.library.path_for(media_id) if MEDIA_ID.fullmatch(media_id) else None
+    path = (
+        media_library.library.path_for(media_id)
+        if MEDIA_ID.fullmatch(media_id)
+        else None
+    )
     if path is None:
         raise ProblemError(404, "Unknown media", "no catalogued file has that id")
     # Starlette answers Range requests with 206 and sets Accept-Ranges: bytes.

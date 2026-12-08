@@ -5,6 +5,7 @@ to play: program parts, commercials and bumps, each with a start offset into the
 and a duration. A segment is one plan entry placed on the clock. FS42 stores naive local times;
 the container runs in UTC, and every time is returned as UTC text.
 """
+
 from __future__ import annotations
 
 import datetime as dt
@@ -17,7 +18,10 @@ from anjtv.timeutil import utc_stamp
 
 UPCOMING = 10
 LOOKAHEAD = dt.timedelta(hours=12)
-KINDS = {"commercial": "commercial", "bump": "bump"}  # anything else is part of the program
+KINDS = {
+    "commercial": "commercial",
+    "bump": "bump",
+}  # anything else is part of the program
 
 
 @dataclass(frozen=True)
@@ -29,13 +33,17 @@ class Segment:
     skip_s: float  # where in the file this segment starts
     block: Any
 
-    def as_dict(self, now: dt.datetime | None = None) -> dict:
+    def as_dict(self, now: dt.datetime | None = None) -> dict[str, Any]:
         elapsed = (now - self.start).total_seconds() if now else 0.0
-        return {"kind": self.kind, "media_url": media_url(self.path),
-                "offset_ms": int((self.skip_s + elapsed) * 1000),
-                "duration_ms": int((self.end - self.start).total_seconds() * 1000),
-                "segment_start_time": _stamp(self.start), "segment_end_time": _stamp(self.end),
-                "program_title": self.block.title}
+        return {
+            "kind": self.kind,
+            "media_url": media_url(self.path),
+            "offset_ms": int((self.skip_s + elapsed) * 1000),
+            "duration_ms": int((self.end - self.start).total_seconds() * 1000),
+            "segment_start_time": _stamp(self.start),
+            "segment_end_time": _stamp(self.end),
+            "program_title": self.block.title,
+        }
 
 
 def _stamp(naive_local: dt.datetime) -> str:
@@ -49,21 +57,36 @@ def segments(blocks: Iterable[Any]) -> Iterator[Segment]:
         for entry in block.plan:
             end = min(mark + dt.timedelta(seconds=entry.duration), block.end_time)
             if end > mark:
-                yield Segment(entry.path, KINDS.get(entry.content_type, "program"), mark, end, entry.skip, block)
+                yield Segment(
+                    entry.path,
+                    KINDS.get(entry.content_type, "program"),
+                    mark,
+                    end,
+                    entry.skip,
+                    block,
+                )
             mark = end
 
 
-def program(block: Any) -> dict:
-    return {"title": block.title, "start_time": _stamp(block.start_time), "end_time": _stamp(block.end_time)}
+def program(block: Any) -> dict[str, Any]:
+    return {
+        "title": block.title,
+        "start_time": _stamp(block.start_time),
+        "end_time": _stamp(block.end_time),
+    }
 
 
-def now_playing(blocks: list[Any], now: dt.datetime) -> dict | None:
+def now_playing(blocks: list[Any], now: dt.datetime) -> dict[str, Any] | None:
     """The segment airing at `now` (naive local), its program and the next 10; None if nothing airs."""
     found = iter(segments(blocks))
     for segment in found:
         if segment.start <= now < segment.end:
             upcoming = [s.as_dict() for _, s in zip(range(UPCOMING), found)]
-            return {"segment": segment.as_dict(now), "program": program(segment.block), "upcoming": upcoming}
+            return {
+                "segment": segment.as_dict(now),
+                "program": program(segment.block),
+                "upcoming": upcoming,
+            }
     return None
 
 
@@ -72,4 +95,6 @@ def load_blocks(network_name: str, now: dt.datetime) -> list[Any]:
     from fs42.liquid_io import LiquidIO
 
     io = LiquidIO()
-    return io.query_liquid_blocks(network_name, now.isoformat(sep=" "), (now + LOOKAHEAD).isoformat(sep=" "))
+    return io.query_liquid_blocks(
+        network_name, now.isoformat(sep=" "), (now + LOOKAHEAD).isoformat(sep=" ")
+    )

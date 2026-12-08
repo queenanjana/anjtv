@@ -5,6 +5,7 @@
 a refused save changes nothing and its problem details list each field. Changes reach clients
 on the next rebuild.
 """
+
 from __future__ import annotations
 
 import os
@@ -19,7 +20,7 @@ from anjtv.admin import rebuilds
 from anjtv.api.auth import require_admin_key
 from anjtv.api.problems import problem
 from anjtv.channels import editing, status, store
-from anjtv.channels.schema import ConfigError, commercial_types
+from anjtv.channels.schema import Channel, ConfigError, commercial_types
 
 router = APIRouter(prefix="/v1/admin", dependencies=[Depends(require_admin_key)])
 STATUS_FIELDS = ("is_on_air", "hidden", "off_air_reasons")
@@ -27,7 +28,9 @@ STATUS_FIELDS = ("is_on_air", "hidden", "off_air_reasons")
 
 class RebuildRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    wait: bool = False  # answer when the run has finished (200) instead of at once (202)
+    wait: bool = (
+        False  # answer when the run has finished (200) instead of at once (202)
+    )
     sync: bool = False  # sync from Plex first
 
 
@@ -36,27 +39,46 @@ def _types() -> set[str] | None:
 
 
 def _invalid(error: ConfigError, status_code: int = 422) -> JSONResponse:
-    errors = [{"field": editing.api_field(name), "message": text} for name, text in error.fields()]
-    duplicate = any(name == "number" and "duplicate" in text for name, text in error.fields())
-    return problem(409 if duplicate else status_code, "Invalid channel", "; ".join(error.problems),
-                   extra={"errors": errors})
+    errors = [
+        {"field": editing.api_field(name), "message": text}
+        for name, text in error.fields()
+    ]
+    duplicate = any(
+        name == "number" and "duplicate" in text for name, text in error.fields()
+    )
+    return problem(
+        409 if duplicate else status_code,
+        "Invalid channel",
+        "; ".join(error.problems),
+        extra={"errors": errors},
+    )
 
 
 def _not_found(number: int) -> JSONResponse:
     return problem(404, "Unknown channel", f"there is no channel {number}")
 
 
-def _shape(channel, stamps: dict, built: dict) -> dict[str, Any]:
+def _shape(
+    channel: Channel, stamps: dict[int, Any], built: dict[int, Any]
+) -> dict[str, Any]:
     created, updated = stamps.get(channel.number, (None, None))
     last_build = built.get(channel.number, {})
-    return {**editing.to_api(channel), "created_at": created, "updated_at": updated,
-            **{k: last_build.get(k) for k in STATUS_FIELDS}}
+    return {
+        **editing.to_api(channel),
+        "created_at": created,
+        "updated_at": updated,
+        **{k: last_build.get(k) for k in STATUS_FIELDS},
+    }
 
 
 def _api_body(body: dict[str, Any]) -> dict[str, Any] | JSONResponse:
     if "number" in body:
-        return problem(422, "Invalid channel", "use channel_number, not number",
-                       extra={"errors": [{"field": "number", "message": "use channel_number"}]})
+        return problem(
+            422,
+            "Invalid channel",
+            "use channel_number, not number",
+            extra={"errors": [{"field": "number", "message": "use channel_number"}]},
+        )
     return body
 
 
@@ -65,7 +87,9 @@ def list_channels() -> Any:
     built = {s["channel_number"]: s for s in status.load()}
     with db.connect() as connection:
         try:
-            channels = store.load_channels(connection, editing.types_for_reading(connection, _types()))
+            channels = store.load_channels(
+                connection, editing.types_for_reading(connection, _types())
+            )
         except ConfigError as error:
             return _invalid(error, 500)
         stamps = store.timestamps(connection)
@@ -121,5 +145,8 @@ def start_rebuild(body: RebuildRequest | None = None) -> Any:
         rebuilds.run(with_sync=request.sync)
         return rebuilds.latest()
     rebuilds.start(with_sync=request.sync)
-    return JSONResponse({"status": "started", "sync": request.sync}, status_code=202,
-                        headers={"Location": "/v1/sync-runs/latest"})
+    return JSONResponse(
+        {"status": "started", "sync": request.sync},
+        status_code=202,
+        headers={"Location": "/v1/sync-runs/latest"},
+    )

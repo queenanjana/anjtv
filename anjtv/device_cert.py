@@ -5,6 +5,7 @@
 
 The CA is `ANJTV_CLIENT_CA_FILE` (created on first use, with the rest of the CA folder).
 """
+
 from __future__ import annotations
 
 import argparse
@@ -23,7 +24,9 @@ log = logging.getLogger(__name__)
 def _pki() -> Pki:
     ca_file = os.environ.get("ANJTV_CLIENT_CA_FILE", "").strip()
     if not ca_file:
-        raise SettingsError("ANJTV_CLIENT_CA_FILE: not set; set it to turn on the mTLS listener")
+        raise SettingsError(
+            "ANJTV_CLIENT_CA_FILE: not set; set it to turn on the mTLS listener"
+        )
     return Pki(ca_file)
 
 
@@ -44,13 +47,21 @@ def _run(args: argparse.Namespace) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="anjtv-device-cert", description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(
+        prog="anjtv-device-cert", description=__doc__.splitlines()[0]
+    )
     commands = parser.add_subparsers(dest="command", required=True)
     issue = commands.add_parser("issue", help="issue a client certificate for a device")
     issue.add_argument("device_name")
-    issue.add_argument("--out", type=Path, metavar="DIR",
-                       help="folder for <device_name>.crt/.key and ca.crt (default: the CA folder's issued/)")
-    revoke = commands.add_parser("revoke", help="revoke every certificate issued to a device")
+    issue.add_argument(
+        "--out",
+        type=Path,
+        metavar="DIR",
+        help="folder for <device_name>.crt/.key and ca.crt (default: the CA folder's issued/)",
+    )
+    revoke = commands.add_parser(
+        "revoke", help="revoke every certificate issued to a device"
+    )
     revoke.add_argument("device_name")
     return cli_support.run(parser, _run, argv)
 

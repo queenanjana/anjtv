@@ -1,4 +1,5 @@
 """When a channel is on the air: enabled flag and yearly availability windows (REQ-027)."""
+
 from __future__ import annotations
 
 import datetime
@@ -11,12 +12,16 @@ from anjtv.settings import SettingsError
 
 def local_today(environ: dict[str, str] | None = None) -> datetime.date:
     """Today's date in ANJTV_LOCAL_TIMEZONE (IANA name, default UTC)."""
-    name = (environ if environ is not None else os.environ).get("ANJTV_LOCAL_TIMEZONE") or "UTC"
+    name = (environ if environ is not None else os.environ).get(
+        "ANJTV_LOCAL_TIMEZONE"
+    ) or "UTC"
     try:
         zone = ZoneInfo(name)
     except (ZoneInfoNotFoundError, ValueError) as exc:
-        raise SettingsError(f"ANJTV_LOCAL_TIMEZONE: unknown time zone {name!r}") from exc
-    return datetime.datetime.now(datetime.timezone.utc).astimezone(zone).date()
+        raise SettingsError(
+            f"ANJTV_LOCAL_TIMEZONE: unknown time zone {name!r}"
+        ) from exc
+    return datetime.datetime.now(datetime.UTC).astimezone(zone).date()
 
 
 def in_season(channel: Channel, today: datetime.date) -> bool:

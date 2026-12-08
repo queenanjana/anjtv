@@ -5,6 +5,7 @@ lookup hashes what the client sends. Admin endpoints need `ANJTV_API_KEY` in `X-
 web console's session cookie, which only the admin key can create); a device token never grants
 admin access.
 """
+
 from __future__ import annotations
 
 import hmac
@@ -32,13 +33,16 @@ class Device:
 def _bearer_token(request: Request) -> str | None:
     header = request.headers.get("authorization", "")
     if header.lower().startswith(BEARER):
-        return header[len(BEARER):].strip() or None
+        return header[len(BEARER) :].strip() or None
     return None
 
 
 def find_device(connection: sqlite3.Connection, token: str) -> Device | None:
-    row = connection.execute("SELECT device_id, name FROM anjtv_devices "
-                             "WHERE token_hash = ? AND revoked_at IS NULL", (hash_token(token),)).fetchone()
+    row = connection.execute(
+        "SELECT device_id, name FROM anjtv_devices "
+        "WHERE token_hash = ? AND revoked_at IS NULL",
+        (hash_token(token),),
+    ).fetchone()
     return Device(row["device_id"], row["name"]) if row else None
 
 
@@ -50,20 +54,32 @@ def require_device(request: Request) -> Device:
         with db.transaction() as connection:
             device = find_device(connection, token)
             if device is not None:
-                devices.mark_seen(connection, device.device_id, request.client.host if request.client else "unknown")
+                devices.mark_seen(
+                    connection,
+                    device.device_id,
+                    request.client.host if request.client else "unknown",
+                )
     if device is None:
-        raise ProblemError(401, "Unauthorized", "a valid device token is required",
-                           headers={"WWW-Authenticate": "Bearer"})
+        raise ProblemError(
+            401,
+            "Unauthorized",
+            "a valid device token is required",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
     return device
 
 
 def admin_key_matches(candidate: str | None) -> bool:
     key = os.environ.get("ANJTV_API_KEY")
-    return bool(key and candidate) and hmac.compare_digest(candidate.encode(), key.encode())
+    if not (key and candidate):
+        return False
+    return hmac.compare_digest(candidate.encode(), key.encode())
 
 
 def require_admin_key(request: Request) -> None:
     """Dependency for admin endpoints: `X-API-Key` must be the admin key, or a console session."""
-    if not (admin_key_matches(request.headers.get("x-api-key"))
-            or session.is_valid(request.cookies.get(session.COOKIE))):
+    if not (
+        admin_key_matches(request.headers.get("x-api-key"))
+        or session.is_valid(request.cookies.get(session.COOKIE))
+    ):
         raise ProblemError(401, "Unauthorized", "the admin key is required")

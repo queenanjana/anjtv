@@ -58,7 +58,7 @@ fi
 services="lima:$vm incus:$ct"
 if [[ $tv == 1 ]]; then
   avd=${ACCEPTANCE_ANDROID_AVD:?set ACCEPTANCE_ANDROID_AVD in $conf (emulator -list-avds)}
-  if ! "$adb" devices | grep -q '^emulator-.*device$'; then
+  if ! grep -q '^emulator-.*device$' <<< "$("$adb" devices)"; then
     echo "==> Starting emulator $avd"
     nohup "$sdk/emulator/emulator" -avd "$avd" -no-snapshot-save >/dev/null 2>&1 &
     "$adb" wait-for-device

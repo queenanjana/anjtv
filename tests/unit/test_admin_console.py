@@ -1,4 +1,5 @@
 """[REQ-029] Admin console: login with the admin key, 12-hour session, device tokens refused."""
+
 import pytest
 from fastapi import APIRouter, Depends, FastAPI
 from fastapi.testclient import TestClient
@@ -23,6 +24,7 @@ def client(tmp_path, monkeypatch):
 
     monkeypatch.setattr(api, "ROUTERS", api.ROUTERS + [probe])
     from fs42.fs42_server import auth as fs42_auth
+
     fs42_auth._login_failures.clear()
     app = FastAPI()
     api.install(app)
@@ -32,28 +34,41 @@ def client(tmp_path, monkeypatch):
 @pytest.mark.req("REQ-029")
 def test_console_redirects_to_login_without_session(client):
     response = client.get("/admin/devices")
-    assert response.status_code == 302 and response.headers["location"] == "/admin/login?next=%2Fadmin%2Fdevices"
+    assert (
+        response.status_code == 302
+        and response.headers["location"] == "/admin/login?next=%2Fadmin%2Fdevices"
+    )
     assert "Admin key" in client.get("/admin/login").text
 
 
 @pytest.mark.req("REQ-029")
 def test_device_token_does_not_open_console(client):
-    response = client.get("/admin/channels", headers={"Authorization": "Bearer some-device-token"})
+    response = client.get(
+        "/admin/channels", headers={"Authorization": "Bearer some-device-token"}
+    )
     assert response.status_code == 302
 
 
 @pytest.mark.req("REQ-029")
 def test_login_sets_strict_httponly_12_hour_cookie(client):
     assert client.post("/admin/session", json={"admin_key": "wrong"}).status_code == 401
-    response = client.post("/admin/session", json={"admin_key": KEY}, headers={"X-Forwarded-Proto": "https"})
+    response = client.post(
+        "/admin/session",
+        json={"admin_key": KEY},
+        headers={"X-Forwarded-Proto": "https"},
+    )
     cookie = response.headers["set-cookie"]
     assert response.status_code == 204
     for flag in ("HttpOnly", "SameSite=strict", "Secure", "Max-Age=43200", "Path=/"):
         assert flag.lower() in cookie.lower()
     client.cookies.clear()
-    client.post("/admin/session", json={"admin_key": KEY})  # plain HTTP: the test client drops Secure cookies
+    client.post(
+        "/admin/session", json={"admin_key": KEY}
+    )  # plain HTTP: the test client drops Secure cookies
     assert client.get("/admin/channels").status_code == 200
-    assert client.get("/v1/admin-probe").status_code == 200  # the console's API calls use the cookie
+    assert (
+        client.get("/v1/admin-probe").status_code == 200
+    )  # the console's API calls use the cookie
 
 
 @pytest.mark.req("REQ-029")
@@ -100,4 +115,8 @@ def test_devices_page_served_to_a_session(client):
     client.post("/admin/session", json={"admin_key": KEY})
     assert client.get("/admin/devices").status_code == 200
     script = client.get("/admin/static/admin.js").text
-    assert "pages.devices" in script and "/v1/device-pairings" in script and "/v1/devices" in script
+    assert (
+        "pages.devices" in script
+        and "/v1/device-pairings" in script
+        and "/v1/devices" in script
+    )

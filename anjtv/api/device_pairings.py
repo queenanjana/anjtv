@@ -1,10 +1,12 @@
 """`/v1/device-pairings`: TVs request a code, the admin approves it, the TV collects its token (REQ-021)."""
+
 from __future__ import annotations
 
+import sqlite3
 import threading
 import time
 from collections import deque
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel, StringConstraints
@@ -41,7 +43,11 @@ class RateLimiter:
 
     def _prune(self, now: float) -> None:
         """Forget addresses whose window has emptied, so the table doesn't grow with every address seen."""
-        idle = [key for key, hits in self._hits.items() if not hits or now - hits[-1] >= self.window_s]
+        idle = [
+            key
+            for key, hits in self._hits.items()
+            if not hits or now - hits[-1] >= self.window_s
+        ]
         for key in idle:
             del self._hits[key]
 
@@ -54,7 +60,9 @@ limiter = RateLimiter(REQUESTS_PER_MINUTE)
 
 class Approval(BaseModel):
     # stripped before the length check, so a name of only spaces is refused
-    device_name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
+    device_name: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)
+    ]
 
 
 LOOPBACK = {"127.0.0.1", "::1"}
@@ -78,9 +86,14 @@ def _address(request: Request) -> str:
     return f"tailnet-user:{login}" if login else peer
 
 
-def _summary(row) -> dict:
-    return {"pairing_id": row["pairing_id"], "pairing_code": row["code"], "status": row["status"],
-            "created_at": row["created_at"], "expires_at": row["expires_at"]}
+def _summary(row: sqlite3.Row) -> dict[str, Any]:
+    return {
+        "pairing_id": row["pairing_id"],
+        "pairing_code": row["code"],
+        "status": row["status"],
+        "created_at": row["created_at"],
+        "expires_at": row["expires_at"],
+    }
 
 
 def _raise(exc: pairings.PairingError) -> None:
@@ -89,11 +102,15 @@ def _raise(exc: pairings.PairingError) -> None:
 
 
 @router.post("", status_code=201)
-def start_pairing(request: Request) -> dict:
+def start_pairing(request: Request) -> dict[str, Any]:
     address = _address(request)
     if not limiter.allow(address):
-        raise ProblemError(429, "Too many requests", f"at most {REQUESTS_PER_MINUTE} pairing requests a minute",
-                           headers={"Retry-After": "60"})
+        raise ProblemError(
+            429,
+            "Too many requests",
+            f"at most {REQUESTS_PER_MINUTE} pairing requests a minute",
+            headers={"Retry-After": "60"},
+        )
     try:
         with db.transaction() as connection:
             row = pairings.start(connection, address)
@@ -103,14 +120,14 @@ def start_pairing(request: Request) -> dict:
 
 
 @router.get("", dependencies=[Depends(require_admin_key)])
-def list_pairings(pairing_code: str | None = None) -> dict:
+def list_pairings(pairing_code: str | None = None) -> dict[str, Any]:
     with db.transaction() as connection:
         rows = pairings.list_open(connection, pairing_code)
     return {"pairings": [_summary(row) for row in rows]}
 
 
 @router.get("/{pairing_id}")
-def get_pairing(pairing_id: str, response: Response) -> dict:
+def get_pairing(pairing_id: str, response: Response) -> dict[str, Any]:
     """Polled by the TV. Holds the device token the first time it is read after approval."""
     response.headers["Cache-Control"] = "no-store"
     with db.transaction() as connection:
@@ -126,8 +143,10 @@ def get_pairing(pairing_id: str, response: Response) -> dict:
     return body
 
 
-@router.post("/{pairing_id}/approval", status_code=201, dependencies=[Depends(require_admin_key)])
-def approve_pairing(pairing_id: str, approval: Approval) -> dict:
+@router.post(
+    "/{pairing_id}/approval", status_code=201, dependencies=[Depends(require_admin_key)]
+)
+def approve_pairing(pairing_id: str, approval: Approval) -> dict[str, Any]:
     try:
         with db.transaction() as connection:
             device_id = pairings.approve(connection, pairing_id, approval.device_name)

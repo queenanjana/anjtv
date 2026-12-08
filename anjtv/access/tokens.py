@@ -1,4 +1,5 @@
 """Device tokens are stored only as SHA-256 hashes (REQ-004)."""
+
 from __future__ import annotations
 
 import hashlib

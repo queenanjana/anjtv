@@ -1,6 +1,8 @@
 """[REQ-005][REQ-026][REQ-025][REQ-003] anjtv-sync: path map, skips, stored items, catalogue."""
+
 import json
 import threading
+from pathlib import Path
 
 import pytest
 
@@ -37,10 +39,12 @@ def env(tmp_path, monkeypatch):
     (media / "sitcoms").mkdir(parents=True)
     for name in ("a.mp4", "b.mp4"):
         (media / "sitcoms" / name).write_text("x")
-    seed = json.loads(open("tests/acceptance/fixtures/fake_plex/seed.json").read())
+    seed = json.loads(Path("tests/acceptance/fixtures/fake_plex/seed.json").read_text())
     for show in seed["libraries"][0]["items"]:
         if "episodes_from" in show:
-            show["episodes_from"].update(glob=f"{media}/sitcoms/*", local_prefix=str(media))
+            show["episodes_from"].update(
+                glob=f"{media}/sitcoms/*", local_prefix=str(media)
+            )
     httpd = fake.serve(seed, TOKEN)
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
     config = tmp_path / "config" / "anjtv.toml"
@@ -49,12 +53,18 @@ def env(tmp_path, monkeypatch):
     (tmp_path / "runtime").mkdir()
     (tmp_path / "runtime" / "static.mp4").write_text("x")
     monkeypatch.chdir(tmp_path)
-    for name, value in {"ANJTV_PLEX_URL": f"http://127.0.0.1:{httpd.server_port}", "ANJTV_PLEX_TOKEN": TOKEN,
-                        "ANJTV_MEDIA_DIRS": str(media), "ANJTV_PLEX_PATH_MAP": f"/data/media={media}",
-                        "ANJTV_DB_PATH": str(tmp_path / "anjtv.db")}.items():
+    for name, value in {
+        "ANJTV_PLEX_URL": f"http://127.0.0.1:{httpd.server_port}",
+        "ANJTV_PLEX_TOKEN": TOKEN,
+        "ANJTV_MEDIA_DIRS": str(media),
+        "ANJTV_PLEX_PATH_MAP": f"/data/media={media}",
+        "ANJTV_DB_PATH": str(tmp_path / "anjtv.db"),
+    }.items():
         monkeypatch.setenv(name, value)
     monkeypatch.delenv("ANJTV_COMMERCIALS_DIR", raising=False)
-    monkeypatch.setattr(fs42_runner, "build_stations", lambda numbers, days, reset=True: {})
+    monkeypatch.setattr(
+        fs42_runner, "build_stations", lambda numbers, days, reset=True: {}
+    )
     yield tmp_path
     httpd.shutdown()
 
@@ -95,15 +105,21 @@ def test_sync_catalogues_matching_items_with_metadata_and_nfo(env, capsys):
 @pytest.mark.req("REQ-005")
 def test_title_patterns_include_and_exclude(env, capsys):
     _, summary, _ = run(capsys)
-    assert {i["show_title"] for i in channel(summary, 91)["items"]} == {"Acceptance Trek: Voyages"}
+    assert {i["show_title"] for i in channel(summary, 91)["items"]} == {
+        "Acceptance Trek: Voyages"
+    }
 
 
 @pytest.mark.req("REQ-005")
 def test_folder_files_and_plex_items_share_one_catalogue(env, capsys):
     _, summary, _ = run(capsys)
     sitcoms = channel(summary, 2)
-    assert len(sitcoms["items"]) == 6  # every fake Plex episode lives under the channel's folder
-    assert sitcoms["file_count"] == 6  # the two folder files are linked once, as Plex items
+    assert (
+        len(sitcoms["items"]) == 6
+    )  # every fake Plex episode lives under the channel's folder
+    assert (
+        sitcoms["file_count"] == 6
+    )  # the two folder files are linked once, as Plex items
 
 
 @pytest.mark.req("REQ-005")
@@ -111,8 +127,11 @@ def test_unreadable_items_are_skipped_and_reported(env, capsys, caplog):
     _, summary, _ = run(capsys)
     err = caplog.text
     (skipped,) = summary["skipped"]
-    assert (skipped["title"], skipped["reason"], skipped["channel_numbers"]) == \
-        ("Acceptance Unmounted Pilot", "unreadable", [90])
+    assert (skipped["title"], skipped["reason"], skipped["channel_numbers"]) == (
+        "Acceptance Unmounted Pilot",
+        "unreadable",
+        [90],
+    )
     assert "Acceptance Unmounted Pilot" in err
 
 
@@ -129,13 +148,17 @@ def test_excluded_and_removed_items_are_dropped(env, capsys):
 def test_paths_outside_media_dirs_are_skipped(env, capsys, monkeypatch):
     monkeypatch.setenv("ANJTV_PLEX_PATH_MAP", "/=/outside/")
     _, summary, _ = run(capsys)
-    assert summary["skipped"] and {s["reason"] for s in summary["skipped"]} == {"outside_media_dirs"}
+    assert summary["skipped"] and {s["reason"] for s in summary["skipped"]} == {
+        "outside_media_dirs"
+    }
     with db.connect() as connection:
         assert media_items.load_all(connection) == []
 
 
 @pytest.mark.req("REQ-026")
-def test_missing_media_dir_is_logged_and_channels_go_off_air(env, capsys, caplog, monkeypatch):
+def test_missing_media_dir_is_logged_and_channels_go_off_air(
+    env, capsys, caplog, monkeypatch
+):
     monkeypatch.setenv("ANJTV_MEDIA_DIRS", "/nonexistent-unit")
     _, summary, _ = run(capsys)
     err = caplog.text
@@ -162,6 +185,7 @@ def test_plex_errors_never_print_secrets(env, capsys, monkeypatch):
 @pytest.mark.req("REQ-005")
 def test_build_alone_keeps_plex_items_from_the_last_sync(env, capsys):
     from anjtv import build
+
     run(capsys)
     capsys.readouterr()
     assert build.main(["--no-env-file", "--json"]) == 0
