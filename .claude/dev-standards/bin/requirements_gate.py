@@ -12,7 +12,10 @@ Blocks Claude from finishing (exit 2, reason on stderr) when, on the current bra
   3. Tests break the traceability rules: an existing acceptance (regression) test is modified,
      moved, or deleted without an authorizing spec, or a changed test file names no REQ.
   4. A spec changes/retires REQs that its Regression Impact section does not cover.
-  5. The repository's .gitignore lacks the required entries (`required_gitignore` in the config),
+  5. `.dev-standards.yml` is invalid (unknown workflow; `auto_merge` without `workflow: local`), or, in CI
+     on a repository with `auto_merge` on (on the base or the PR branch), the PR changes `.dev-standards.yml`,
+     the gate config or the gate workflow without an APPROVED review from a listed GitHub approver.
+  6. The repository's .gitignore lacks the required entries (`required_gitignore` in the config),
      a rule re-includes them, or files matching them are tracked. As a hook it first adds
      missing entries to the root .gitignore itself; --check only reports.
 
@@ -42,11 +45,12 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import gitignore_guard  # noqa: E402  (installed next to this script)
+import dev_standards_config  # noqa: E402  (installed next to this script)
+import gitignore_guard  # noqa: E402
 
 CLAUDE_DIR = Path.home() / ".claude"
 STATE_DIR = CLAUDE_DIR / "state" / "requirements-gate"
-BLOCK_LIMITS = {"spec": 2, "plan": 2, "tests": 2, "impact": 2, "requirements": 1, "gitignore": 2}  # max blocks per unchanged set of changes
+BLOCK_LIMITS = {"spec": 2, "plan": 2, "tests": 2, "impact": 2, "requirements": 1, "gitignore": 2, "settings": 2}  # max blocks per unchanged set of changes
 APPROVED_STATUSES = {"approved", "implemented"}
 CLOSED_STATUSES = {"rejected", "superseded"}
 BASE_CANDIDATES = ("origin/main", "origin/master", "main", "master")
@@ -69,6 +73,10 @@ CONFIG_PATHS = (  # later files override earlier ones, key by key
     Path(".claude/requirements-gate.json"),                     # hand-written project overrides
     Path(".cursor/requirements-gate.json"),
 )
+# Files that decide what the gate and the agent may do: a PR changing them needs a human approval (REQ-044).
+PROTECTED = (dev_standards_config.FILE, ".claude/requirements-gate.json", ".cursor/requirements-gate.json",
+             ".claude/dev-standards/requirements-gate.json", ".cursor/dev-standards/requirements-gate.json",
+             ".github/workflows/dev-standards-gate.yml")
 PROJECT_COPY = Path(".claude/dev-standards/bin/requirements_gate.py")  # installed by claude-project
 IMPACT_CMD = f"python3 {Path(__file__).resolve().with_name('req_impact.py')}"
 RULES_HINT = "See the dev-standards '{}' rule."
@@ -490,7 +498,13 @@ def requirements_message(changed: list[str], req_file: str) -> str:
     )
 
 
-def gitignore_message(problems: list[str], added: list[str] | None = None) -> str:
+def gitignore_message(problems: list[str], added: list[str] | None = None, retired: list[str] | None = None) -> str:
+    if retired and not added and not problems:
+        return (
+            f"Gitignore gate: removed {', '.join(retired)} from the dev-standards block of the root .gitignore: "
+            "lockfiles are committed now. Include .gitignore in your changes, commit the lockfiles, "
+            "and mention it in your summary.\n" + RULES_HINT.format("core")
+        )
     if added and not problems:
         return (
             f"Gitignore gate: added the required entries {', '.join(added)} to the root .gitignore. "
@@ -518,6 +532,12 @@ def fix_gitignore(argv: list[str]) -> int:
     patterns = load_config(root).get("required_gitignore", [])
     added = gitignore_guard.fix(root, patterns)
     print(f"Added to .gitignore: {', '.join(added)}" if added else ".gitignore already has the required entries.")
+    retired, outside = gitignore_guard.retire_in_file(root)
+    if retired:
+        print(f"Removed from the dev-standards block of .gitignore (lockfiles are committed now): {', '.join(retired)}")
+    if outside:
+        print(f"warning: .gitignore still ignores {', '.join(outside)} outside the dev-standards block; "
+              "remove those lines unless the project decided not to commit lockfiles", file=sys.stderr)
     remaining = gitignore_guard.problems(root, patterns)
     if remaining:
         print(gitignore_message(remaining), file=sys.stderr)
@@ -536,6 +556,69 @@ def allowed_kinds(root: Path, fp: str, kinds: list[str]) -> list[str]:
         counts[kind] = counts.get(kind, 0) + 1
     state_path.write_text(json.dumps({"fingerprint": fp, "counts": counts}))
     return allowed
+
+
+def settings_problems(text: str, where: str) -> list[str]:
+    """REQ-037, REQ-042: a valid workflow, and `auto_merge` only with `workflow: local`."""
+    data = dev_standards_config.parse(text)
+    workflow = data.get("workflow")
+    problems = []
+    if workflow is not None and workflow not in dev_standards_config.WORKFLOWS:
+        problems.append(f"{where}: workflow must be one of {', '.join(dev_standards_config.WORKFLOWS)} (got {workflow!r})")
+    if data.get("auto_merge") is True and workflow != "local":
+        problems.append(f"{where}: auto_merge needs workflow: local")
+    value = data.get("targets")
+    if value is not None and not (isinstance(value, list) and value and all(
+            isinstance(v, str) and dev_standards_config.TARGET_NAME_RE.match(v) for v in value)):
+        problems.append(f"{where}: targets must be a list of plain names (got {value!r})")
+    value = data.get("lint_exclude")
+    if value is not None and not dev_standards_config.lint_exclude_ok(value):
+        problems.append(f"{where}: lint_exclude must be a list of paths or glob patterns (got {value!r})")
+    return problems
+
+
+def auto_merge_on(text: str | None) -> bool:
+    data = dev_standards_config.parse(text or "")
+    return data.get("workflow") == "local" and data.get("auto_merge") is True
+
+
+def pr_number() -> str | None:
+    path = os.environ.get("GITHUB_EVENT_PATH")
+    try:
+        number = json.loads(Path(path).read_text("utf-8"))["pull_request"]["number"] if path else None
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+    return str(number) if number else None
+
+
+def protected_problems(root: Path, base: str | None, files: list[str], config: dict) -> list[str]:
+    """REQ-044, CI only: where auto_merge is on, the agent merges phase PRs without a review, so a PR that changes
+    the settings, gate config or gate workflow (including one turning auto_merge on) needs a listed approver's
+    APPROVED review. The base branch's setting comes from the base commit, so a PR can't grant itself a merge."""
+    touched = [f for f in files if f in PROTECTED]
+    head_text = (root / dev_standards_config.FILE).read_text("utf-8") if (root / dev_standards_config.FILE).is_file() else ""
+    base_ref = f"origin/{os.environ['GITHUB_BASE_REF']}" if os.environ.get("GITHUB_BASE_REF") else base
+    base_text = git(root, "show", f"{base_ref}:{dev_standards_config.FILE}") if base_ref else None
+    if base_text is None and base_ref != base and base:
+        base_text = git(root, "show", f"{base}:{dev_standards_config.FILE}")
+    if not touched or not (auto_merge_on(base_text) or auto_merge_on(head_text)):
+        return []
+    number, approvers = pr_number(), config.get("approvers", {}).get("github", [])
+    if not number:
+        return [f"can't tell which PR changes {', '.join(touched)}: a listed GitHub approver must approve it"]
+    reasons = []
+    for login in approvers:
+        problem = github_approved(root, number, login)
+        if problem is None:
+            return []
+        reasons.append(problem)
+    return [f"PR #{number} changes {', '.join(touched)} while auto_merge is on: it needs an APPROVED review from "
+            f"{' or '.join(approvers) or 'a listed GitHub approver'} ({'; '.join(reasons) or 'no GitHub approvers listed'})"]
+
+
+def settings_message(problems: list[str]) -> str:
+    return ("dev-standards settings: fix these, or ask the user (only the user sets auto_merge, "
+            "integration_production, audit_ignore and approver lists):\n" + bullet_list(problems))
 
 
 def read_payload(argv: list[str]) -> tuple[dict, bool, bool]:
@@ -601,11 +684,20 @@ def main(argv: list[str] | None = None) -> int:
         messages["impact"] = impact_message(problems)
     if (behaviour or specs) and req_file not in files and not (planned and not specs):
         messages["requirements"] = requirements_message(behaviour or specs, req_file)
+    settings = root / dev_standards_config.FILE
+    problems = settings_problems(settings.read_text("utf-8"), dev_standards_config.FILE) if settings.is_file() else []
+    if ci:
+        problems += protected_problems(root, base, files, config)
+    if problems:
+        messages["settings"] = settings_message(problems)
     required = config.get("required_gitignore", [])
-    added = [] if manual else gitignore_guard.fix(root, required)  # the hook repairs what it safely can
+    added, retired = [], []
+    if not manual:  # the hook repairs what it safely can
+        added = gitignore_guard.fix(root, required)
+        retired = gitignore_guard.retire_in_file(root)[0]
     problems = gitignore_guard.problems(root, required)
-    if added or problems:
-        messages["gitignore"] = gitignore_message(problems, added)
+    if added or problems or retired:
+        messages["gitignore"] = gitignore_message(problems, added, retired)
     if not messages:
         return 0
 

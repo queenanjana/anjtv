@@ -20,6 +20,7 @@
 - Branch: `spec-nnn/phase-01-<slug>`
 - Depends on: none
 - User-visible result: <what a user can do once this phase is released>
+<!-- The smallest user-visible, independently releasable piece of work. Too big to review in one PR? Split it. -->
 - Delivers: REQ-NNN, REQ-NNN
 
 #### SPEC-NNN-UC-001: <Use case title>
@@ -33,10 +34,11 @@
 
 - Tasks:
 
-| Task | Summary | Depends on | Est. lines |
-|---|---|---|---|
-| SPEC-NNN-UC-001-T01 | <change> | none | ~200 |
-| SPEC-NNN-UC-001-T02 | <change> | T01 (stacked) | ~150 |
+<!-- Tasks are commits on the phase branch (one or more each, subjects starting with the task ID), never PRs. -->
+| Task | Summary | Depends on |
+|---|---|---|
+| SPEC-NNN-UC-001-T01 | <change> | none |
+| SPEC-NNN-UC-001-T02 | <change> | T01 |
 
 ### SPEC-NNN-PHASE-02: <Name>
 - Branch: `spec-nnn/phase-02-<slug>`
@@ -51,8 +53,8 @@
 | REQ-NNN | SPEC-NNN-UC-001 |
 
 ## Status
-<!-- One row per task. States: Not started · Blocked · In progress · In review · Merged to phase · Released · Deprecated -->
-| Phase | Use case | Task | PR | State |
+<!-- One row per task. PR is the phase PR. States: Not started · Blocked · In progress · Done · Released · Deprecated -->
+| Phase | Use case | Task | Phase PR | State |
 |---|---|---|---|---|
 | PHASE-01 | UC-001 | T01 | | Not started |
 | PHASE-01 | UC-001 | T02 | | Not started |

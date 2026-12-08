@@ -5,6 +5,7 @@ REQ-001, REQ-003, REQ-004.
 Runs from the release folder (FS42 uses relative `confs/` and `runtime/` paths); systemd sets
 WorkingDirectory and loads the env file.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -36,7 +37,9 @@ def _serve(args: argparse.Namespace) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="anjtv-server", description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(
+        prog="anjtv-server", description=__doc__.splitlines()[0]
+    )
     return cli_support.run(parser, _serve, argv)
 
 

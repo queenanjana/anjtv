@@ -37,3 +37,54 @@ version = { attr = "anjtv.__version__" }
 # backend and run with `make acceptance`; tests/retired/ never runs.
 testpaths = ["test", "tests/unit"]
 norecursedirs = ["tests/retired", ".venv", "runtime", "catalog"]
+
+# Lint (dev-standards scripts/test/lint.sh): upstream FieldStation42 code is left as upstream keeps it
+# (docs/upstream.md). fs42/ has its own .ruff.toml, so ruff still checks it when lint.sh names its files.
+[tool.ruff]
+extend-exclude = ["fs42", "test", "station_42.py", "field_player.py", "page_stream", "install", "docker"]
+force-exclude = true
+
+[tool.mypy]
+strict = true
+# FS42 is untyped upstream code; calling it from anjtv is fine.
+explicit_package_bases = true
+untyped_calls_exclude = ["fs42", "station_42", "field_player"]
+exclude = ["^fs42/", "^test/", "^station_42\\.py$", "^field_player\\.py$", "^page_stream/"]
+
+[[tool.mypy.overrides]]
+module = ["fs42.*", "test.*", "station_42", "field_player", "page_stream.*"]
+ignore_errors = true
+follow_imports = "silent"
+
+[tool.ruff.lint.flake8-bugbear]
+# FastAPI parameter declarations are meant to be called in defaults.
+extend-immutable-calls = ["fastapi.Body", "fastapi.Depends", "fastapi.Query", "fastapi.Header", "fastapi.Path"]
+
+[[tool.mypy.overrides]]
+# Tests: pytest functions and fixtures may stay unannotated; everything else stays strict.
+module = ["tests.*"]
+disallow_untyped_defs = false
+disallow_incomplete_defs = false
+disallow_untyped_calls = false
+disallow_any_generics = false
+
+[[tool.mypy.overrides]]
+# No type stubs installed for jsonschema.
+module = ["jsonschema", "jsonschema.*"]
+ignore_missing_imports = true
+
+# Acceptance (regression) tests change only with a spec that covers their REQs, so their existing
+# style and typing findings are allowed here; remove these exceptions as specs touch the files.
+[tool.ruff.format]
+exclude = ["tests/acceptance/**"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/acceptance/**" = ["F541", "FURB162", "I001", "PLW1510", "RUF007", "RUF100", "UP017"]
+
+[[tool.mypy.overrides]]
+module = ["tests.acceptance.tv_app.driver"]
+disable_error_code = ["assignment"]
+
+[[tool.mypy.overrides]]
+module = ["tests.acceptance.admin_console.test_admin_console"]
+disable_error_code = ["arg-type"]

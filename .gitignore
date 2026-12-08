@@ -1,9 +1,8 @@
 # Required by dev-standards (https://github.com/queenanjana/dev-standards). Keep these lines.
+tests/test-runs/
 .env
 *.env
 config.yml
-package-lock.json
-yarn.lock
 *.db
 *.dump
 .venv/
@@ -198,3 +197,6 @@ hls/
 web_urls/
 
 .fuse_hidden*
+
+# dev-standards test helpers (the lib/ rule above is for Python builds)
+!scripts/test/lib/

@@ -5,6 +5,7 @@ A rebuild runs `anjtv-build` for the live line-up in its own process, recorded i
 itself and rebuilds too. Runs wait for any other sync or rebuild, then the backend reloads its
 stations so clients see the result.
 """
+
 from __future__ import annotations
 
 import json
@@ -27,16 +28,33 @@ def _rebuild(trigger: str) -> None:
         run_id = sync_runs.start(connection, trigger, kind="rebuild")
     command = [sys.executable, "-m", "anjtv.build", "--no-env-file", "--json"]
     try:
-        result = subprocess.run(command, capture_output=True, text=True, timeout=BUILD_TIMEOUT_SECONDS)
+        result = subprocess.run(
+            command,
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=BUILD_TIMEOUT_SECONDS,
+        )
     except subprocess.TimeoutExpired:
         result = subprocess.CompletedProcess(command, 1, "", "timed out")
     if result.returncode == 0:
         statuses = json.loads(result.stdout or "[]")
-        summary = {"channels": [{k: s[k] for k in ("channel_number", "name", "is_on_air", "off_air_reasons")}
-                                for s in statuses]}
+        summary: dict[str, Any] = {
+            "channels": [
+                {
+                    k: s[k]
+                    for k in ("channel_number", "name", "is_on_air", "off_air_reasons")
+                }
+                for s in statuses
+            ]
+        }
         status = "succeeded"
     else:
-        log.error("console rebuild failed (exit %d): %s", result.returncode, result.stderr[-2000:])
+        log.error(
+            "console rebuild failed (exit %d): %s",
+            result.returncode,
+            result.stderr[-2000:],
+        )
         summary, status = {"error": "the rebuild failed; see the server log"}, "failed"
     with db.connect() as connection:
         sync_runs.finish(connection, run_id, status, summary)
@@ -54,7 +72,9 @@ def run(with_sync: bool = False, trigger: str = "manual") -> None:
 
 def start(with_sync: bool = False) -> None:
     """Run in the background (the API answers 202)."""
-    thread = threading.Thread(target=_safe_run, args=(with_sync,), daemon=True, name="anjtv-rebuild")
+    thread = threading.Thread(
+        target=_safe_run, args=(with_sync,), daemon=True, name="anjtv-rebuild"
+    )
     thread.start()
 
 

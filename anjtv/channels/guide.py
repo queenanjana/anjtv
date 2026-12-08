@@ -8,6 +8,7 @@ Metadata comes from Plex (`anjtv_media_items`, matched on the catalogued file's 
 files have no Plex record: their title is the file name, with season and episode read from an
 `S01E02` marker when there is one.
 """
+
 from __future__ import annotations
 
 import datetime as dt
@@ -62,7 +63,9 @@ def media_item_lookup(connection: sqlite3.Connection) -> Lookup:
         if real not in cache:
             row = connection.execute(
                 "SELECT title, show_title, season_number, episode_number, year, summary "
-                "FROM anjtv_media_items WHERE local_path = ?", (real,)).fetchone()
+                "FROM anjtv_media_items WHERE local_path = ?",
+                (real,),
+            ).fetchone()
             cache[real] = dict(zip(FIELDS, row)) if row else None
         return cache[real]
 
@@ -80,18 +83,32 @@ def programs(blocks: Iterable[Any], lookup: Lookup) -> list[dict[str, Any]]:
     joined: list[tuple[Any, dt.datetime, dt.datetime]] = []
     for block in blocks:
         last = joined[-1] if joined else None
-        if (last and last[2] == block.start_time and _content_path(block)
-                and _content_path(last[0]) == _content_path(block) and last[0].title == block.title):
+        if (
+            last
+            and last[2] == block.start_time
+            and _content_path(block)
+            and _content_path(last[0]) == _content_path(block)
+            and last[0].title == block.title
+        ):
             joined[-1] = (last[0], last[1], block.end_time)
         else:
             joined.append((block, block.start_time, block.end_time))
-    return [{**_metadata(block, lookup), "start_time": _stamp(start), "end_time": _stamp(end)}
-            for block, start, end in joined]
+    return [
+        {
+            **_metadata(block, lookup),
+            "start_time": _stamp(start),
+            "end_time": _stamp(end),
+        }
+        for block, start, end in joined
+    ]
 
 
 def load_blocks(network_name: str, start: dt.datetime, end: dt.datetime) -> list[Any]:
     """FS42 blocks overlapping the window between two aware instants."""
     from fs42.liquid_io import LiquidIO
 
-    return LiquidIO().query_liquid_blocks(network_name, to_local(start).isoformat(sep=" "),
-                                          to_local(end).isoformat(sep=" "))
+    return LiquidIO().query_liquid_blocks(
+        network_name,
+        to_local(start).isoformat(sep=" "),
+        to_local(end).isoformat(sep=" "),
+    )

@@ -18,7 +18,8 @@ paths:
 ## Components
 - Keep components mostly presentational. Move data fetching, side effects, and non-trivial state into custom hooks.
 - Trivial local UI state (toggles, open/closed, controlled inputs) is fine inside a component.
-- Prefer TypeScript for new files when the project uses it; type props explicitly, avoid `any`.
+- Prefer TypeScript for new files when the project uses it.
+- **Typing:** `"strict": true` in `tsconfig.json`; never `any` (use `unknown` and narrow it), enforced by eslint `@typescript-eslint/no-explicit-any`; type every export and every component's props explicitly. `scripts/test/lint.sh` runs `tsc --noEmit` and eslint.
 
 ## Reuse
 - Prefer existing UI primitives and installed libraries (e.g. TanStack Query, Axios, Zod, date-fns) over custom wrappers.

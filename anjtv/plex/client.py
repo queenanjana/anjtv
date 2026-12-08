@@ -5,6 +5,7 @@ tags (list responses cut genres short). Every response is checked against a sche
 the token goes in a header (never in a URL that could be logged), and every request has
 connect and read timeouts.
 """
+
 from __future__ import annotations
 
 from collections.abc import Iterator
@@ -20,8 +21,14 @@ METADATA_BATCH = 100
 LIBRARY_TYPES = {"show", "movie"}
 TYPE_MOVIE, TYPE_SHOW, TYPE_EPISODE = 1, 2, 4
 
-_TAGS = {"type": "array", "items": {"type": "object", "required": ["tag"],
-                                     "properties": {"tag": {"type": "string"}}}}
+_TAGS = {
+    "type": "array",
+    "items": {
+        "type": "object",
+        "required": ["tag"],
+        "properties": {"tag": {"type": "string"}},
+    },
+}
 _METADATA = {
     "type": "object",
     "required": ["ratingKey", "title"],
@@ -35,27 +42,51 @@ _METADATA = {
         "year": {"type": "integer"},
         "summary": {"type": "string"},
         "duration": {"type": "integer"},
-        "Media": {"type": "array", "items": {"type": "object", "properties": {
-            "Part": {"type": "array", "items": {"type": "object", "properties": {
-                "file": {"type": "string"}}}}}}},
-        "Collection": _TAGS, "Label": _TAGS, "Genre": _TAGS,
+        "Media": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "Part": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {"file": {"type": "string"}},
+                        },
+                    }
+                },
+            },
+        },
+        "Collection": _TAGS,
+        "Label": _TAGS,
+        "Genre": _TAGS,
     },
 }
 SCHEMA = {
     "type": "object",
     "required": ["MediaContainer"],
-    "properties": {"MediaContainer": {
-        "type": "object",
-        "properties": {
-            "totalSize": {"type": "integer"},
-            "size": {"type": "integer"},
-            "Directory": {"type": "array", "items": {
-                "type": "object", "required": ["key", "title", "type"],
-                "properties": {"key": {"type": "string"}, "title": {"type": "string"},
-                               "type": {"type": "string"}}}},
-            "Metadata": {"type": "array", "items": _METADATA},
-        },
-    }},
+    "properties": {
+        "MediaContainer": {
+            "type": "object",
+            "properties": {
+                "totalSize": {"type": "integer"},
+                "size": {"type": "integer"},
+                "Directory": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "required": ["key", "title", "type"],
+                        "properties": {
+                            "key": {"type": "string"},
+                            "title": {"type": "string"},
+                            "type": {"type": "string"},
+                        },
+                    },
+                },
+                "Metadata": {"type": "array", "items": _METADATA},
+            },
+        }
+    },
 }
 
 
@@ -73,6 +104,7 @@ class Library:
 @dataclass(frozen=True)
 class PlexItem:
     """One playable episode or movie with the metadata channel rules and the catalogue need."""
+
     rating_key: str
     media_type: str  # episode or movie
     library: str
@@ -95,29 +127,44 @@ def _tags(metadata: dict[str, Any], name: str) -> tuple[str, ...]:
 
 def _merged(sources: tuple[dict[str, Any], ...], name: str) -> tuple[str, ...]:
     """An episode's own tags plus its show's, in order, without repeats."""
-    return tuple(dict.fromkeys(tag for source in sources for tag in _tags(source, name)))
+    return tuple(
+        dict.fromkeys(tag for source in sources for tag in _tags(source, name))
+    )
 
 
 def _plex_path(metadata: dict[str, Any]) -> str | None:
     for media in metadata.get("Media", []):
         for part in media.get("Part", []):
             if part.get("file"):
-                return part["file"]
+                return str(part["file"])
     return None
 
 
 class PlexClient:
-    def __init__(self, url: str, token: str, session: requests.Session | None = None,
-                 timeout: tuple[float, float] = TIMEOUT):
+    def __init__(
+        self,
+        url: str,
+        token: str,
+        session: requests.Session | None = None,
+        timeout: tuple[float, float] = TIMEOUT,
+    ):
         self._url = url.rstrip("/")
         self._timeout = timeout
         self._session = session or requests.Session()
-        self._session.headers.update({"Accept": "application/json", "X-Plex-Token": token,
-                                      "X-Plex-Product": "anjtv", "X-Plex-Client-Identifier": "anjtv"})
+        self._session.headers.update(
+            {
+                "Accept": "application/json",
+                "X-Plex-Token": token,
+                "X-Plex-Product": "anjtv",
+                "X-Plex-Client-Identifier": "anjtv",
+            }
+        )
 
     def _get(self, path: str, params: dict[str, Any] | None = None) -> dict[str, Any]:
         try:
-            response = self._session.get(self._url + path, params=params, timeout=self._timeout)
+            response = self._session.get(
+                self._url + path, params=params, timeout=self._timeout
+            )
         except requests.RequestException as exc:
             raise PlexError(f"cannot reach Plex ({type(exc).__name__})") from None
         if response.status_code == 401:
@@ -128,15 +175,26 @@ class PlexClient:
             body = response.json()
             jsonschema.validate(body, SCHEMA)
         except (ValueError, jsonschema.ValidationError) as exc:
-            reason = exc.message if isinstance(exc, jsonschema.ValidationError) else "not JSON"
+            reason = (
+                exc.message
+                if isinstance(exc, jsonschema.ValidationError)
+                else "not JSON"
+            )
             raise PlexError(f"unexpected Plex response for {path}: {reason}") from None
-        return body["MediaContainer"]
+        container: dict[str, Any] = body["MediaContainer"]
+        return container
 
     def _paged(self, path: str, params: dict[str, Any]) -> Iterator[dict[str, Any]]:
         start = 0
         while True:
-            page = self._get(path, {**params, "X-Plex-Container-Start": start,
-                                    "X-Plex-Container-Size": PAGE_SIZE})
+            page = self._get(
+                path,
+                {
+                    **params,
+                    "X-Plex-Container-Start": start,
+                    "X-Plex-Container-Size": PAGE_SIZE,
+                },
+            )
             rows = page.get("Metadata", [])
             yield from rows
             start += len(rows)
@@ -147,15 +205,17 @@ class PlexClient:
         """Full metadata (all tags) by rating key, fetched in batches."""
         found: dict[str, dict[str, Any]] = {}
         for i in range(0, len(keys), METADATA_BATCH):
-            batch = ",".join(keys[i:i + METADATA_BATCH])
+            batch = ",".join(keys[i : i + METADATA_BATCH])
             for row in self._get(f"/library/metadata/{batch}").get("Metadata", []):
                 found[str(row["ratingKey"])] = row
         return found
 
     def libraries(self) -> list[Library]:
-        return [Library(d["key"], d["title"], d["type"])
-                for d in self._get("/library/sections").get("Directory", [])
-                if d["type"] in LIBRARY_TYPES]
+        return [
+            Library(d["key"], d["title"], d["type"])
+            for d in self._get("/library/sections").get("Directory", [])
+            if d["type"] in LIBRARY_TYPES
+        ]
 
     def items(self, library: Library) -> list[PlexItem]:
         """Every episode (with its show's tags) or movie in `library`."""
@@ -163,22 +223,44 @@ class PlexClient:
         if library.type == "movie":
             movies = list(self._paged(path, {"type": TYPE_MOVIE}))
             full = self._full([str(m["ratingKey"]) for m in movies])
-            return [self._item(library, "movie", full.get(str(m["ratingKey"]), m), None) for m in movies]
-        shows = self._full([str(s["ratingKey"]) for s in self._paged(path, {"type": TYPE_SHOW})])
-        return [self._item(library, "episode", e, shows.get(str(e.get("grandparentRatingKey"))))
-                for e in self._paged(path, {"type": TYPE_EPISODE})]
+            return [
+                self._item(library, "movie", full.get(str(m["ratingKey"]), m), None)
+                for m in movies
+            ]
+        shows = self._full(
+            [str(s["ratingKey"]) for s in self._paged(path, {"type": TYPE_SHOW})]
+        )
+        return [
+            self._item(
+                library, "episode", e, shows.get(str(e.get("grandparentRatingKey")))
+            )
+            for e in self._paged(path, {"type": TYPE_EPISODE})
+        ]
 
     @staticmethod
-    def _item(library: Library, media_type: str, row: dict[str, Any],
-              show: dict[str, Any] | None) -> PlexItem:
+    def _item(
+        library: Library,
+        media_type: str,
+        row: dict[str, Any],
+        show: dict[str, Any] | None,
+    ) -> PlexItem:
         sources = (row, show) if show is not None else (row,)
-        year = row.get("year") if row.get("year") is not None else (show or {}).get("year")
+        year = (
+            row.get("year") if row.get("year") is not None else (show or {}).get("year")
+        )
         return PlexItem(
-            rating_key=str(row["ratingKey"]), media_type=media_type, library=library.title,
+            rating_key=str(row["ratingKey"]),
+            media_type=media_type,
+            library=library.title,
             title=row["title"],
             show_title=row.get("grandparentTitle") if media_type == "episode" else None,
-            season_number=row.get("parentIndex"), episode_number=row.get("index"), year=year,
-            summary=row.get("summary", ""), duration_ms=row.get("duration"),
+            season_number=row.get("parentIndex"),
+            episode_number=row.get("index"),
+            year=year,
+            summary=row.get("summary", ""),
+            duration_ms=row.get("duration"),
             plex_path=_plex_path(row),
-            collections=_merged(sources, "Collection"), labels=_merged(sources, "Label"),
-            genres=_merged(sources, "Genre"))
+            collections=_merged(sources, "Collection"),
+            labels=_merged(sources, "Label"),
+            genres=_merged(sources, "Genre"),
+        )

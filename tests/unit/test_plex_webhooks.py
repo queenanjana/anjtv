@@ -1,5 +1,7 @@
 """[REQ-004][REQ-006] Plex webhook: own secret, library.new queues one debounced sync."""
+
 import json
+import subprocess
 import threading
 
 import pytest
@@ -18,19 +20,26 @@ def client(monkeypatch):
     monkeypatch.setenv("ANJTV_WEBHOOK_SECRET", SECRET)
     monkeypatch.setenv("ANJTV_API_KEY", "unit-admin-key")
     requests = []
-    monkeypatch.setattr(refresh.queue, "request", lambda trigger="webhook": requests.append(trigger))
+    monkeypatch.setattr(
+        refresh.queue, "request", lambda trigger="webhook": requests.append(trigger)
+    )
     app = FastAPI()
     api.install(app)
     test_client = TestClient(app)
-    test_client.queued = requests
+    test_client.queued = requests  # type: ignore[attr-defined]  # read by the tests
     return test_client
 
 
 def post(client, key, event, multipart=False):
     payload = json.dumps({"event": event})
     if multipart:
-        return client.post(f"/v1/plex/webhooks?key={key}", files={"payload": (None, payload),
-                                                                   "thumb": ("t.jpg", b"\xff\xd8", "image/jpeg")})
+        return client.post(
+            f"/v1/plex/webhooks?key={key}",
+            files={
+                "payload": (None, payload),
+                "thumb": ("t.jpg", b"\xff\xd8", "image/jpeg"),
+            },
+        )
     return client.post(f"/v1/plex/webhooks?key={key}", data={"payload": payload})
 
 
@@ -44,8 +53,12 @@ def test_library_new_is_queued(client, multipart):
 @pytest.mark.req("REQ-006")
 @pytest.mark.parametrize("event", ["media.play", "library.on.deck", "not json"])
 def test_other_events_do_nothing(client, event):
-    response = client.post(f"/v1/plex/webhooks?key={SECRET}", data={"payload": event if event == "not json"
-                                                                      else json.dumps({"event": event})})
+    response = client.post(
+        f"/v1/plex/webhooks?key={SECRET}",
+        data={
+            "payload": event if event == "not json" else json.dumps({"event": event})
+        },
+    )
     assert response.status_code == 204 and client.queued == []
 
 
@@ -107,7 +120,13 @@ def test_run_sync_starts_anjtv_sync_with_the_trigger(monkeypatch):
         seen["command"] = command
         return type("R", (), {"returncode": 0, "stderr": ""})()
 
-    monkeypatch.setattr(refresh.subprocess, "run", fake_run)
+    monkeypatch.setattr(subprocess, "run", fake_run)
     refresh.run_sync("webhook")
-    assert seen["command"][1:] == ["-m", "anjtv.plex.sync", "--no-env-file", "--trigger", "webhook"]
+    assert seen["command"][1:] == [
+        "-m",
+        "anjtv.plex.sync",
+        "--no-env-file",
+        "--trigger",
+        "webhook",
+    ]
     assert plex_webhooks.event_name('{"event": "library.new"}') == "library.new"

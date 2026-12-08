@@ -11,6 +11,7 @@ paths:
 
 ## Structure
 - Every file starts with `use strict; use warnings;` (or `use v5.36;`, which enables both).
+- **Typing:** new subs use `v5.36` signatures (`use v5.36; sub cancel ($order_id, %opts) { ... }`); validate argument types and shapes at module boundaries (public subs, request handlers), not deep inside.
 - Put reusable logic in `.pm` modules under `lib/`; keep scripts thin.
 
 ## API Isolation

@@ -3,6 +3,7 @@
 `GET/POST /v1/admin/categories`, `DELETE /v1/admin/categories/{category_name}` and
 `POST /v1/admin/category-assignments`, all with the admin key.
 """
+
 from __future__ import annotations
 
 from typing import Any
@@ -33,7 +34,9 @@ class Assignments(BaseModel):
 
 def _refused(error: store.CategoryError) -> JSONResponse:
     errors = [{"field": error.field, "message": str(error)}] if error.field else []
-    return problem(error.status, detail=str(error), extra={"errors": errors} if errors else None)
+    return problem(
+        error.status, detail=str(error), extra={"errors": errors} if errors else None
+    )
 
 
 @router.get("/categories")

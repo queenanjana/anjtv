@@ -3,30 +3,42 @@
 The same fields are used by `config/anjtv.toml`, `--import`/`--export` and `anjtv_channels`.
 Every error names the channel and the field, so a bad line-up is easy to fix.
 """
+
 from __future__ import annotations
 
 import re
 import tomllib
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 WHEN_INACTIVE = ("off_air", "hidden")
-PLEX_KEYS = {"library": str, "collection": str, "collections": list, "labels": list,
-             "genres": list, "years": list, "titles": list}
+PLEX_KEYS = {
+    "library": str,
+    "collection": str,
+    "collections": list,
+    "labels": list,
+    "genres": list,
+    "years": list,
+    "titles": list,
+}
 DATE_RE = re.compile(r"^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$")
 MAX_CHANNEL = 999
 
 
-_PROBLEM_RE = re.compile(r"^(?:channel \d+|channels\[\d+\])(?: \(.*\))?: ([A-Za-z_][\w.\[\]]*): (.+)$")
+_PROBLEM_RE = re.compile(
+    r"^(?:channel \d+|channels\[\d+\])(?: \(.*\))?: ([A-Za-z_][\w.\[\]]*): (.+)$"
+)
 
 
 class ConfigError(Exception):
     """One or more channels are invalid; `problems` lists every one."""
 
     def __init__(self, problems: list[str]):
-        super().__init__("invalid channel line-up:\n" + "\n".join(f"  - {p}" for p in problems))
+        super().__init__(
+            "invalid channel line-up:\n" + "\n".join(f"  - {p}" for p in problems)
+        )
         self.problems = problems
 
     def fields(self) -> list[tuple[str | None, str]]:
@@ -41,7 +53,7 @@ class ConfigError(Exception):
 @dataclass(frozen=True)
 class Window:
     start: str  # MM-DD
-    end: str    # MM-DD, may be before start (wraps the new year)
+    end: str  # MM-DD, may be before start (wraps the new year)
 
 
 @dataclass(frozen=True)
@@ -85,59 +97,99 @@ def _label(index: int, raw: Mapping[str, Any]) -> str:
     return f"channels[{index + 1}]" + (f" ({name})" if isinstance(name, str) else "")
 
 
+Problem = Callable[[str, str], None]  # report a problem with a field
+
+
 def _strings(value: Any) -> bool:
     return isinstance(value, list) and all(isinstance(v, str) and v for v in value)
 
 
-def _check_commercials(value: Any, types: set[str] | None, problem) -> bool | tuple | dict:
+def _check_commercials(
+    value: Any, types: set[str] | None, problem: Problem
+) -> bool | tuple[str, ...] | dict[str, Any]:
     if isinstance(value, bool):
         return value
     if _strings(value):
         names, weighted = list(value), None
-    elif isinstance(value, dict) and value and all(
-            isinstance(k, str) and isinstance(v, int) and not isinstance(v, bool) and v > 0
-            for k, v in value.items()):
+    elif (
+        isinstance(value, dict)
+        and value
+        and all(
+            isinstance(k, str)
+            and isinstance(v, int)
+            and not isinstance(v, bool)
+            and v > 0
+            for k, v in value.items()
+        )
+    ):
         names, weighted = list(value), dict(value)
     else:
-        problem("commercials", "must be false, a list of types, or a table of type = weight (positive integers)")
+        problem(
+            "commercials",
+            "must be false, a list of types, or a table of type = weight (positive integers)",
+        )
         return True
     unknown = [n for n in names if types is None or n not in types]
     if unknown:
-        available = ", ".join(sorted(types)) if types else "none (ANJTV_COMMERCIALS_DIR has no subfolders)"
-        problem("commercials", f"unknown type(s) {', '.join(unknown)}; available: {available}")
+        available = (
+            ", ".join(sorted(types))
+            if types
+            else "none (ANJTV_COMMERCIALS_DIR has no subfolders)"
+        )
+        problem(
+            "commercials",
+            f"unknown type(s) {', '.join(unknown)}; available: {available}",
+        )
     return weighted if weighted is not None else tuple(names)
 
 
-def _check_availability(value: Any, problem) -> tuple[Window, ...]:
+def _check_availability(value: Any, problem: Problem) -> tuple[Window, ...]:
     if not isinstance(value, list):
-        problem("availability", "must be a list of { start = \"MM-DD\", end = \"MM-DD\" }")
+        problem("availability", 'must be a list of { start = "MM-DD", end = "MM-DD" }')
         return ()
     windows = []
     for i, item in enumerate(value, start=1):
-        if not isinstance(item, dict) or set(item) != {"start", "end"} or \
-                not all(isinstance(item[k], str) and DATE_RE.match(item[k]) for k in ("start", "end")):
-            problem(f"availability[{i}]", "needs start and end as \"MM-DD\"")
+        if (
+            not isinstance(item, dict)
+            or set(item) != {"start", "end"}
+            or not all(
+                isinstance(item[k], str) and DATE_RE.match(item[k])
+                for k in ("start", "end")
+            )
+        ):
+            problem(f"availability[{i}]", 'needs start and end as "MM-DD"')
             continue
         windows.append(Window(item["start"], item["end"]))
     return tuple(windows)
 
 
-def _check_plex(value: Any, problem) -> dict[str, Any]:
+def _check_plex(value: Any, problem: Problem) -> dict[str, Any]:
     if not isinstance(value, dict):
-        problem("plex", "must be a table, e.g. { library = \"TV Shows\", collection = \"anjtv: Sitcoms\" }")
+        problem(
+            "plex",
+            'must be a table, e.g. { library = "TV Shows", collection = "anjtv: Sitcoms" }',
+        )
         return {}
     for key, item in value.items():
         expected = PLEX_KEYS.get(key)
         if expected is None:
             problem(f"plex.{key}", f"unknown; use {', '.join(sorted(PLEX_KEYS))}")
-        elif not isinstance(item, expected) or (expected is list and not all(
-                isinstance(v, int if key == "years" else str) for v in item)):
-            problem(f"plex.{key}", "years must be a list of integers" if key == "years"
-                    else f"must be {'a list of strings' if expected is list else 'a string'}")
+        elif not isinstance(item, expected) or (
+            expected is list
+            and not all(isinstance(v, int if key == "years" else str) for v in item)
+        ):
+            problem(
+                f"plex.{key}",
+                "years must be a list of integers"
+                if key == "years"
+                else f"must be {'a list of strings' if expected is list else 'a string'}",
+            )
     return dict(value)
 
 
-def parse_channel(index: int, raw: Any, types: set[str] | None, problems: list[str]) -> Channel | None:
+def parse_channel(
+    index: int, raw: Any, types: set[str] | None, problems: list[str]
+) -> Channel | None:
     """Validate one channel table; append problems naming the channel and field."""
     if not isinstance(raw, dict):
         problems.append(f"channels[{index + 1}]: must be a table")
@@ -154,12 +206,22 @@ def parse_channel(index: int, raw: Any, types: set[str] | None, problems: list[s
     number, name = raw.get("number"), raw.get("name")
     if "number" not in raw:
         problem("number", "required")
-    elif not isinstance(number, int) or isinstance(number, bool) or not 1 <= number <= MAX_CHANNEL:
+    elif (
+        not isinstance(number, int)
+        or isinstance(number, bool)
+        or not 1 <= number <= MAX_CHANNEL
+    ):
         problem("number", f"must be a whole number from 1 to {MAX_CHANNEL}")
     if not isinstance(name, str) or not name.strip():
         problem("name", "required text")
     values: dict[str, Any] = {}
-    for key in ("folders", "title_patterns", "exclude_title_patterns", "categories", "exclude_categories"):
+    for key in (
+        "folders",
+        "title_patterns",
+        "exclude_title_patterns",
+        "categories",
+        "exclude_categories",
+    ):
         if key in raw:
             if _strings(raw[key]):
                 values[key] = tuple(raw[key])
@@ -177,7 +239,11 @@ def parse_channel(index: int, raw: Any, types: set[str] | None, problems: list[s
             problem("when_inactive", f"must be one of {', '.join(WHEN_INACTIVE)}")
     if "slot_minutes" in raw:
         slot = raw["slot_minutes"]
-        if isinstance(slot, int) and not isinstance(slot, bool) and slot in (15, 30, 60):
+        if (
+            isinstance(slot, int)
+            and not isinstance(slot, bool)
+            and slot in (15, 30, 60)
+        ):
             values["slot_minutes"] = slot
         else:
             problem("slot_minutes", "must be 15, 30 or 60")
@@ -189,7 +255,7 @@ def parse_channel(index: int, raw: Any, types: set[str] | None, problems: list[s
         values["commercials"] = _check_commercials(raw["commercials"], types, problem)
     if len(problems) > before:
         return None
-    return Channel(number=number, name=name.strip(), **values)
+    return Channel(number=cast(int, number), name=cast(str, name).strip(), **values)
 
 
 def parse_lineup(data: Any, types: set[str] | None) -> list[Channel]:
@@ -199,14 +265,20 @@ def parse_lineup(data: Any, types: set[str] | None) -> list[Channel]:
     if not isinstance(raw_channels, list):
         raise ConfigError(["channels: expected one or more [[channels]] tables"])
     unknown = sorted(set(data) - {"channels"})
-    problems += [f"{key}: unknown top-level setting (media folders and secrets go in anjtv.env)"
-                 for key in unknown]
-    channels = [parse_channel(i, raw, types, problems) for i, raw in enumerate(raw_channels)]
+    problems += [
+        f"{key}: unknown top-level setting (media folders and secrets go in anjtv.env)"
+        for key in unknown
+    ]
+    channels = [
+        parse_channel(i, raw, types, problems) for i, raw in enumerate(raw_channels)
+    ]
     seen: dict[int, str] = {}
     for channel in filter(None, channels):
         if channel.number in seen:
-            problems.append(f"channel {channel.number} ({channel.name}): number: duplicate of "
-                            f"channel {channel.number} ({seen[channel.number]})")
+            problems.append(
+                f"channel {channel.number} ({channel.name}): number: duplicate of "
+                f"channel {channel.number} ({seen[channel.number]})"
+            )
         seen.setdefault(channel.number, channel.name)
     if problems:
         raise ConfigError(problems)
@@ -227,7 +299,11 @@ def commercial_types(commercials_dir: str | None) -> set[str] | None:
     """Subfolder names of ANJTV_COMMERCIALS_DIR (REQ-009); None if it isn't set or doesn't exist."""
     if not commercials_dir or not Path(commercials_dir).is_dir():
         return None
-    return {p.name for p in Path(commercials_dir).iterdir() if p.is_dir() and not p.name.startswith(".")}
+    return {
+        p.name
+        for p in Path(commercials_dir).iterdir()
+        if p.is_dir() and not p.name.startswith(".")
+    }
 
 
 def iter_names(channels: Iterable[Channel]) -> list[tuple[int, str]]:

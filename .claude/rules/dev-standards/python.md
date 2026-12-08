@@ -12,8 +12,12 @@ paths:
 - `.venv/` is a required `.gitignore` entry; never commit a virtual environment.
 
 ## General
-- Add type hints to new and changed function signatures.
-- Follow the project's formatter/linter (e.g. ruff, black) and Python version in `pyproject.toml`.
+- Follow the project's formatter/linter (e.g. ruff, black) and Python version in `pyproject.toml`; `scripts/test/lint.sh` runs them.
+
+## Typing
+- Type hints on every public function and method, and on new and changed function signatures.
+- New projects run `mypy --strict` (`lint.sh` uses `--strict` when the project has no mypy config). Existing projects keep their own mypy config, but changes add no new `Any`.
+- Every `# type: ignore` names the error code and a reason: `# type: ignore[attr-defined]  # stub lacks X`.
 - Use `pytest` for tests unless the project uses something else.
 - Use `logging`, not `print`, outside scripts.
 

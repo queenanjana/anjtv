@@ -4,6 +4,7 @@ Every /admin page needs a console session; without one it redirects to /admin/lo
 device token never opens the console. The console's own API calls use the same session
 cookie, which `require_admin_key` accepts.
 """
+
 from __future__ import annotations
 
 from importlib import resources
@@ -18,7 +19,15 @@ from anjtv.api.auth import admin_key_matches
 from anjtv.api.problems import problem
 
 STATIC = resources.files("anjtv.admin") / "static"
-STATIC_FILES = {"pure-min.css", "admin.css", "admin.js", "channels.js", "content.js", "categories.js", "sync.js"}
+STATIC_FILES = {
+    "pure-min.css",
+    "admin.css",
+    "admin.js",
+    "channels.js",
+    "content.js",
+    "categories.js",
+    "sync.js",
+}
 NO_CACHE = {"Cache-Control": "no-cache"}
 
 router = APIRouter(prefix="/admin")
@@ -30,7 +39,10 @@ class Login(BaseModel):
 
 def _secure(request: Request) -> bool:
     # tailscale serve terminates HTTPS and forwards plain HTTP with X-Forwarded-Proto
-    return request.url.scheme == "https" or request.headers.get("x-forwarded-proto") == "https"
+    return (
+        request.url.scheme == "https"
+        or request.headers.get("x-forwarded-proto") == "https"
+    )
 
 
 def _page(name: str) -> HTMLResponse:
@@ -51,7 +63,9 @@ def login_page() -> HTMLResponse:
 
 @router.post("/session", include_in_schema=False)
 def login(request: Request, body: Login) -> Response:
-    from fs42.fs42_server import auth as fs42_auth  # reuse FS42's per-address failed-login limit
+    from fs42.fs42_server import (
+        auth as fs42_auth,
+    )  # reuse FS42's per-address failed-login limit
 
     if fs42_auth.login_blocked(request):
         return problem(429, "Too many failed attempts", "try again in a few minutes")
@@ -60,8 +74,15 @@ def login(request: Request, body: Login) -> Response:
         return problem(401, "Unauthorized", "that admin key is not right")
     fs42_auth.clear_login_failures(request)
     response = Response(status_code=204)
-    response.set_cookie(session.COOKIE, session.new_session(), max_age=session.LIFETIME_S, httponly=True,
-                        secure=_secure(request), samesite="strict", path="/")
+    response.set_cookie(
+        session.COOKIE,
+        session.new_session(),
+        max_age=session.LIFETIME_S,
+        httponly=True,
+        secure=_secure(request),
+        samesite="strict",
+        path="/",
+    )
     return response
 
 
@@ -79,4 +100,3 @@ def console(request: Request, page: str = "channels") -> Response:
         target = quote(request.url.path, safe="")
         return RedirectResponse(f"/admin/login?next={target}", status_code=302)
     return _page("console.html")
-

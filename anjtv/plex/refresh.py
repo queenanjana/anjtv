@@ -4,12 +4,14 @@ Plex sends `library.new` once per added item, so a season arriving is a burst. T
 starts a short wait; events during the wait join it, and one `anjtv-sync` runs when it ends.
 Events that arrive while a sync runs cause one more sync afterwards, so nothing is missed.
 """
+
 from __future__ import annotations
 
 import logging
 import subprocess
 import sys
 import threading
+from collections.abc import Callable
 
 DEBOUNCE_SECONDS = 120.0
 SYNC_TIMEOUT_SECONDS = 3600
@@ -19,10 +21,27 @@ log = logging.getLogger(__name__)
 
 def run_sync(trigger: str) -> None:
     """Run `anjtv-sync` in its own process with the service's environment (no env file)."""
-    command = [sys.executable, "-m", "anjtv.plex.sync", "--no-env-file", "--trigger", trigger]
-    result = subprocess.run(command, capture_output=True, text=True, timeout=SYNC_TIMEOUT_SECONDS)
+    command = [
+        sys.executable,
+        "-m",
+        "anjtv.plex.sync",
+        "--no-env-file",
+        "--trigger",
+        trigger,
+    ]
+    result = subprocess.run(
+        command,
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=SYNC_TIMEOUT_SECONDS,
+    )
     if result.returncode != 0:
-        log.error("webhook-triggered sync failed (exit %d): %s", result.returncode, result.stderr[-2000:])
+        log.error(
+            "webhook-triggered sync failed (exit %d): %s",
+            result.returncode,
+            result.stderr[-2000:],
+        )
     else:
         log.info("webhook-triggered sync finished")
         reload_stations()
@@ -39,12 +58,14 @@ def reload_stations() -> None:
 
 
 class Debouncer:
-    def __init__(self, action=run_sync, delay: float = DEBOUNCE_SECONDS):
+    def __init__(
+        self, action: Callable[[str], None] = run_sync, delay: float = DEBOUNCE_SECONDS
+    ) -> None:
         self._action, self._delay = action, delay
         self._lock = threading.Lock()
-        self._waiting = False   # a run is scheduled and hasn't started
+        self._waiting = False  # a run is scheduled and hasn't started
         self._running = False
-        self._again = False     # events arrived during a run
+        self._again = False  # events arrived during a run
 
     def request(self, trigger: str = "webhook") -> None:
         with self._lock:

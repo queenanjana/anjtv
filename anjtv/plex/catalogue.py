@@ -3,6 +3,7 @@
 FS42 reads an episode's or movie's title, show, season/episode, year and plot from the `.nfo`
 next to the file it plays, so Plex metadata reaches FS42 without changing FS42.
 """
+
 from __future__ import annotations
 
 import re
@@ -20,12 +21,14 @@ _UNSAFE = re.compile(r'[\\/:*?"<>|\x00-\x1f]+')
 
 @dataclass(frozen=True)
 class Entry:
-    source: Path   # the media file on this host
-    name: str      # link name in the channel's content folder
-    nfo: str       # Kodi .nfo XML
+    source: Path  # the media file on this host
+    name: str  # link name in the channel's content folder
+    nfo: str  # Kodi .nfo XML
 
 
-def select(channel: Channel, items: Iterable[MediaItem], excluded_titles: Iterable[str] = ()) -> list[MediaItem]:
+def select(
+    channel: Channel, items: Iterable[MediaItem], excluded_titles: Iterable[str] = ()
+) -> list[MediaItem]:
     excluded = list(excluded_titles)
     return [i for i in items if rules.matches(channel, i, i.local_path, excluded)]
 
@@ -44,7 +47,11 @@ def nfo(item: MediaItem) -> str:
     root = ET.Element("episodedetails" if item.media_type == "episode" else "movie")
     fields = {"title": item.title, "plot": item.summary, "year": item.year}
     if item.media_type == "episode":
-        fields.update(showtitle=item.show_title, season=item.season_number, episode=item.episode_number)
+        fields.update(
+            showtitle=item.show_title,
+            season=item.season_number,
+            episode=item.episode_number,
+        )
     for name, value in fields.items():
         if value not in (None, ""):
             ET.SubElement(root, name).text = str(value)

@@ -1,4 +1,5 @@
 """[REQ-003] FS42's api_key comes from ANJTV_API_KEY, never from main_config.json."""
+
 import pytest
 
 from anjtv import fs42_bridge, server
@@ -21,8 +22,14 @@ def test_no_env_key_leaves_config_alone():
 
 @pytest.mark.req("REQ-003")
 def test_install_applies_overrides_on_every_load(monkeypatch):
-    monkeypatch.setattr(StationManager, "load_main_config", StationManager.load_main_config)
-    monkeypatch.setattr(fs42_bridge, "_ORIGINAL", lambda self: self.server_conf.update(api_key="from-file"))
+    monkeypatch.setattr(
+        StationManager, "load_main_config", StationManager.load_main_config
+    )
+    monkeypatch.setattr(
+        fs42_bridge,
+        "_ORIGINAL",
+        lambda self: self.server_conf.update(api_key="from-file"),
+    )
     monkeypatch.setenv("ANJTV_API_KEY", "from-env")
     fs42_bridge.install()
     fake = type("Fake", (), {"server_conf": {}})()

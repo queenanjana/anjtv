@@ -1,4 +1,5 @@
 """[REQ-023] The backend listens only on ANJTV_BIND_ADDRESSES."""
+
 import socket
 
 import pytest
@@ -39,6 +40,7 @@ def test_sockets_bound_to_each_address():
 @pytest.mark.req("REQ-023")
 def test_fs42_server_starts_through_anjtv(monkeypatch):
     from fs42.fs42_server import fs42_server
-    monkeypatch.setattr(fs42_server, "uvicorn", fs42_server.uvicorn)
+
+    monkeypatch.setattr(fs42_server, "uvicorn", fs42_server.uvicorn)  # type: ignore[attr-defined]  # FS42 imports it
     listen.install()
-    assert fs42_server.uvicorn.run is listen.run
+    assert fs42_server.uvicorn.run is listen.run  # type: ignore[attr-defined]
