@@ -12,6 +12,12 @@ paths:
 
 - Respect `.gitignore` / `.cursorignore` (see global rules): never read, search, or edit ignored paths such as `build/`, `cmake-build-*/`, `out/`, object files, binaries, or vendored/third-party folders the project ignores.
 
+## Typing and Warnings
+- Compile with `-Wall -Wextra -Werror` (or the project's documented flags); never silence a warning without a comment saying why.
+- Fixed-width integer types (`int32_t`, `uint64_t`, `size_t` for sizes) at interfaces: public functions, structs shared across modules, file and wire formats.
+- `const` by default: parameters, locals and member functions that don't modify state.
+- Format with `clang-format` (the project's `.clang-format`, else its defaults); `scripts/test/lint.sh` checks it.
+
 ## Both
 - Separate declarations (`.h`/`.hpp`) from implementations (`.c`/`.cpp`).
 - Keep headers minimal; use forward declarations where possible and include what you use.

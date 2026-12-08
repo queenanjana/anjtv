@@ -1,5 +1,5 @@
 # Installed by dev-standards (https://github.com/queenanjana/dev-standards): re-run its installer to update.
-# Make "dev-standards gate" a required status check for main (and spec-*/** branches) in the repository's
+# Make "dev-standards gate" a required status check for the default branch in the repository's
 # rules or branch protection, so unapproved specs and plans can't merge.
 name: dev-standards gate
 on:
@@ -10,6 +10,7 @@ permissions:
 jobs:
   gate:
     name: dev-standards gate
+    if: github.base_ref == github.event.repository.default_branch
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

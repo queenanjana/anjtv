@@ -14,6 +14,7 @@ from pathlib import Path
 
 HEADER = "# Required by dev-standards (https://github.com/queenanjana/dev-standards). Keep these lines."
 NESTED_PROBE_DIR = "dev-standards-probe/nested/"
+RETIRED = ("package-lock.json", "yarn.lock")  # lockfiles are committed now (REQ-056)
 
 
 def _git(root: Path, *args: str) -> subprocess.CompletedProcess:
@@ -124,3 +125,35 @@ def fix(root: Path, patterns: list[str]) -> list[str]:
     if added:
         gitignore.write_text(merge(text, patterns), encoding="utf-8")
     return added
+
+
+def retire(text: str) -> tuple[str, list[str], list[str]]:
+    """Drop retired patterns from the dev-standards block (the header and the lines after it, up to a blank line).
+    Return (new text, lines removed, retired lines left elsewhere for the user to decide on)."""
+    lines, removed, outside, in_block = text.splitlines(), [], [], False
+    kept = []
+    for line in lines:
+        if line.strip() == HEADER:
+            in_block = True
+        elif not line.strip():
+            in_block = False
+        elif _norm(line) in RETIRED:
+            if in_block:
+                removed.append(line.strip())
+                continue
+            outside.append(line.strip())
+        kept.append(line)
+    if not removed:
+        return text, [], outside
+    return "\n".join(kept) + "\n", removed, outside
+
+
+def retire_in_file(root: Path) -> tuple[list[str], list[str]]:
+    """Apply `retire` to the root .gitignore; return (removed, left elsewhere)."""
+    gitignore = root / ".gitignore"
+    if not gitignore.is_file():
+        return [], []
+    new, removed, outside = retire(gitignore.read_text(encoding="utf-8"))
+    if removed:
+        gitignore.write_text(new, encoding="utf-8")
+    return removed, outside

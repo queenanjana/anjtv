@@ -1,0 +1,3 @@
+# dev-standards settings for this repository (https://github.com/queenanjana/dev-standards).
+workflow: local
+# Staging, devices and production for anjtv: docs/dev-environment.md

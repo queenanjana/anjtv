@@ -9,6 +9,11 @@ Project-level instructions (CLAUDE.md, AGENTS.md, project rules) may override th
   - the dev-standards: the installed copy in `.claude/rules/dev-standards/`, plus the source repository (https://github.com/queenanjana/dev-standards, or a local checkout) when it can be reached.
 - Decide against what those files say now, not against memory or an earlier read.
 
+## Workflow
+- Active workflow: **local** (`cloud`: phases worked from cloud sessions; `local`: phases developed on the user's computer in worktrees). Its rules are the *Workflow* sections of `.claude/rules/dev-standards/implementation-plans.md`, `.claude/rules/dev-standards/git-workflow.md` and `.claude/rules/dev-standards/testing.md`.
+- IMPORTANT: The workflow in force for a repository is, in order: `workflow:` in the repository's `.dev-standards.yml`; the project instructions (`CLAUDE.md` / `AGENTS.md`) naming one; the user's default (their claude-user install); otherwise `cloud`. Follow the repository's workflow even when the user default differs. If the repository's workflow isn't the one installed here and it has no project install of its own, tell the user and suggest `sync.py install claude-project --workflow <workflow>` from dev-standards.
+- Change a repository's workflow only when the user asks ("switch dev-standards to cloud|local"), with `sync.py switch`.
+
 ## Communication Style
 - Be concise, direct, and technical. Use bullet points over paragraphs.
 - No filler, greetings, or apologies.
@@ -68,16 +73,18 @@ IMPORTANT: These are the defaults for every date/time value (UI display, tags, l
 - Don't use ignored files as reference for style, patterns, or reuse.
 - Never stage or commit ignored files (no `git add -f`); don't create new files in ignored locations unless asked.
 - Don't edit `.gitignore` or `.cursorignore` unless asked. If a new file type should be ignored (build output, secrets, caches), suggest the addition instead.
-- IMPORTANT: **Required entries.** Every repository's root `.gitignore` ignores these at any depth: `.env`, `*.env`, `config.yml`, `package-lock.json`, `yarn.lock`, `*.db`, `*.dump`, `.venv/`.
+- IMPORTANT: **Required entries.** Every repository's root `.gitignore` ignores these at any depth: `.env`, `*.env`, `config.yml`, `*.db`, `*.dump`, `.venv/`.
   - Adding missing required entries is always allowed (exception to the rule above); `python3 .claude/dev-standards/bin/requirements_gate.py --fix-gitignore` adds them.
   - Never remove, comment out, or re-include (`!pattern`) them, in the root or any nested ignore file, and never force-add matching files.
   - If a matching file is already tracked, untrack it with `git rm --cached <path>` (the local copy stays) and tell the user.
   - Checked by the requirements gate (`python3 .claude/dev-standards/bin/requirements_gate.py --check`); a project can change the list only through `required_gitignore` in its own `requirements-gate.json`, and only when the user asks.
+- IMPORTANT: **Lockfiles are committed** in applications (`uv.lock`, `poetry.lock`, `package-lock.json`, `yarn.lock`, `pnpm-lock.yaml`), so every environment installs the same versions. Change them only through the package manager (`uv lock`, `npm install`, ...), never by hand. A library published for others may leave them out: a project decision, recorded in its docs (and `lockfiles: none` in `.dev-standards.yml`, set by the user).
 - **Python virtual environments** always live in `.venv/` at the project root (`python3 -m venv .venv`, `uv venv`, Poetry `virtualenvs.in-project = true`); never `venv/`, `env/` or another name.
 - Nested ignore files apply to their own folder; when `.gitignore` and `.cursorignore` overlap, a path matched by either is ignored.
 
 ## Verification
-- After changes, run the project's relevant tests, linter, and type checker (see the project's CLAUDE.md / AGENTS.md / README for commands).
+- After changes, run the project's relevant tests and `scripts/test/lint.sh --fix` (formatters, linters, type checkers and secret scan; see `.claude/rules/dev-standards/testing.md`).
+- **Typing:** typed code in every language, as strict as the stack rules say (Python `mypy --strict` for new projects, TypeScript `strict` with no `any`, Perl signatures, C/C++ `-Wall -Wextra -Werror`).
 - Fix failures you introduced before reporting done. If something can't be run, say so.
 - Add or update tests for any behaviour change, following `.claude/rules/dev-standards/testing.md` (always loaded): `tests/acceptance/`, `tests/unit/`, `tests/retired/`, every test tagged with its REQ.
 
