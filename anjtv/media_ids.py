@@ -1,4 +1,5 @@
 """Stable ids for media files, so URLs never carry file paths (REQ-015)."""
+
 from __future__ import annotations
 
 import hashlib

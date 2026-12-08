@@ -143,6 +143,21 @@ def targets(project: Path) -> list[str]:
     return [str(v) for v in value]
 
 
+def lint_exclude_ok(value: object) -> bool:
+    """REQ-059: `lint_exclude` is a list of non-empty path or glob strings."""
+    return isinstance(value, list) and all(isinstance(v, str) and v.strip() for v in value)
+
+
+def lint_exclude(project: Path) -> list[str]:
+    """Paths `lint.sh` leaves out (REQ-059), or [] when unset."""
+    value = read(project).get("lint_exclude")
+    if value is None:
+        return []
+    if not lint_exclude_ok(value):
+        raise ConfigError(f"{project / FILE}: lint_exclude must be a list of paths or glob patterns (got {value!r})")
+    return [str(v) for v in value]
+
+
 def set_key(text: str, key: str, value: str) -> str:
     """Set a top-level scalar, keeping every other line; add it at the end if missing."""
     lines = text.splitlines(keepends=True)

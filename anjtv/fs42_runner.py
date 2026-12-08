@@ -4,6 +4,7 @@ FS42 reads `confs/` and `runtime/` relative to the working directory, so this ru
 release folder, like the service. Each station is built on its own: one failing channel goes
 off-air without stopping the others.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -22,21 +23,35 @@ from anjtv import fs42_bridge
 log = logging.getLogger(__name__)
 
 
-def days_to_add(end: datetime.datetime | None, now: datetime.datetime, days: int) -> int:
+def days_to_add(
+    end: datetime.datetime | None, now: datetime.datetime, days: int
+) -> int:
     """Whole days FS42 must add so the schedule reaches at least `days` days past `now` (REQ-008)."""
     if end is None:
         return days + 1  # FS42 starts a new schedule at today's midnight
-    return max(0, math.ceil((now + datetime.timedelta(days=days) - end) / datetime.timedelta(days=1)))
+    return max(
+        0,
+        math.ceil(
+            (now + datetime.timedelta(days=days) - end) / datetime.timedelta(days=1)
+        ),
+    )
 
 
 def _drop_orphan_schedules(db_path: str, station_names: set[str]) -> None:
     """Remove schedule blocks of stations that no longer exist (a channel renamed or removed)."""
     with sqlite3.connect(db_path) as connection:
-        names = [row[0] for row in connection.execute("SELECT DISTINCT station FROM liquid_blocks")]
+        names = [
+            row[0]
+            for row in connection.execute("SELECT DISTINCT station FROM liquid_blocks")
+        ]
         orphans = [name for name in names if name not in station_names]
-        connection.executemany("DELETE FROM liquid_blocks WHERE station = ?", [(n,) for n in orphans])
+        connection.executemany(
+            "DELETE FROM liquid_blocks WHERE station = ?", [(n,) for n in orphans]
+        )
     if orphans:
-        log.info("removed schedules of stations that no longer exist: %s", ", ".join(orphans))
+        log.info(
+            "removed schedules of stations that no longer exist: %s", ", ".join(orphans)
+        )
 
 
 def build_stations(numbers: set[int], days: int, reset: bool = True) -> dict[int, str]:
@@ -65,11 +80,20 @@ def build_stations(numbers: set[int], days: int, reset: bool = True) -> dict[int
                 LiquidManager().reset_schedule(station)
             # FS42 schedules in naive local time; the container runs in UTC.
             end = LiquidAPI.get_extents(station)[1]
-            LiquidSchedule(station).add_days(days_to_add(end, datetime.datetime.now(), days))
-        except Exception as exc:  # FS42 raises many types; the channel goes off-air instead
-            log.exception("channel %d (%s): FS42 build failed", number, station["network_name"])
+            LiquidSchedule(station).add_days(
+                days_to_add(end, datetime.datetime.now(), days)
+            )
+        except (
+            Exception
+        ) as exc:  # FS42 raises many types; the channel goes off-air instead
+            log.exception(
+                "channel %d (%s): FS42 build failed", number, station["network_name"]
+            )
             errors[number] = f"FS42 build failed: {exc}"
-    _drop_orphan_schedules(manager.server_conf["db_path"], {s["network_name"] for s in manager.stations})
+    _drop_orphan_schedules(
+        str(manager.server_conf["db_path"]),
+        {s["network_name"] for s in manager.stations},
+    )
     if not reset:
         LiquidAPI.prune_blocks(datetime.datetime.now() - datetime.timedelta(days=1))
     for number in numbers - {s["channel_number"] for s in manager.stations}:
@@ -77,7 +101,9 @@ def build_stations(numbers: set[int], days: int, reset: bool = True) -> dict[int
     return errors
 
 
-def build_sandbox(confs: Path, numbers: set[int], days: int, workdir: Path) -> tuple[Path, dict[int, str]]:
+def build_sandbox(
+    confs: Path, numbers: set[int], days: int, workdir: Path
+) -> tuple[Path, dict[int, str]]:
     """Build schedules for station configs outside the live `confs/` (`anjtv-build --out DIR --report`).
 
     FS42 reads `confs/`, `runtime/` and its database relative to the working folder and keeps
@@ -89,10 +115,24 @@ def build_sandbox(confs: Path, numbers: set[int], days: int, workdir: Path) -> t
     (workdir / "catalog").mkdir()
     db_path = workdir / "schedule.db"
     errors_path = workdir / "errors.json"
-    command = [sys.executable, "-m", "anjtv.fs42_runner", "--days", str(days), "--errors", str(errors_path),
-               *map(str, sorted(numbers))]
-    result = subprocess.run(command, cwd=workdir, capture_output=True, text=True, check=False,
-                            env={**os.environ, "ANJTV_DB_PATH": str(db_path)})
+    command = [
+        sys.executable,
+        "-m",
+        "anjtv.fs42_runner",
+        "--days",
+        str(days),
+        "--errors",
+        str(errors_path),
+        *map(str, sorted(numbers)),
+    ]
+    result = subprocess.run(
+        command,
+        cwd=workdir,
+        capture_output=True,
+        text=True,
+        check=False,
+        env={**os.environ, "ANJTV_DB_PATH": str(db_path)},
+    )
     if result.returncode != 0 or not errors_path.is_file():
         log.error("schedule build for the report failed:\n%s", result.stderr[-2000:])
         return db_path, {n: "FS42 build failed" for n in numbers}
@@ -103,11 +143,15 @@ def main(argv: list[str] | None = None) -> int:
     """Child process of `build_sandbox`: build the stations, write errors as JSON."""
     parser = argparse.ArgumentParser(prog="anjtv.fs42_runner")
     parser.add_argument("--days", type=int, required=True)
-    parser.add_argument("--errors", type=Path, required=True, help="where to write errors (JSON)")
+    parser.add_argument(
+        "--errors", type=Path, required=True, help="where to write errors (JSON)"
+    )
     parser.add_argument("numbers", type=int, nargs="+")
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.WARNING, stream=sys.stderr)
-    args.errors.write_text(json.dumps(build_stations(set(args.numbers), args.days)), encoding="utf-8")
+    args.errors.write_text(
+        json.dumps(build_stations(set(args.numbers), args.days)), encoding="utf-8"
+    )
     return 0
 
 

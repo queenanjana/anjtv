@@ -5,6 +5,7 @@ with TLS that requires a client certificate signed by that CA. The device token 
 by the API as usual. The CRL next to the CA file is reloaded whenever it changes, so
 `anjtv-device-cert revoke` takes effect on the next connection without a restart.
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -14,6 +15,7 @@ import os
 import ssl
 import threading
 from collections.abc import Mapping
+from typing import Any
 
 import uvicorn
 
@@ -33,18 +35,24 @@ def settings(environ: Mapping[str, str] | None = None) -> tuple[str, str, int] |
         return None
     raw = env.get("ANJTV_MTLS_ADDRESS", "").strip()
     if not raw:
-        raise SettingsError("ANJTV_MTLS_ADDRESS: required when ANJTV_CLIENT_CA_FILE is set")
+        raise SettingsError(
+            "ANJTV_MTLS_ADDRESS: required when ANJTV_CLIENT_CA_FILE is set"
+        )
     host, sep, port = raw.rpartition(":")
     host = host.strip("[]")
     try:
         ipaddress.ip_address(host)
         port_number = int(port)
     except ValueError:
-        raise SettingsError(f"ANJTV_MTLS_ADDRESS: expected IP:PORT, got {raw}") from None
+        raise SettingsError(
+            f"ANJTV_MTLS_ADDRESS: expected IP:PORT, got {raw}"
+        ) from None
     if not sep or not 0 < port_number < 65536:
         raise SettingsError(f"ANJTV_MTLS_ADDRESS: expected IP:PORT, got {raw}")
     if host in WILDCARDS:
-        raise SettingsError("ANJTV_MTLS_ADDRESS: would listen on every interface; use one address")
+        raise SettingsError(
+            "ANJTV_MTLS_ADDRESS: would listen on every interface; use one address"
+        )
     return ca_file, host, port_number
 
 
@@ -88,17 +96,18 @@ class ReloadingContext:
                 self.context = self._build()
             return self.context
 
-    def _on_hello(self, ssl_obj, server_name, _ctx) -> None:
+    def _on_hello(
+        self, ssl_obj: ssl.SSLObject, server_name: str | None, _ctx: ssl.SSLContext
+    ) -> None:
         latest = self.current()
         if ssl_obj.context is not latest:
             ssl_obj.context = latest
-        return None
 
 
 class _TlsConfig(uvicorn.Config):
     """uvicorn config whose SSL context is ours (uvicorn's own can't check a CRL)."""
 
-    def __init__(self, app, tls: ssl.SSLContext, **kwargs):
+    def __init__(self, app: Any, tls: ssl.SSLContext, **kwargs: Any) -> None:
         super().__init__(app, **kwargs)
         self._tls = tls
 
@@ -107,7 +116,9 @@ class _TlsConfig(uvicorn.Config):
         self.ssl = self._tls
 
 
-def start(app, environ: Mapping[str, str] | None = None) -> threading.Thread | None:
+def start(
+    app: Any, environ: Mapping[str, str] | None = None
+) -> threading.Thread | None:
     """Start the mTLS listener in a background thread; None when mTLS is off.
 
     The main listener keeps the signal handlers, so stopping the service stops both.
@@ -120,8 +131,11 @@ def start(app, environ: Mapping[str, str] | None = None) -> threading.Thread | N
     pki.ensure_server_cert(host)
     tls = ReloadingContext(pki)
     server = uvicorn.Server(_TlsConfig(app, tls.context, host=host, port=port))
-    log.info("mTLS listener on %s:%d (client certificates from %s)", host, port, ca_file)
-    thread = threading.Thread(target=lambda: asyncio.run(server.serve()), name="anjtv-mtls",
-                              daemon=True)
+    log.info(
+        "mTLS listener on %s:%d (client certificates from %s)", host, port, ca_file
+    )
+    thread = threading.Thread(
+        target=lambda: asyncio.run(server.serve()), name="anjtv-mtls", daemon=True
+    )
     thread.start()
     return thread

@@ -3,6 +3,7 @@
 The household library is thousands of items, not millions, so filters run over the stored items
 in Python; that lets the channel filter reuse the exact channel rules the build applies.
 """
+
 from __future__ import annotations
 
 import sqlite3
@@ -15,7 +16,7 @@ from anjtv.plex import media_items, rules
 
 @dataclass(frozen=True)
 class Filters:
-    query: str | None = None        # in the title or show title
+    query: str | None = None  # in the title or show title
     show: str | None = None
     year: int | None = None
     collection: str | None = None
@@ -29,7 +30,10 @@ def _has(values: tuple[str, ...], wanted: str) -> bool:
 
 
 def _keep(item: media_items.MediaItem, f: Filters) -> bool:
-    if f.query and f.query.lower() not in f"{item.title}\n{item.show_title or ''}".lower():
+    if (
+        f.query
+        and f.query.lower() not in f"{item.title}\n{item.show_title or ''}".lower()
+    ):
         return False
     if f.show and (item.show_title or "").lower() != f.show.lower():
         return False
@@ -45,15 +49,35 @@ def _keep(item: media_items.MediaItem, f: Filters) -> bool:
 
 
 def as_dict(media_item_id: int, item: media_items.MediaItem) -> dict[str, Any]:
-    return {"media_item_id": media_item_id, **item.summary_dict(), "media_type": item.media_type,
-            "library": item.library, "collections": list(item.collections), "genres": list(item.genres),
-            "labels": list(item.labels), "categories": list(item.categories)}
+    return {
+        "media_item_id": media_item_id,
+        **item.summary_dict(),
+        "media_type": item.media_type,
+        "library": item.library,
+        "collections": list(item.collections),
+        "genres": list(item.genres),
+        "labels": list(item.labels),
+        "categories": list(item.categories),
+    }
 
 
-def search(connection: sqlite3.Connection, filters: Filters, page: int, page_size: int) -> dict[str, Any]:
+def search(
+    connection: sqlite3.Connection, filters: Filters, page: int, page_size: int
+) -> dict[str, Any]:
     """One page (from 1) of matching items, in show, season, episode and title order."""
-    ids = dict(connection.execute("SELECT plex_rating_key, media_item_id FROM anjtv_media_items"))
+    ids = dict(
+        connection.execute(
+            "SELECT plex_rating_key, media_item_id FROM anjtv_media_items"
+        )
+    )
     found = [i for i in media_items.load_all(connection) if _keep(i, filters)]
     start = (page - 1) * page_size
-    return {"media_items": [as_dict(ids[i.rating_key], i) for i in found[start:start + page_size]],
-            "page": page, "page_size": page_size, "total": len(found), "has_more": start + page_size < len(found)}
+    return {
+        "media_items": [
+            as_dict(ids[i.rating_key], i) for i in found[start : start + page_size]
+        ],
+        "page": page,
+        "page_size": page_size,
+        "total": len(found),
+        "has_more": start + page_size < len(found),
+    }

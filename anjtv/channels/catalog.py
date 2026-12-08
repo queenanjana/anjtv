@@ -4,6 +4,7 @@ FS42 schedules a channel from its `content_dir`. anjtv builds that folder as
 `<catalog root>/chNNN/content/` holding symlinks to the media the channel's rules select, so
 FS42's scheduler runs unchanged and the media folders stay read-only.
 """
+
 from __future__ import annotations
 
 import fnmatch
@@ -30,9 +31,13 @@ log = logging.getLogger(__name__)
 
 class Entry(Protocol):
     """A catalogue entry from another source (Plex items, REQ-005): file, link name, `.nfo` text."""
-    source: Path
-    name: str
-    nfo: str
+
+    @property
+    def source(self) -> Path: ...
+    @property
+    def name(self) -> str: ...
+    @property
+    def nfo(self) -> str: ...
 
 
 @dataclass
@@ -54,7 +59,9 @@ def channel_dir(catalog_root: Path, number: int) -> Path:
 
 def _inside(path: Path, roots: list[Path]) -> bool:
     resolved = path.resolve()
-    return any(resolved == r.resolve() or resolved.is_relative_to(r.resolve()) for r in roots)
+    return any(
+        resolved == r.resolve() or resolved.is_relative_to(r.resolve()) for r in roots
+    )
 
 
 def _matches(name: str, include: tuple[str, ...], exclude: tuple[str, ...]) -> bool:
@@ -68,12 +75,17 @@ def find_videos(folder: Path) -> list[Path]:
     found = []
     for root, dirs, files in os.walk(folder, followlinks=True):
         dirs[:] = sorted(d for d in dirs if not d.startswith("."))
-        found += [Path(root) / f for f in sorted(files)
-                  if Path(f).suffix.lower() in VIDEO_SUFFIXES and not f.startswith(".")]
+        found += [
+            Path(root) / f
+            for f in sorted(files)
+            if Path(f).suffix.lower() in VIDEO_SUFFIXES and not f.startswith(".")
+        ]
     return found
 
 
-def select_files(channel: Channel, allowed: list[Path], result: CatalogResult) -> list[Path]:
+def select_files(
+    channel: Channel, allowed: list[Path], result: CatalogResult
+) -> list[Path]:
     """Files under the channel's folders that match its title patterns; problems are recorded."""
     selected: list[Path] = []
     for raw in channel.folders:
@@ -83,8 +95,13 @@ def select_files(channel: Channel, allowed: list[Path], result: CatalogResult) -
         elif not folder.is_dir() or not os.access(folder, os.R_OK | os.X_OK):
             result.problems.append(f"media folder {folder} is missing or not readable")
         else:
-            selected += [f for f in find_videos(folder)
-                         if _matches(f.stem, channel.title_patterns, channel.exclude_title_patterns)]
+            selected += [
+                f
+                for f in find_videos(folder)
+                if _matches(
+                    f.stem, channel.title_patterns, channel.exclude_title_patterns
+                )
+            ]
     return selected
 
 
@@ -101,8 +118,12 @@ def _readable(path: Path) -> bool:
     return path.is_file() and os.access(path, os.R_OK)
 
 
-def build_channel_catalog(channel: Channel, catalog_root: Path, allowed: list[Path],
-                          extra: Iterable[Entry] = ()) -> CatalogResult:
+def build_channel_catalog(
+    channel: Channel,
+    catalog_root: Path,
+    allowed: list[Path],
+    extra: Iterable[Entry] = (),
+) -> CatalogResult:
     """Rebuild `chNNN/content/` for one channel from its folders plus `extra` entries (with
     `.nfo` sidecars); a folder file that is also an extra entry is linked once, as the entry."""
     base = channel_dir(catalog_root, channel.number)
@@ -119,7 +140,9 @@ def build_channel_catalog(channel: Channel, catalog_root: Path, allowed: list[Pa
     for entry in extra:
         used.add(entry.name)
         (staging / entry.name).symlink_to(entry.source.resolve())
-        (staging / entry.name).with_suffix(".nfo").write_text(entry.nfo, encoding="utf-8")
+        (staging / entry.name).with_suffix(".nfo").write_text(
+            entry.nfo, encoding="utf-8"
+        )
     linked = {e.source.resolve() for e in extra}
     files = [f for f in files if f.resolve() not in linked]
     for path in files:
@@ -147,6 +170,10 @@ def remove_stale(catalog_root: Path, keep: set[int]) -> None:
     if not catalog_root.is_dir():
         return
     for entry in catalog_root.iterdir():
-        if entry.is_dir() and entry.name.startswith("ch") and entry.name[2:].isdigit() \
-                and int(entry.name[2:]) not in keep:
+        if (
+            entry.is_dir()
+            and entry.name.startswith("ch")
+            and entry.name[2:].isdigit()
+            and int(entry.name[2:]) not in keep
+        ):
             shutil.rmtree(entry)

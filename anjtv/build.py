@@ -4,6 +4,7 @@ The line-up comes from the database (seeded from `config/anjtv.toml` when empty)
 `--config PATH` without touching the database. Catalogues and the status file go next to the
 output folder: `<out>/../catalog/` and `<out>/../channel-status.json`.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -13,6 +14,7 @@ import logging
 import os
 import sys
 import tempfile
+from collections.abc import Sequence
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
@@ -35,9 +37,13 @@ class ChannelStatus:
     channel_number: int
     name: str
     is_on_air: bool = False
-    hidden: bool = False  # REQ-027: inactive with when_inactive = "hidden"; clients don't list it
+    hidden: bool = (
+        False  # REQ-027: inactive with when_inactive = "hidden"; clients don't list it
+    )
     file_count: int = 0
-    commercial_count: int = 0  # commercial links in the channel's break folder (REQ-010)
+    commercial_count: int = (
+        0  # commercial links in the channel's break folder (REQ-010)
+    )
     off_air_reasons: list[str] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
 
@@ -65,10 +71,16 @@ def stored_plex_items() -> list[media_items.MediaItem]:
         return media_items.load_all(connection)
 
 
-def build(channels: list[Channel], out: Path, days: int, run_fs42: bool, reset: bool = True,
-          plex_items: list[media_items.MediaItem] = (),
-          excluded_titles: tuple[str, ...] = (),
-          types: dict[str, list[Path]] | None = None) -> list[ChannelStatus]:
+def build(
+    channels: list[Channel],
+    out: Path,
+    days: int,
+    run_fs42: bool,
+    reset: bool = True,
+    plex_items: Sequence[media_items.MediaItem] = (),
+    excluded_titles: tuple[str, ...] = (),
+    types: dict[str, list[Path]] | None = None,
+) -> list[ChannelStatus]:
     """Catalogues (folder files plus matching Plex items), commercial folders, station configs and
     (for the live confs/) FS42 schedules; one status each."""
     state = out.resolve().parent
@@ -85,34 +97,52 @@ def build(channels: list[Channel], out: Path, days: int, run_fs42: bool, reset: 
             status.hidden = channel.when_inactive == "hidden"
         else:
             selected = plex_catalogue.select(channel, plex_items, excluded_titles)
-            result = catalog.build_channel_catalog(channel, state / "catalog", allowed,
-                                                   plex_catalogue.entries(selected))
+            result = catalog.build_channel_catalog(
+                channel, state / "catalog", allowed, plex_catalogue.entries(selected)
+            )
             status.file_count = result.file_count
             status.off_air_reasons += result.problems
             if result.file_count == 0:
                 status.off_air_reasons.append("no content matches the channel's rules")
         # Every channel gets a station (REQ-002); an off-air one shows FS42's off-air pattern (REQ-007).
         catalog.ensure_filler(state / "catalog", channel.number)
-        breaks = commercials.build_channel_commercials(channel, state / "catalog", types)
+        breaks = commercials.build_channel_commercials(
+            channel, state / "catalog", types
+        )
         status.commercial_count = breaks.link_count
         status.warnings += [breaks.warning] if breaks.warning else []
         confs[channel.number] = stations.station_conf(
-            channel, state / "catalog", on_air=not status.off_air_reasons, hidden=status.hidden,
-            commercial_dir=breaks.folder if breaks.link_count else None)
+            channel,
+            state / "catalog",
+            on_air=not status.off_air_reasons,
+            hidden=status.hidden,
+            commercial_dir=breaks.folder if breaks.link_count else None,
+        )
     catalog.remove_stale(state / "catalog", {c.number for c in channels})
     stations.write_station_confs(out, confs)
-    errors = fs42_runner.build_stations(set(confs), days, reset) if run_fs42 and confs else {}
+    errors = (
+        fs42_runner.build_stations(set(confs), days, reset)
+        if run_fs42 and confs
+        else {}
+    )
     for status in statuses:
         if status.channel_number in errors:
             status.off_air_reasons.append(errors[status.channel_number])
         status.is_on_air = not status.off_air_reasons
     (state / "channel-status.json").write_text(
-        json.dumps([asdict(s) for s in statuses], indent=2) + "\n", encoding="utf-8")
+        json.dumps([asdict(s) for s in statuses], indent=2) + "\n", encoding="utf-8"
+    )
     return statuses
 
 
-def _report(statuses: list[ChannelStatus], channels: list[Channel], out: Path, days: int,
-            live: bool, types: dict[str, list[Path]]) -> dict[str, Any]:
+def _report(
+    statuses: list[ChannelStatus],
+    channels: list[Channel],
+    out: Path,
+    days: int,
+    live: bool,
+    types: dict[str, list[Path]],
+) -> dict[str, Any]:
     """Statuses plus commercial plays by type and dead air for the next `days` days (REQ-010)."""
     names = {c.number: c.name for c in channels}
     now = datetime.datetime.now()  # FS42 schedules in naive local time
@@ -120,17 +150,31 @@ def _report(statuses: list[ChannelStatus], channels: list[Channel], out: Path, d
         if live:
             db_path = db.db_path()
         else:
-            db_path, errors = fs42_runner.build_sandbox(out, set(names), days, Path(tmp))
+            db_path, errors = fs42_runner.build_sandbox(
+                out, set(names), days, Path(tmp)
+            )
             for status in statuses:
                 if status.channel_number in errors:
                     status.off_air_reasons.append(errors[status.channel_number])
                     status.is_on_air = False
         by_channel = {
-            str(s.channel_number): {**asdict(s), **report.channel_report(
-                db_path, names[s.channel_number], now, now + datetime.timedelta(days=days))}
-            for s in statuses}
-    return {"channels": by_channel,
-            "commercial_types": {name: {"file_count": len(files)} for name, files in types.items()}}
+            str(s.channel_number): {
+                **asdict(s),
+                **report.channel_report(
+                    db_path,
+                    names[s.channel_number],
+                    now,
+                    now + datetime.timedelta(days=days),
+                ),
+            }
+            for s in statuses
+        }
+    return {
+        "channels": by_channel,
+        "commercial_types": {
+            name: {"file_count": len(files)} for name, files in types.items()
+        },
+    }
 
 
 def _print_report(result: dict[str, Any], as_json: bool) -> None:
@@ -140,8 +184,13 @@ def _print_report(result: dict[str, Any], as_json: bool) -> None:
     for name, info in result["commercial_types"].items():
         print(f"type {name:<20} {info['file_count']:>5} files")
     for number, s in result["channels"].items():
-        plays = ", ".join(f"{t} {n}" for t, n in s["commercial_plays_by_type"].items()) or "none"
-        print(f"{number:>3}  {s['name']:<28} commercials: {plays}; dead air {s['gap_seconds']} s")
+        plays = (
+            ", ".join(f"{t} {n}" for t, n in s["commercial_plays_by_type"].items())
+            or "none"
+        )
+        print(
+            f"{number:>3}  {s['name']:<28} commercials: {plays}; dead air {s['gap_seconds']} s"
+        )
 
 
 def _print(statuses: list[ChannelStatus], as_json: bool) -> None:
@@ -173,41 +222,91 @@ def _run(args: argparse.Namespace) -> int:
         log.info("exported %d channels to %s", len(channels), args.export_path)
         return 0
     if args.list_channels:
-        listing = [{"channel_number": c.number, "name": c.name, "enabled": c.enabled} for c in channels]
-        print(json.dumps(listing, indent=2) if args.json else
-              "\n".join(f"{c['channel_number']:>3}  {c['name']}" for c in listing))
+        listing = [
+            {"channel_number": c.number, "name": c.name, "enabled": c.enabled}
+            for c in channels
+        ]
+        print(
+            json.dumps(listing, indent=2)
+            if args.json
+            else "\n".join(f"{c['channel_number']:>3}  {c['name']}" for c in listing)
+        )
         return 0
     run_fs42 = args.out.resolve() == LIVE_CONFS.resolve()
     plex_items = [] if args.config else stored_plex_items()
-    statuses = build(channels, args.out, args.days, run_fs42, reset=not args.extend, plex_items=plex_items,
-                     types=library)
+    statuses = build(
+        channels,
+        args.out,
+        args.days,
+        run_fs42,
+        reset=not args.extend,
+        plex_items=plex_items,
+        types=library,
+    )
     if args.report:
-        _print_report(_report(statuses, channels, args.out, args.days, run_fs42, library), args.json)
+        _print_report(
+            _report(statuses, channels, args.out, args.days, run_fs42, library),
+            args.json,
+        )
     else:
         _print(statuses, args.json)
     return 0
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="anjtv-build", description=__doc__.splitlines()[0])
-    parser.add_argument("--config", type=Path, metavar="PATH",
-                        help="build this TOML line-up instead of the database's (the database is unchanged)")
-    parser.add_argument("--out", type=Path, default=LIVE_CONFS, metavar="DIR",
-                        help="where station configs go (default: confs/, which also builds FS42 schedules)")
-    parser.add_argument("--days", type=int, default=7, help="days of schedule to keep ahead of now (REQ-008)")
-    parser.add_argument("--extend", action="store_true",
-                        help="keep the current schedule and only extend it (the daily timer); "
-                             "without it the schedule restarts from today")
-    parser.add_argument("--list-channels", action="store_true", help="list the line-up and exit")
-    parser.add_argument("--report", action="store_true",
-                        help="also report commercial plays by type and dead air per channel; for an --out "
-                             "other than confs/, builds a throwaway schedule to report on")
+    parser = argparse.ArgumentParser(
+        prog="anjtv-build", description=__doc__.splitlines()[0]
+    )
+    parser.add_argument(
+        "--config",
+        type=Path,
+        metavar="PATH",
+        help="build this TOML line-up instead of the database's (the database is unchanged)",
+    )
+    parser.add_argument(
+        "--out",
+        type=Path,
+        default=LIVE_CONFS,
+        metavar="DIR",
+        help="where station configs go (default: confs/, which also builds FS42 schedules)",
+    )
+    parser.add_argument(
+        "--days",
+        type=int,
+        default=7,
+        help="days of schedule to keep ahead of now (REQ-008)",
+    )
+    parser.add_argument(
+        "--extend",
+        action="store_true",
+        help="keep the current schedule and only extend it (the daily timer); "
+        "without it the schedule restarts from today",
+    )
+    parser.add_argument(
+        "--list-channels", action="store_true", help="list the line-up and exit"
+    )
+    parser.add_argument(
+        "--report",
+        action="store_true",
+        help="also report commercial plays by type and dead air per channel; for an --out "
+        "other than confs/, builds a throwaway schedule to report on",
+    )
     parser.add_argument("--json", action="store_true", help="print results as JSON")
     io = parser.add_mutually_exclusive_group()
-    io.add_argument("--import", dest="import_path", type=Path, metavar="PATH",
-                    help="validate a TOML line-up and replace the database's with it")
-    io.add_argument("--export", dest="export_path", type=Path, metavar="PATH",
-                    help="write the database's line-up as TOML")
+    io.add_argument(
+        "--import",
+        dest="import_path",
+        type=Path,
+        metavar="PATH",
+        help="validate a TOML line-up and replace the database's with it",
+    )
+    io.add_argument(
+        "--export",
+        dest="export_path",
+        type=Path,
+        metavar="PATH",
+        help="write the database's line-up as TOML",
+    )
     return cli_support.run(parser, _run, argv)
 
 

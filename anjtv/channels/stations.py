@@ -3,6 +3,7 @@
 anjtv owns every `confs/anjtv_chNNN.json`; other files in `confs/` (FS42's main_config.json,
 hand-made stations) are left alone.
 """
+
 from __future__ import annotations
 
 import json
@@ -28,8 +29,13 @@ def file_name(number: int) -> str:
     return f"{PREFIX}{number:03d}.json"
 
 
-def station_conf(channel: Channel, catalog_root: Path, on_air: bool = True,
-                 hidden: bool = False, commercial_dir: Path | None = None) -> dict[str, Any]:
+def station_conf(
+    channel: Channel,
+    catalog_root: Path,
+    on_air: bool = True,
+    hidden: bool = False,
+    commercial_dir: Path | None = None,
+) -> dict[str, Any]:
     """One FS42 standard station: the channel's catalogue around the clock, or off-air all day
     (FS42's off-air pattern) when the channel is inactive or has nothing to play.
 
@@ -37,7 +43,9 @@ def station_conf(channel: Channel, catalog_root: Path, on_air: bool = True,
     FS42 doesn't put filler around them (REQ-010). Without, breaks use the filler (REQ-011).
     """
     content_dir = channel_dir(catalog_root, channel.number)
-    (content_dir / CONTENT_TAG).mkdir(parents=True, exist_ok=True)  # FS42 checks that it exists
+    (content_dir / CONTENT_TAG).mkdir(
+        parents=True, exist_ok=True
+    )  # FS42 checks that it exists
     day = {str(hour): {"tags": CONTENT_TAG} for hour in range(24)} if on_air else {}
     conf: dict[str, Any] = {
         "network_name": channel.name,
@@ -49,7 +57,9 @@ def station_conf(channel: Channel, catalog_root: Path, on_air: bool = True,
         "content_dir": str(content_dir),
         "bump_dir": str(commercial_dir or content_dir / FILLER_TAG),
         "off_air_video": OFF_AIR_VIDEO,
-        "be_right_back_media": next((v for v in GAP_FILL_VIDEOS if Path(v).is_file()), GAP_FILL_VIDEOS[-1]),
+        "be_right_back_media": next(
+            (v for v in GAP_FILL_VIDEOS if Path(v).is_file()), GAP_FILL_VIDEOS[-1]
+        ),
         "hidden": hidden,
         "day_templates": {ALL_DAY: day},
     }

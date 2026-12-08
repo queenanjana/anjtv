@@ -5,6 +5,7 @@ by the `anjtv` user: the CA, the listener's server certificate, OpenSSL's CA dat
 certificate revocation list (CRL) that the listener reloads on every change. Certificates are made
 with the `openssl` command (Debian package), so no Python crypto library is needed.
 """
+
 from __future__ import annotations
 
 import ipaddress
@@ -71,7 +72,9 @@ class Pki:
         self.index = self.dir / "index.txt"
 
     def _openssl(self, *args: str) -> str:
-        result = subprocess.run(["openssl", *args], capture_output=True, text=True, timeout=60)
+        result = subprocess.run(
+            ["openssl", *args], capture_output=True, text=True, check=False, timeout=60
+        )
         if result.returncode != 0:
             raise SettingsError(f"openssl {args[0]} failed: {result.stderr.strip()}")
         return result.stdout
@@ -81,8 +84,15 @@ class Pki:
         if server_ip != "127.0.0.1":
             names.append(f"IP.2 = {server_ip}")
         cnf = self.dir / "openssl.cnf"
-        cnf.write_text(OPENSSL_CNF.format(dir=self.dir, cert_days=CERT_DAYS, crl_days=CRL_DAYS,
-                                          server_names="\n".join(names)), encoding="utf-8")
+        cnf.write_text(
+            OPENSSL_CNF.format(
+                dir=self.dir,
+                cert_days=CERT_DAYS,
+                crl_days=CRL_DAYS,
+                server_names="\n".join(names),
+            ),
+            encoding="utf-8",
+        )
         return cnf
 
     def ensure_ca(self) -> None:
@@ -93,11 +103,27 @@ class Pki:
         if not self.ca_crt.exists():
             old = os.umask(0o077)
             try:
-                self._openssl("req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:P-256",
-                              "-nodes", "-keyout", str(self.ca_key), "-out", str(self.ca_crt),
-                              "-days", str(CA_DAYS), "-subj", "/CN=anjtv device CA",
-                              "-addext", "basicConstraints=critical,CA:TRUE",
-                              "-addext", "keyUsage=critical,keyCertSign,cRLSign")
+                self._openssl(
+                    "req",
+                    "-x509",
+                    "-newkey",
+                    "ec",
+                    "-pkeyopt",
+                    "ec_paramgen_curve:P-256",
+                    "-nodes",
+                    "-keyout",
+                    str(self.ca_key),
+                    "-out",
+                    str(self.ca_crt),
+                    "-days",
+                    str(CA_DAYS),
+                    "-subj",
+                    "/CN=anjtv device CA",
+                    "-addext",
+                    "basicConstraints=critical,CA:TRUE",
+                    "-addext",
+                    "keyUsage=critical,keyCertSign,cRLSign",
+                )
             finally:
                 os.umask(old)
         if not self.index.exists():
@@ -114,16 +140,42 @@ class Pki:
         self._openssl("ca", "-batch", "-config", str(cnf), "-gencrl", "-out", str(tmp))
         tmp.replace(self.crl)
 
-    def sign(self, csr: Path, out: Path, extensions: str, server_ip: str = "127.0.0.1") -> None:
+    def sign(
+        self, csr: Path, out: Path, extensions: str, server_ip: str = "127.0.0.1"
+    ) -> None:
         cnf = self._write_cnf(server_ip)
-        self._openssl("ca", "-batch", "-notext", "-config", str(cnf), "-extensions", extensions,
-                      "-in", str(csr), "-out", str(out))
+        self._openssl(
+            "ca",
+            "-batch",
+            "-notext",
+            "-config",
+            str(cnf),
+            "-extensions",
+            extensions,
+            "-in",
+            str(csr),
+            "-out",
+            str(out),
+        )
 
     def new_key_and_csr(self, key: Path, csr: Path, common_name: str) -> None:
         old = os.umask(0o077)
         try:
-            self._openssl("req", "-new", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:P-256",
-                          "-nodes", "-keyout", str(key), "-out", str(csr), "-subj", f"/CN={common_name}")
+            self._openssl(
+                "req",
+                "-new",
+                "-newkey",
+                "ec",
+                "-pkeyopt",
+                "ec_paramgen_curve:P-256",
+                "-nodes",
+                "-keyout",
+                str(key),
+                "-out",
+                str(csr),
+                "-subj",
+                f"/CN={common_name}",
+            )
         finally:
             os.umask(old)
 
@@ -133,8 +185,12 @@ class Pki:
         self.ensure_ca()
         ipaddress.ip_address(server_ip)
         if self.server_crt.exists() and self.server_key.exists():
-            text = self._openssl("x509", "-in", str(self.server_crt), "-noout", "-ext", "subjectAltName")
-            if f"IP Address:{server_ip}" in text or (server_ip == "127.0.0.1" and "127.0.0.1" in text):
+            text = self._openssl(
+                "x509", "-in", str(self.server_crt), "-noout", "-ext", "subjectAltName"
+            )
+            if f"IP Address:{server_ip}" in text or (
+                server_ip == "127.0.0.1" and "127.0.0.1" in text
+            ):
                 return
         csr = self.dir / "server.csr"
         self.new_key_and_csr(self.server_key, csr, "anjtv mTLS listener")
@@ -148,7 +204,11 @@ class Pki:
         serials = []
         for line in self.index.read_text(encoding="utf-8").splitlines():
             fields = line.split("\t")
-            if len(fields) == 6 and fields[0] == "V" and fields[5] == f"/CN={common_name}":
+            if (
+                len(fields) == 6
+                and fields[0] == "V"
+                and fields[5] == f"/CN={common_name}"
+            ):
                 serials.append(fields[3])
         return serials
 
@@ -160,7 +220,11 @@ class Pki:
         check_name(name)
         self.ensure_ca()
         out_dir.mkdir(parents=True, exist_ok=True)
-        key, crt, csr = out_dir / f"{name}.key", out_dir / f"{name}.crt", out_dir / f"{name}.csr"
+        key, crt, csr = (
+            out_dir / f"{name}.key",
+            out_dir / f"{name}.crt",
+            out_dir / f"{name}.csr",
+        )
         self.new_key_and_csr(key, csr, name)
         try:
             self.sign(csr, crt, "client_ext")
@@ -175,8 +239,14 @@ class Pki:
         serials = self.valid_serials(name)
         cnf = self._write_cnf()
         for serial in serials:
-            self._openssl("ca", "-batch", "-config", str(cnf), "-revoke",
-                          str(self.dir / "newcerts" / f"{serial}.pem"))
+            self._openssl(
+                "ca",
+                "-batch",
+                "-config",
+                str(cnf),
+                "-revoke",
+                str(self.dir / "newcerts" / f"{serial}.pem"),
+            )
         if serials:
             self.update_crl(cnf)
         return len(serials)
@@ -184,4 +254,6 @@ class Pki:
 
 def check_name(name: str) -> None:
     if not NAME_PATTERN.match(name):
-        raise SettingsError(f"device name {name!r}: use 1-64 letters, digits, '.', '_' or '-'")
+        raise SettingsError(
+            f"device name {name!r}: use 1-64 letters, digits, '.', '_' or '-'"
+        )

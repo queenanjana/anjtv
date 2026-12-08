@@ -1,4 +1,5 @@
 """[REQ-004] /v1 authentication: device tokens (hashed), admin key, problem details."""
+
 import sqlite3
 
 import pytest
@@ -6,6 +7,7 @@ from fastapi import APIRouter, Depends, FastAPI
 from fastapi.testclient import TestClient
 
 from anjtv import api, db
+from anjtv.access.tokens import hash_token
 from anjtv.api import auth
 from anjtv.api.problems import ProblemError
 
@@ -20,8 +22,23 @@ def client(tmp_path, monkeypatch):
     with db.connect() as connection:
         connection.executemany(
             "INSERT INTO anjtv_devices (device_id, name, token_hash, created_at, revoked_at) VALUES (?, ?, ?, ?, ?)",
-            [("d1", "Living room", auth.hash_token(TOKEN), "2026-12-06T00:00:00.000Z", None),
-             ("d2", "Old TV", auth.hash_token("revoked"), "2026-12-06T00:00:00.000Z", "2026-12-06T01:00:00.000Z")])
+            [
+                (
+                    "d1",
+                    "Living room",
+                    hash_token(TOKEN),
+                    "2026-12-06T00:00:00.000Z",
+                    None,
+                ),
+                (
+                    "d2",
+                    "Old TV",
+                    hash_token("revoked"),
+                    "2026-12-06T00:00:00.000Z",
+                    "2026-12-06T01:00:00.000Z",
+                ),
+            ],
+        )
     router = APIRouter()
 
     @router.get("/v1/client")
@@ -39,6 +56,7 @@ def client(tmp_path, monkeypatch):
     @router.get("/fs42-route")
     def fs42_route():
         from fastapi import HTTPException
+
         raise HTTPException(404, "not here")
 
     app = FastAPI()
@@ -54,8 +72,15 @@ def _problem(response, status):
 
 
 @pytest.mark.req("REQ-004")
-@pytest.mark.parametrize("headers", [{}, {"Authorization": "Bearer nope"}, {"Authorization": "Bearer revoked"},
-                                     {"X-API-Key": "admin-key-for-tests"}])
+@pytest.mark.parametrize(
+    "headers",
+    [
+        {},
+        {"Authorization": "Bearer nope"},
+        {"Authorization": "Bearer revoked"},
+        {"X-API-Key": "admin-key-for-tests"},
+    ],
+)
 def test_client_route_needs_valid_device_token(client, headers):
     body = _problem(client.get("/v1/client", headers=headers), 401)
     assert body["status"] == 401 and body["title"] == "Unauthorized"
@@ -68,14 +93,18 @@ def test_device_token_accepted(client):
 
 
 @pytest.mark.req("REQ-004")
-@pytest.mark.parametrize("headers", [{}, {"Authorization": f"Bearer {TOKEN}"}, {"X-API-Key": "wrong"}])
+@pytest.mark.parametrize(
+    "headers", [{}, {"Authorization": f"Bearer {TOKEN}"}, {"X-API-Key": "wrong"}]
+)
 def test_admin_route_needs_admin_key(client, headers):
     _problem(client.get("/v1/admin-only", headers=headers), 401)
 
 
 @pytest.mark.req("REQ-004")
 def test_admin_key_accepted(client):
-    assert client.get("/v1/admin-only", headers={"X-API-Key": "admin-key-for-tests"}).json() == {"ok": True}
+    assert client.get(
+        "/v1/admin-only", headers={"X-API-Key": "admin-key-for-tests"}
+    ).json() == {"ok": True}
 
 
 @pytest.mark.req("REQ-004")
@@ -94,12 +123,13 @@ def test_fs42_routes_keep_their_error_format(client):
 def test_only_token_hash_is_stored(client):
     with db.connect() as connection:
         dump = "\n".join(connection.iterdump())
-    assert TOKEN not in dump and auth.hash_token(TOKEN) in dump
+    assert TOKEN not in dump and hash_token(TOKEN) in dump
 
 
 @pytest.mark.req("REQ-004")
 def test_v1_and_admin_exempt_from_fs42_auth(client):
     from fs42.fs42_server import auth as fs42_auth
+
     assert fs42_auth.is_public("/v1/channels") and fs42_auth.is_public("/admin/devices")
     assert fs42_auth.is_public("/admin")
     for path in ("/stations", "/admin.html", "/administration", "/v1"):

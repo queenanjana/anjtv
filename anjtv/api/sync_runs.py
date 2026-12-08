@@ -1,5 +1,6 @@
 """Sync history (admin key): `GET /v1/sync-runs/latest`, the last run and the next nightly one
 (REQ-006), and `GET /v1/sync-runs`, recent syncs and rebuilds for the console (REQ-029)."""
+
 from __future__ import annotations
 
 from typing import Any

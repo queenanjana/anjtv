@@ -4,6 +4,7 @@ Only files in the channel catalogues (the symlinks `anjtv-build` makes, and the 
 to), FS42's off-air video and the static that fills slot leftovers can be served. Ids map to paths through a registry built by
 scanning those places, so a request can never name a path, and nothing outside them is read.
 """
+
 from __future__ import annotations
 
 import os
@@ -21,7 +22,11 @@ RESCAN_AFTER_S = 5.0
 
 
 class MediaLibrary:
-    def __init__(self, catalog_root: Path = CATALOG_ROOT, extra_files: tuple[Path, ...] = EXTRA_FILES):
+    def __init__(
+        self,
+        catalog_root: Path = CATALOG_ROOT,
+        extra_files: tuple[Path, ...] = EXTRA_FILES,
+    ):
         self.catalog_root, self.extra_files = catalog_root, extra_files
         self._paths: dict[str, str] = {}
         self._scanned_at = float("-inf")
@@ -33,12 +38,16 @@ class MediaLibrary:
         def add(path: str) -> None:
             if os.path.isfile(path):
                 found[media_id(path)] = os.path.abspath(path)
-                real = os.path.realpath(path)  # FS42 may record a catalogue entry by its target
+                real = os.path.realpath(
+                    path
+                )  # FS42 may record a catalogue entry by its target
                 found.setdefault(media_id(real), real)
 
         # In a release `catalog/` is a symlink into the state folder, and FS42's schedules record
         # entries under the resolved path, so walk both spellings of the root.
-        for root in dict.fromkeys((str(self.catalog_root), str(self.catalog_root.resolve()))):
+        for root in dict.fromkeys(
+            (str(self.catalog_root), str(self.catalog_root.resolve()))
+        ):
             for folder, _, files in os.walk(root):
                 for name in files:
                     add(os.path.join(folder, name))

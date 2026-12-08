@@ -5,6 +5,7 @@ Each subfolder of `ANJTV_COMMERCIALS_DIR` is a commercial type. A channel's brea
 least-played file first, so a type with weight 3 gets three times as many links as a type with
 weight 1, and airs three times as often, however many files each type has.
 """
+
 from __future__ import annotations
 
 import logging
@@ -34,8 +35,11 @@ def library(commercials_dir: str | None) -> dict[str, list[Path]]:
     """Video files of each type folder; empty if `ANJTV_COMMERCIALS_DIR` is unset or missing."""
     if not commercials_dir or not Path(commercials_dir).is_dir():
         return {}
-    return {p.name: find_videos(p) for p in sorted(Path(commercials_dir).iterdir())
-            if p.is_dir() and not p.name.startswith(".")}
+    return {
+        p.name: find_videos(p)
+        for p in sorted(Path(commercials_dir).iterdir())
+        if p.is_dir() and not p.name.startswith(".")
+    }
 
 
 def weights(channel: Channel, types: dict[str, list[Path]]) -> dict[str, int]:
@@ -50,7 +54,9 @@ def weights(channel: Channel, types: dict[str, list[Path]]) -> dict[str, int]:
     return dict(setting)
 
 
-def link_counts(weighted: dict[str, int], types: dict[str, list[Path]]) -> dict[str, list[int]]:
+def link_counts(
+    weighted: dict[str, int], types: dict[str, list[Path]]
+) -> dict[str, list[int]]:
     """Links per file for each type. Every type gets `weight × largest file count` links in all,
     spread over its files, so its share of links (and of plays) is exactly its share of weight."""
     stocked = {name: w for name, w in weighted.items() if types.get(name)}
@@ -61,7 +67,9 @@ def link_counts(weighted: dict[str, int], types: dict[str, list[Path]]) -> dict[
     counts = {}
     for name, weight in stocked.items():
         files, total = len(types[name]), weight // common * per_share
-        counts[name] = [total // files + (1 if i < total % files else 0) for i in range(files)]
+        counts[name] = [
+            total // files + (1 if i < total % files else 0) for i in range(files)
+        ]
     return counts
 
 
@@ -71,8 +79,9 @@ def type_of(path: str) -> str | None:
     return name.split(SEPARATOR, 1)[0] if SEPARATOR in name else None
 
 
-def build_channel_commercials(channel: Channel, catalog_root: Path,
-                              types: dict[str, list[Path]]) -> ChannelCommercials:
+def build_channel_commercials(
+    channel: Channel, catalog_root: Path, types: dict[str, list[Path]]
+) -> ChannelCommercials:
     """Rebuild `chNNN/commercials/`; with no files to use, the folder is empty and breaks use filler."""
     folder = channel_dir(catalog_root, channel.number) / COMMERCIALS_TAG
     result = ChannelCommercials(folder, weights(channel, types))
@@ -81,7 +90,9 @@ def build_channel_commercials(channel: Channel, catalog_root: Path,
     staging.mkdir(parents=True)
     for name, counts in link_counts(result.weights, types).items():
         for index, (path, count) in enumerate(zip(types[name], counts)):
-            for n in range(count):  # the file's index keeps same-named files in subfolders apart
+            for n in range(
+                count
+            ):  # the file's index keeps same-named files in subfolders apart
                 link = staging / f"{name}{SEPARATOR}{index}-{n}{SEPARATOR}{path.name}"
                 link.symlink_to(path.resolve())
                 result.link_count += 1
@@ -89,7 +100,9 @@ def build_channel_commercials(channel: Channel, catalog_root: Path,
     staging.rename(folder)
     if channel.commercials is not False and not result.link_count:
         listed = ", ".join(sorted(result.weights)) or "no types"
-        result.warning = (f"channel {channel.number} ({channel.name}): no commercial files "
-                          f"({listed}); breaks use filler")
+        result.warning = (
+            f"channel {channel.number} ({channel.name}): no commercial files "
+            f"({listed}); breaks use filler"
+        )
         log.warning(result.warning)
     return result

@@ -4,6 +4,7 @@ The admin API speaks `channel_number`; the line-up's own field is `number`. Ever
 the whole line-up (so a duplicate number is caught) and is written in one transaction. Changes take
 effect on the next rebuild.
 """
+
 from __future__ import annotations
 
 import json
@@ -49,11 +50,17 @@ def api_field(name: str | None) -> str | None:
 
 
 def _raw_lineup(connection: sqlite3.Connection) -> list[dict[str, Any]]:
-    return [json.loads(row[0]) for row in
-            connection.execute("SELECT definition FROM anjtv_channels ORDER BY channel_number")]
+    return [
+        json.loads(row[0])
+        for row in connection.execute(
+            "SELECT definition FROM anjtv_channels ORDER BY channel_number"
+        )
+    ]
 
 
-def types_for_reading(connection: sqlite3.Connection, types: set[str] | None) -> set[str]:
+def types_for_reading(
+    connection: sqlite3.Connection, types: set[str] | None
+) -> set[str]:
     """Commercial types to accept when only reading: also those stored channels name, so a missing
     folder doesn't hide the line-up from the console (a save still checks it)."""
     named = set()
@@ -64,20 +71,28 @@ def types_for_reading(connection: sqlite3.Connection, types: set[str] | None) ->
     return (types or set()) | named
 
 
-def _save(connection: sqlite3.Connection, raw: list[dict[str, Any]], types: set[str] | None) -> list[Channel]:
+def _save(
+    connection: sqlite3.Connection, raw: list[dict[str, Any]], types: set[str] | None
+) -> list[Channel]:
     channels = parse_lineup({"channels": raw}, types)
     store.replace_lineup(connection, channels)
     return channels
 
 
-def add(connection: sqlite3.Connection, body: dict[str, Any], types: set[str] | None) -> Channel:
+def add(
+    connection: sqlite3.Connection, body: dict[str, Any], types: set[str] | None
+) -> Channel:
     raw = from_api(body)
     channels = _save(connection, _raw_lineup(connection) + [raw], types)
     return next(c for c in channels if c.number == raw["number"])
 
 
-def update(connection: sqlite3.Connection, number: int, changes: dict[str, Any],
-           types: set[str] | None) -> Channel:
+def update(
+    connection: sqlite3.Connection,
+    number: int,
+    changes: dict[str, Any],
+    types: set[str] | None,
+) -> Channel:
     """Apply a partial update; a field set to null goes back to its default. May renumber."""
     lineup = _raw_lineup(connection)
     current = next((c for c in lineup if c.get("number") == number), None)
@@ -96,6 +111,7 @@ def update(connection: sqlite3.Connection, number: int, changes: dict[str, Any],
 
 def delete(connection: sqlite3.Connection, number: int) -> None:
     with connection:
-        if not connection.execute("DELETE FROM anjtv_channels WHERE channel_number = ?", (number,)).rowcount:
+        if not connection.execute(
+            "DELETE FROM anjtv_channels WHERE channel_number = ?", (number,)
+        ).rowcount:
             raise NotFound(number)
-

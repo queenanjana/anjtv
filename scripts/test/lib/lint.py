@@ -8,12 +8,14 @@
 Stacks: Python (pyproject.toml or *.py): ruff check, ruff format --check, mypy (--strict without a mypy
 config); Perl (*.pl, *.pm): perlcritic, perltidy; JS/TS (package.json): eslint, prettier --check,
 tsc --noEmit; C/C++: clang-format; shell (*.sh): shellcheck. Secrets: gitleaks, always.
-Each tool uses the project's own config when it has one. A missing tool fails the run; nothing is skipped.
+Paths listed under `lint_exclude:` in .dev-standards.yml (vendored or upstream code) are left out of every
+check and fix; gitleaks still scans everything. Each tool uses the project's own config when it has one. A missing tool fails the run; nothing is skipped.
 Re-installs update this file unless it holds a line reading exactly "# dev-standards: custom".
 """
 from __future__ import annotations
 
 import argparse
+import fnmatch
 import os
 import re
 import shutil
@@ -42,6 +44,42 @@ PATTERNS = {
 }
 
 
+def lint_exclude(root: Path) -> list[str]:
+    """`lint_exclude:` from .dev-standards.yml, as a block list (`- path`) or a flow list (`[a, b]`)."""
+    path = root / ".dev-standards.yml"
+    if not path.is_file():
+        return []
+    lines = path.read_text("utf-8", errors="replace").splitlines()
+    for index, line in enumerate(lines):
+        match = re.match(r"^lint_exclude\s*:\s*(.*?)\s*(#.*)?$", line)
+        if not match:
+            continue
+        raw = match.group(1)
+        if raw.startswith("[") and raw.endswith("]"):
+            return [item.strip().strip("'\"") for item in raw[1:-1].split(",") if item.strip()]
+        if raw:
+            raise ValueError(f"{path}: lint_exclude must be a list of paths or glob patterns (got {raw!r})")
+        items = []
+        for item in lines[index + 1:]:
+            stripped = item.strip()
+            if not stripped or stripped.startswith("#"):
+                continue
+            if not stripped.startswith("- "):
+                break
+            items.append(stripped[2:].split(" #", 1)[0].strip().strip("'\""))
+        return items
+    return []
+
+
+def excluded(name: str, patterns: list[str]) -> bool:
+    for pattern in patterns:
+        pattern = pattern.strip("/")
+        if name == pattern or name.startswith(pattern + "/") or fnmatch.fnmatch(name, pattern) \
+                or fnmatch.fnmatch(name.rsplit("/", 1)[-1], pattern):
+            return True
+    return False
+
+
 def git(*args: str) -> str:
     proc = subprocess.run(["git", *args], capture_output=True, text=True)
     return proc.stdout if proc.returncode == 0 else ""
@@ -52,7 +90,9 @@ class Lint:
         self.root = root
         self.failures: list[str] = []
         listed = git("ls-files", "--cached", "--others", "--exclude-standard").splitlines()
-        self.files = [f for f in listed if (root / f).is_file() and not f.startswith(INSTALLED)]
+        self.exclude = lint_exclude(root)
+        self.files = [f for f in listed if (root / f).is_file() and not f.startswith(INSTALLED)
+                      and not excluded(f, self.exclude)]
 
     def pick(self, kind: str, files: list[str] | None = None) -> list[str]:
         return [f for f in (self.files if files is None else files) if re.search(PATTERNS[kind], f)]
@@ -85,7 +125,8 @@ class Lint:
         base = git("merge-base", "HEAD", default).strip() or "HEAD"
         names = set(git("diff", "--name-only", base).splitlines()) | set(git("diff", "--name-only", "--cached").splitlines())
         names |= set(git("ls-files", "--others", "--exclude-standard").splitlines())
-        return sorted(n for n in names if (self.root / n).is_file() and not n.startswith(INSTALLED))
+        return sorted(n for n in names if (self.root / n).is_file() and not n.startswith(INSTALLED)
+                      and not excluded(n, self.exclude))
 
     # --- stacks --------------------------------------------------------------------------------------------
     def stacks(self) -> dict[str, list[str]]:
@@ -189,7 +230,11 @@ def main(argv: list[str]) -> int:
         return 2
     root = Path(top)
     os.chdir(root)
-    lint = Lint(root)
+    try:
+        lint = Lint(root)
+    except ValueError as exc:
+        print(f"lint.sh: {exc}", file=sys.stderr)
+        return 2
     stacks = lint.stacks()
     if not stacks:
         print("lint.sh is not configured for this project", file=sys.stderr)

@@ -4,6 +4,7 @@ FS42 binds `server_host` from main_config.json (0.0.0.0 by default). anjtv repla
 uvicorn start with one that opens a socket per configured address, so the backend is never
 reachable on an address nobody chose. Unset means 127.0.0.1 only.
 """
+
 from __future__ import annotations
 
 import ipaddress
@@ -11,6 +12,7 @@ import logging
 import os
 import socket
 import types
+from typing import Any
 
 import uvicorn
 
@@ -33,10 +35,14 @@ def bind_addresses(environ: dict[str, str] | None = None) -> list[str]:
         try:
             ipaddress.ip_address(address)
         except ValueError:
-            raise SettingsError(f"ANJTV_BIND_ADDRESSES: not an IP address: {address}") from None
+            raise SettingsError(
+                f"ANJTV_BIND_ADDRESSES: not an IP address: {address}"
+            ) from None
         if address in WILDCARDS:
-            raise SettingsError(f"ANJTV_BIND_ADDRESSES: {address} would listen on every interface; "
-                                "list the LAN and tailnet addresses instead")
+            raise SettingsError(
+                f"ANJTV_BIND_ADDRESSES: {address} would listen on every interface; "
+                "list the LAN and tailnet addresses instead"
+            )
     return list(dict.fromkeys(addresses))
 
 
@@ -51,7 +57,7 @@ def open_sockets(addresses: list[str], port: int) -> list[socket.socket]:
     return sockets
 
 
-def run(app, host: str = "", port: int = 4242, **kwargs) -> None:
+def run(app: Any, host: str = "", port: int = 4242, **kwargs: Any) -> None:
     """Drop-in for `uvicorn.run` that ignores `host` and binds the configured addresses."""
     addresses = bind_addresses()
     log.info("listening on %s, port %d", ", ".join(addresses), port)
@@ -66,4 +72,4 @@ def install() -> None:
     """Make FS42's server start through `run` instead of binding `server_host` itself."""
     from fs42.fs42_server import fs42_server
 
-    fs42_server.uvicorn = types.SimpleNamespace(run=run)
+    fs42_server.uvicorn = types.SimpleNamespace(run=run)  # type: ignore[attr-defined,assignment]  # swap FS42's uvicorn

@@ -1,3 +1,13 @@
 # dev-standards settings for this repository (https://github.com/queenanjana/dev-standards).
 workflow: local
 # Staging, devices and production for anjtv: docs/dev-environment.md
+# Upstream FieldStation42 code, kept as upstream has it (docs/upstream.md): not linted here.
+lint_exclude:
+  - fs42
+  - test
+  - station_42.py
+  - field_player.py
+  - page_stream
+  - install
+  - install.sh
+  - docker

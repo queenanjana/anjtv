@@ -571,6 +571,9 @@ def settings_problems(text: str, where: str) -> list[str]:
     if value is not None and not (isinstance(value, list) and value and all(
             isinstance(v, str) and dev_standards_config.TARGET_NAME_RE.match(v) for v in value)):
         problems.append(f"{where}: targets must be a list of plain names (got {value!r})")
+    value = data.get("lint_exclude")
+    if value is not None and not dev_standards_config.lint_exclude_ok(value):
+        problems.append(f"{where}: lint_exclude must be a list of paths or glob patterns (got {value!r})")
     return problems
 
 
