@@ -316,6 +316,7 @@ See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
 
 ## Changelog
 <!-- Newest first. ISO 8601 UTC. One line per change: what changed and why. -->
+- 2026-12-08T08:05:00.000Z: No requirement change. dev-standards `local` workflow installed (`.dev-standards.yml`, `scripts/test/`, `staging-up.sh`, `docs/dev-environment.md`) and lint configuration in `pyproject.toml`: tooling only.
 - 2026-12-07T18:30:00.000Z: No requirement change. SPEC-001-PHASE-07 implements REQ-024 (`anjtv-device-cert`, mTLS listener, usable on the LAN) and enables its acceptance test. REQ-023 criteria 2–3 (tailnet) are left for the follow-up PHASE-08 (plan change in PR #80); their tests stay pending.
 - 2026-12-06T16:48:23.000Z: REQ-029 interfaces gain `GET /v1/sync-runs` (recent syncs and rebuilds for the console's Sync page, admin key), approved by Anjana in chat (SPEC-001 plan change, PHASE-06); rebuilds started from the console are recorded in `anjtv_sync_runs` with `kind` = `rebuild`.
 - 2026-12-06T11:57:41.380Z: REQ-018 clarified (SPEC-001, owner's decision in chat): the channel banner shows times in the TV's local time zone; the API stays UTC.
