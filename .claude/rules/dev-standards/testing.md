@@ -32,6 +32,7 @@ tests/
 - The default detects each stack: Python (`ruff check`, `ruff format --check`, `mypy`, from `.venv/`), Perl (`perlcritic`, `perltidy`, with the project's `.perlcriticrc` / `.perltidyrc`), JS/TS (`eslint`, `prettier --check`, `tsc --noEmit`), C/C++ (`clang-format`), shell (`shellcheck`), and always scans staged and unpushed changes for secrets with `gitleaks`.
 - The project's own tool config always wins (`pyproject.toml`, `.prettierrc`, `.perltidyrc`, `.clang-format`, `eslint.config.*`); without one, the tools' own defaults apply. dev-standards ships no config files.
 - A missing tool fails the run, naming the tool and how to install it; never skip a check.
+- Code the project doesn't own (vendored or upstream sources) can be left out of every lint, format and type check with `lint_exclude:` in `.dev-standards.yml`, a list of paths or glob patterns; gitleaks still scans everything. Only the user sets it; the agent may propose it.
 - Installs update `lint.sh` and `lib/lint.py` unless the project's copy has a line reading exactly `# dev-standards: custom`; a marked file is never overwritten.
 
 ## Run Reports
