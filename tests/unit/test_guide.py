@@ -146,7 +146,7 @@ def client(tmp_path, monkeypatch):
     app = FastAPI()
     api.install(app)
     test_client = TestClient(app, headers={"Authorization": "Bearer t"})
-    test_client.seen = seen
+    test_client.seen = seen  # type: ignore[attr-defined]  # read by the tests
     return test_client
 
 

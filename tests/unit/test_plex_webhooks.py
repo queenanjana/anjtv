@@ -26,7 +26,7 @@ def client(monkeypatch):
     app = FastAPI()
     api.install(app)
     test_client = TestClient(app)
-    test_client.queued = requests
+    test_client.queued = requests  # type: ignore[attr-defined]  # read by the tests
     return test_client
 
 
