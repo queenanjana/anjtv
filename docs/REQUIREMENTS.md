@@ -314,8 +314,19 @@ See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
 - Tests: `tests/acceptance/admin_console/test_admin_console.py` (acceptance), `tests/unit/test_admin_console.py`, `tests/unit/test_admin_channels.py`, `tests/unit/test_media_items_api.py`, `tests/unit/test_admin_commercials_sync.py` (unit)
 - Interfaces: `screen:AdminConsole` · `screen:AdminChannels` · `screen:AdminContent` · `screen:DevicesAdmin` · `GET /v1/admin/channels` · `POST /v1/admin/channels` · `PATCH /v1/admin/channels/{channel_number}` · `DELETE /v1/admin/channels/{channel_number}` · `GET /v1/admin/media-items` · `POST /v1/admin/category-assignments` · `GET /v1/admin/commercial-types` · `POST /v1/admin/rebuilds` · `GET /v1/sync-runs` · `GET /v1/sync-runs/latest` · `table:anjtv_sync_runs` · `screen:AdminCategories` · `screen:AdminCommercials` · `screen:AdminSync` · `GET /v1/devices` · `DELETE /v1/devices/{device_id}`
 
+### REQ-031: Commercial breaks at natural cue points
+- Status: Proposed
+- Acceptance criteria:
+  - WHEN an episode is scheduled THE SYSTEM SHALL place its commercial breaks at that episode's natural ad-break cue points, not at arbitrary positions.
+  - WHEN a video's cue points have not been found yet THE SYSTEM SHALL find them before (or while) it is first scheduled, and reuse them on later builds.
+  - WHEN no cue points can be found for a video THE SYSTEM SHALL fall back to the current break placement and report which videos fell back.
+- Specs: [SPEC-003](specs/SPEC-003-commercial-cue-points.md) (Draft, to be revisited)
+- Tests: none yet
+- Interfaces: `cli:anjtv-build` · `table:anjtv_media_items` · `file:confs/*.json` · `GET /v1/channels/{channel_number}/now-playing` · `GET /v1/guide`
+
 ## Changelog
 <!-- Newest first. ISO 8601 UTC. One line per change: what changed and why. -->
+- 2026-12-13T13:25:00.000Z: REQ-031 proposed in draft SPEC-003 (Anjana): commercial breaks at each episode's natural ad-break cue points; written down to revisit soon, not built.
 - 2026-12-13T13:05:00.000Z: Bug fix restoring REQ-017, REQ-018 and REQ-020 under fast channel flipping: each CH+/CH− press now steps from the last channel asked for (presses made while a tune was loading were lost); a superseded tune's late replies are dropped instead of queuing the old channel's clips or program on the new one; a cancelled tune no longer counts as a failure (it could flash or leave the No Signal screen).
 - 2026-12-13T12:27:14.000Z: No requirement change. `.dev-standards.yml` sets `manual_tests: [unit, integration, acceptance]` (dev-standards REQ-060): tests are still written for new work, but no hook, CI job, merge or deploy runs them. Re-installed dev-standards, so the pre-push hook runs lint only and a re-install keeps it that way.
 - 2026-12-08T09:00:00.000Z: No requirement change. `scripts/test/acceptance.sh` now loads the acceptance settings and seeds staging through the shared `scripts/dev/acceptance-setup.sh`, like `scripts/dev/acceptance.sh`: tooling only.
