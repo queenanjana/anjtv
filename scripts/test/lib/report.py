@@ -154,21 +154,27 @@ def main(argv: list[str]) -> int:
     log_path = report.with_suffix(".log")
     xml = Path(tempfile.mkdtemp()) / "junit.xml"
     env = dict(os.environ, TEST_SUITE=args.suite, TEST_TARGET=args.target or "", TEST_TENANT=args.tenant or "",
-               TEST_FILTER=args.filter or "")
+               TEST_FILTER=args.filter or "", PYTHONUNBUFFERED="1")  # unbuffered: the log fills as tests run
     cmd = command or detect(args.suite, args.filter, xml)
     print(f"{args.suite}: running, full log in {log_path.relative_to(ROOT)}", flush=True)
     if cmd is None:
         log, code, parsed = f"no tests found in tests/{args.suite}/\n", 0, None
     else:
-        try:
-            proc = subprocess.run(cmd, cwd=ROOT, env=env, capture_output=True, text=True)
-            log, code = f"$ {' '.join(cmd)}\n{proc.stdout}{proc.stderr}", proc.returncode
-        except FileNotFoundError as error:
-            log, code = f"$ {' '.join(cmd)}\n{error}\nInstall the runner, or pass one after --\n", 127
+        # Stream the runner's output into the log as it runs, so a long run can be followed with tail -f.
+        with log_path.open("w", encoding="utf-8") as handle:
+            handle.write(f"$ {' '.join(cmd)}\n")
+            handle.flush()
+            try:
+                code = subprocess.run(cmd, cwd=ROOT, env=env, stdout=handle, stderr=subprocess.STDOUT).returncode
+            except FileNotFoundError as error:
+                handle.write(f"{error}\nInstall the runner, or pass one after --\n")
+                code = 127
+        log = log_path.read_text(encoding="utf-8")
         if code == 5 and "pytest" in cmd:  # pytest: no tests collected
             code = 0
         parsed = parse_junit(xml) or parse_prove(log)
-    log_path.write_text(log, encoding="utf-8")
+    if cmd is None:
+        log_path.write_text(log, encoding="utf-8")
 
     staging = settings_file(RUNS / ".staging")
     branch = git("rev-parse", "--abbrev-ref", "HEAD")
