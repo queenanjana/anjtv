@@ -327,8 +327,19 @@ See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
 - Tests: `tests/acceptance/tv_app/test_audio.py` (acceptance) · `tests/integration/tv_app/test_ffmpeg_audio.py` (integration) · `tv-app/.../live/LivePlayerAudioTest.kt`, `LivePlayerAudioStateTest.kt` (unit)
 - Interfaces: `screen:LiveTv` · `GET /v1/media/{media_id}`
 
+### REQ-032: Refresh breaks without rebuilding
+- Status: Proposed
+- Acceptance criteria:
+  - WHEN the admin starts "Refresh breaks" (console, or `POST /v1/admin/rebuilds` with `"mode": "breaks"`) THE SYSTEM SHALL replace every scheduled filler clip (the channel's old filler and slot-leftover static) with the current filler, keeping each entry's start, offset and duration.
+  - WHEN breaks are refreshed THE SYSTEM SHALL leave every program, its start and end time, and every break's start and end time unchanged.
+  - WHEN a refresh runs THE SYSTEM SHALL record it in the sync/rebuild history (kind `rebuild`, `mode` `breaks`) and finish in under a minute for the current line-up.
+- Specs: [SPEC-004](specs/SPEC-004-refresh-breaks.md)
+- Tests: `tests/acceptance/commercials/test_refresh_breaks.py` (acceptance, pending)
+- Interfaces: `POST /v1/admin/rebuilds` · `screen:AdminSync` · `GET /v1/sync-runs/latest` · `table:anjtv_sync_runs` · `GET /v1/guide` · `GET /v1/channels/{channel_number}/now-playing` · `GET /v1/media/{media_id}` · `file:runtime/commercial_placeholder.mp4`
+
 ## Changelog
 <!-- Newest first. ISO 8601 UTC. One line per change: what changed and why. -->
+- 2026-12-13T14:00:00.000Z: REQ-032 proposed in SPEC-004 (Anjana): "Refresh breaks" swaps the filler in already-scheduled breaks (static to the placeholder card) without rebuilding or moving any program.
 - 2026-12-13T13:20:00.000Z: REQ-011 tweaked (Anjana): breaks with no commercials show a "COMMERCIAL PLACEHOLDER" card (`docs/commercial_placeholder.mp4`, installed to `runtime/` with a 2-minute version) instead of static, so it is clear where commercials will play; the filler folder holds only the current clip.
 - 2026-12-13T13:15:00.000Z: No requirement change. `.claude/requirements-gate.json` (project override, kept across dev-standards re-installs) names Anjana's GitHub noreply address as the chat approver again; the re-install in #81 had restored the personal email that #61 removed, so the gate rejected approvals recorded under the noreply address (git user.email).
 - 2026-12-13T13:05:00.000Z: Bug fix restoring REQ-017, REQ-018 and REQ-020 under fast channel flipping: each CH+/CH− press now steps from the last channel asked for (presses made while a tune was loading were lost); a superseded tune's late replies are dropped instead of queuing the old channel's clips or program on the new one; a cancelled tune no longer counts as a failure (it could flash or leave the No Signal screen).
