@@ -1,12 +1,12 @@
 # SPEC-005 Implementation Plan: Invite people to anjtv by email
 
 - Spec: [SPEC-005](../specs/SPEC-005-email-invites.md)
-- Status: In Review
+- Status: Approved
 - Author: Claude (for Anjana)
-- Created: 2026-12-13T14:50:00.000Z
-- PR: #
-- Approved by:
-- Approved at:
+- Created: 2026-12-13T14:30:00.000Z
+- PR: #105
+- Approved by: 223433117+queenanjana@users.noreply.github.com (chat)
+- Approved at: 2026-12-13T14:34:59.000Z (Anjana in the project thread: "start on the plan, auto approve and merge that, and then start building")
 
 ## Overview
 Two phases. PHASE-01 is the backend and console: the admin can send, list, resend and cancel invites, the email goes out, and a code can be redeemed through the API. PHASE-02 is the TV app: Setup fills in the build's default server address and accepts an invite code. PHASE-02 needs the redemption endpoint from PHASE-01.
