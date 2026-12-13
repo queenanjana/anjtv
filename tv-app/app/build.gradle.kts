@@ -19,6 +19,9 @@ android {
         targetSdk = 36
         versionCode = 1
         versionName = "0.1.0"
+        // The anjtv server Setup fills in (REQ-016): gradle.properties, or -Panjtv.defaultBackendUrl=...
+        val defaultBackendUrl = providers.gradleProperty("anjtv.defaultBackendUrl").get()
+        buildConfigField("String", "DEFAULT_BACKEND_URL", "\"$defaultBackendUrl\"")
         // Google TV / Android TV boxes are ARM; the FFmpeg audio decoder (REQ-030) ships for these only.
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a")
@@ -36,6 +39,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 
