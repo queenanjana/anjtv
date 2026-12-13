@@ -6,7 +6,7 @@ service (see TvDriver.app_audio_active), so the test needs no access to the app'
 """
 import pytest
 
-pytestmark = [pytest.mark.spec("SPEC-002"), pytest.mark.pending(reason="SPEC-002 not implemented")]
+pytestmark = [pytest.mark.spec("SPEC-002")]
 
 AC3_CHANNEL = 94
 EAC3_CHANNEL = 95

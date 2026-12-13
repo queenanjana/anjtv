@@ -1,7 +1,7 @@
 # Shared setup for the acceptance suite (REQ-001), sourced by scripts/dev/acceptance.sh and
 # scripts/test/acceptance.sh with `target` set (local|staging) and the repository root as the cwd.
 # Loads ~/.config/anjtv/acceptance-<target>.env (outside the repo; see docs/deployment.md), adds the
-# staging test channels, pairs a test device and resyncs the emulator's clock.
+# staging test channels (90-95), pairs a test device and resyncs the emulator's clock.
 # shellcheck shell=bash
 [[ $target == staging ]] && target=local
 conf="$HOME/.config/anjtv/acceptance-$target.env"
@@ -26,6 +26,22 @@ fi
 # Staging channel 93 matches nothing (REQ-007); its own check so hosts seeded with 90-92 get it too.
 if ! "${cli[@]}" grep -q '^number = 93$' "$lineup"; then
   "${cli[@]}" sh -c "cat >> '$lineup'" < tests/acceptance/fixtures/staging-empty-channel.toml
+  "${cli[@]}" anjtv-build --import "$lineup"
+  "${cli[@]}" anjtv-build
+fi
+# Staging channels 94 (AC3 in AVI) and 95 (E-AC3 in MKV) for the Dolby audio tests (REQ-030):
+# 5-minute tone-over-test-pattern clips made with ffmpeg on the backend host.
+if ! "${cli[@]}" grep -q '^number = 94$' "$lineup"; then
+  dolby="${ACCEPTANCE_DOLBY_DIR:-$ACCEPTANCE_MEDIA_DIR}"  # must be inside ANJTV_MEDIA_DIRS
+  "${cli[@]}" mkdir -p "$dolby/dolby-ac3" "$dolby/dolby-eac3"
+  "${cli[@]}" ffmpeg -nostdin -loglevel error -y -f lavfi -i "testsrc=size=640x480:rate=24" \
+    -f lavfi -i "sine=frequency=440:sample_rate=48000" -t 300 -c:v mpeg4 -vtag XVID -q:v 8 \
+    -c:a ac3 -ac 6 -b:a 384k "$dolby/dolby-ac3/Acceptance AC3 - S01E01 - Tone.avi"
+  "${cli[@]}" ffmpeg -nostdin -loglevel error -y -f lavfi -i "testsrc=size=640x480:rate=24" \
+    -f lavfi -i "sine=frequency=660:sample_rate=48000" -t 300 -c:v mpeg4 -q:v 8 \
+    -c:a eac3 -ac 2 -b:a 224k "$dolby/dolby-eac3/Acceptance E-AC3 - S01E01 - Tone.mkv"
+  sed "s|@MEDIA_DIR@|$dolby|" tests/acceptance/fixtures/staging-dolby-channels.toml |
+    "${cli[@]}" sh -c "cat >> '$lineup'"
   "${cli[@]}" anjtv-build --import "$lineup"
   "${cli[@]}" anjtv-build
 fi

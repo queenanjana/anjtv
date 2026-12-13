@@ -8,6 +8,7 @@ Everything environment-specific comes from env vars; nothing is hardcoded:
   ACCEPTANCE_CLI             command prefix that reaches the backend host, e.g. "incus exec anjtv --"
   ACCEPTANCE_CONFIG_DIR      scratch folder on the backend host for test configs
   ACCEPTANCE_MEDIA_DIR       scratch media folder on the backend host (test commercials etc.)
+  ACCEPTANCE_DOLBY_DIR       folder for the Dolby test clips, inside ANJTV_MEDIA_DIRS (default ACCEPTANCE_MEDIA_DIR)
   ACCEPTANCE_ANDROID_SERIAL  adb serial of the Google TV device/emulator under test
   ACCEPTANCE_TV_BACKEND_URL  backend address as the TV reaches it (default ACCEPTANCE_BASE_URL)
 """
