@@ -33,7 +33,8 @@ def test_registered_email_gets_a_code_replacing_the_unused_one(connection):
     first = code_requests.request(connection, "A@example.com", "10.0.0.1")
     second = code_requests.request(connection, "a@example.com", "10.0.0.1")
     assert first is not None and second is not None
-    assert invites.get(connection, first.invite["invite_id"])["status"] == "replaced"
+    old = invites.get(connection, first.invite["invite_id"])
+    assert old is not None and old["status"] == "replaced"
     assert (
         second.invite["source"] == "request"
         and second.invite["email"] == "a@example.com"
