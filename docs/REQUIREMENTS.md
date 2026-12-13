@@ -1,6 +1,6 @@
 # Requirements: anjtv
 
-- Last updated: 2026-12-13T14:10:00.000Z
+- Last updated: 2026-12-13T14:45:00.000Z
 
 What the application does now. Every functionality or behaviour change updates this file in the same change.
 See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
@@ -33,27 +33,27 @@ See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
 - Interfaces: `cli:anjtv-build` · `file:config/anjtv.toml` · `file:confs/*.json` · `table:anjtv_channels`
 
 ### REQ-003: Secrets stay out of the repo
-- Status: Proposed
+- Status: Proposed (change in [SPEC-005](specs/SPEC-005-email-invites.md): SMTP settings)
 - Acceptance criteria:
-  - WHEN the backend or its CLIs need a secret THE SYSTEM SHALL read it only from environment variables: `ANJTV_PLEX_URL`, `ANJTV_PLEX_TOKEN`, `ANJTV_API_KEY` (admin key) and `ANJTV_WEBHOOK_SECRET`. Non-secret deployment settings (REQ-025, REQ-026, REQ-023) live in the same file.
+  - WHEN the backend or its CLIs need a secret THE SYSTEM SHALL read it only from environment variables: `ANJTV_PLEX_URL`, `ANJTV_PLEX_TOKEN`, `ANJTV_API_KEY` (admin key), `ANJTV_WEBHOOK_SECRET` and `ANJTV_SMTP_PASSWORD`. Non-secret deployment settings (REQ-025, REQ-026, REQ-023, and the invite email settings `ANJTV_SMTP_HOST`, `ANJTV_SMTP_PORT`, `ANJTV_SMTP_USERNAME`, `ANJTV_SMTP_FROM` of REQ-033) live in the same file.
   - WHEN running as a service THE SYSTEM SHALL load them from `/etc/anjtv/anjtv.env` (owner `root`, group `anjtv`, mode 640) via systemd `EnvironmentFile=`, running as the non-root `anjtv` user; WHEN a CLI runs THE SYSTEM SHALL load the same file by default, or another file given with `--env-file`, or none with `--no-env-file`.
   - WHEN a required variable is missing THE SYSTEM SHALL exit non-zero with a message naming the missing variable.
   - WHEN logging or returning errors THE SYSTEM SHALL never include any secret value.
   - WHEN the repo is checked out THE SYSTEM SHALL document every variable in `.env.example` with empty values, and SHALL keep no secret values in tracked files (including FS42's `confs/main_config.json`, whose `api_key` is overridden by `ANJTV_API_KEY`).
-- Specs: [SPEC-001](specs/SPEC-001-plex-channels-guide-google-tv.md)
+- Specs: [SPEC-001](specs/SPEC-001-plex-channels-guide-google-tv.md) · [SPEC-005](specs/SPEC-005-email-invites.md)
 - Tests: `tests/acceptance/platform/test_secrets.py` (acceptance, pending)
 - Interfaces: `file:/etc/anjtv/anjtv.env` · `file:.env.example` · `cli:anjtv-sync` · `cli:anjtv-build` · `cli:station_42`
 
 ### REQ-004: API authentication
-- Status: Proposed
+- Status: Proposed (change in [SPEC-005](specs/SPEC-005-email-invites.md): invite endpoints)
 - Acceptance criteria:
-  - WHEN a request to a client endpoint (`/v1/channels`, `/v1/guide`, `/v1/channels/…`, `/v1/media/…`) lacks a valid, unrevoked device token (`Authorization: Bearer`, REQ-021) THE SYSTEM SHALL respond 401 with `application/problem+json`.
-  - WHEN a request to an admin endpoint (`/v1/admin/…`, `/v1/devices`, `GET /v1/device-pairings`, `/v1/device-pairings/{pairing_id}/approval`, `/v1/sync-runs/…`) or the web console lacks the admin key (`ANJTV_API_KEY`) THE SYSTEM SHALL respond 401 with problem details; a device token SHALL NOT grant admin access.
+  - WHEN a request to a client endpoint (`/v1/channels`, `/v1/guide`, `/v1/channels/…`, `/v1/media/…`) lacks a valid, unrevoked device token (`Authorization: Bearer`, REQ-021) THE SYSTEM SHALL respond 401 with `application/problem+json`. The device's own sign-up endpoints (`POST /v1/device-pairings`, `GET /v1/device-pairings/{pairing_id}`, `POST /v1/invite-redemptions`) need no token and are rate limited instead (REQ-021, REQ-034).
+  - WHEN a request to an admin endpoint (`/v1/admin/…`, `/v1/devices`, `GET /v1/device-pairings`, `/v1/device-pairings/{pairing_id}/approval`, `/v1/invites/…`, `/v1/sync-runs/…`) or the web console lacks the admin key (`ANJTV_API_KEY`) THE SYSTEM SHALL respond 401 with problem details; a device token SHALL NOT grant admin access.
   - WHEN Plex calls the webhook THE SYSTEM SHALL accept the separate webhook secret (`ANJTV_WEBHOOK_SECRET`) in the URL query instead (Plex can't send custom headers).
   - WHEN storing device tokens THE SYSTEM SHALL keep only a hash of each token.
-- Specs: [SPEC-001](specs/SPEC-001-plex-channels-guide-google-tv.md)
-- Tests: `tests/acceptance/api/test_auth.py` (acceptance, pending)
-- Interfaces: `GET /v1/channels` · `GET /v1/guide` · `GET /v1/channels/{channel_number}/now-playing` · `GET /v1/media/{media_id}` · `POST /v1/plex/webhooks` · `GET /v1/devices` · `GET /v1/sync-runs/latest` · `table:anjtv_devices`
+- Specs: [SPEC-001](specs/SPEC-001-plex-channels-guide-google-tv.md) · [SPEC-005](specs/SPEC-005-email-invites.md)
+- Tests: `tests/acceptance/api/test_auth.py` (acceptance, pending), `tests/acceptance/access/test_invites.py::test_req033_admin_key_required` (acceptance, pending)
+- Interfaces: `GET /v1/channels` · `GET /v1/guide` · `GET /v1/channels/{channel_number}/now-playing` · `GET /v1/media/{media_id}` · `POST /v1/plex/webhooks` · `GET /v1/devices` · `GET /v1/sync-runs/latest` · `table:anjtv_devices` · `GET /v1/invites` · `POST /v1/invites` · `POST /v1/invite-redemptions`
 
 ## Plex sync
 
@@ -172,14 +172,15 @@ See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
 ## Google TV app
 
 ### REQ-016: First-run setup and pairing
-- Status: Proposed
+- Status: Proposed (change in [SPEC-005](specs/SPEC-005-email-invites.md): default server address, invite codes)
 - Acceptance criteria:
-  - WHEN the app starts without a saved backend THE SYSTEM SHALL show a Setup screen to enter the backend address (LAN IP or tailnet name), then request pairing and show the pairing code on screen.
-  - WHEN the admin approves the code THE SYSTEM SHALL receive its device token, store it encrypted with an Android Keystore key, and tune live TV without further input.
+  - WHEN the app starts without a saved backend THE SYSTEM SHALL show a Setup screen with the backend address (LAN IP or tailnet name) filled in from the app's build-time default (`anjtv.defaultBackendUrl`, `http://192.168.4.71:4242` unless the build sets another), which the user can accept or change, then request pairing and show the pairing code on screen together with an "Enter invite code" option (REQ-034).
+  - WHEN the admin approves the code, or the user enters an invite code the backend accepts, THE SYSTEM SHALL receive its device token, store it encrypted with an Android Keystore key, and tune live TV without further input.
+  - WHEN the backend refuses an invite code THE SYSTEM SHALL say so on the Setup screen and let the user try again, showing how long to wait when it is rate limited.
   - WHEN the token is rejected (revoked) THE SYSTEM SHALL return to the Setup screen.
-- Specs: [SPEC-001](specs/SPEC-001-plex-channels-guide-google-tv.md)
-- Tests: `tests/acceptance/tv_app/test_setup.py` (acceptance, pending)
-- Interfaces: `screen:Setup` · `POST /v1/device-pairings` · `GET /v1/device-pairings/{pairing_id}`
+- Specs: [SPEC-001](specs/SPEC-001-plex-channels-guide-google-tv.md) · [SPEC-005](specs/SPEC-005-email-invites.md)
+- Tests: `tests/acceptance/tv_app/test_setup.py` (acceptance, pending), `tests/acceptance/tv_app/test_setup_invite.py` (acceptance, pending)
+- Interfaces: `screen:Setup` · `POST /v1/device-pairings` · `GET /v1/device-pairings/{pairing_id}` · `POST /v1/invite-redemptions` · `file:tv-app/gradle.properties`
 
 ### REQ-017: Live tuning
 - Status: Proposed
@@ -257,6 +258,30 @@ See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
 - Specs: [SPEC-001](specs/SPEC-001-plex-channels-guide-google-tv.md)
 - Tests: `tests/acceptance/access/test_mtls.py` (acceptance), `tests/unit/test_mtls.py`, `tests/unit/test_device_cert.py` (unit)
 - Interfaces: `file:/etc/anjtv/anjtv.env` · `cli:anjtv-device-cert`
+
+### REQ-033: Email invites
+- Status: Proposed
+- Acceptance criteria:
+  - WHEN the admin invites an email address (console `screen:AdminInvites`, or `POST /v1/invites` with `email`) THE SYSTEM SHALL email that address a 6-character invite code (letters and digits without 0/O and 1/I) valid for 24 hours, with how to enter it in the TV app, and return the invite (`invite_id`, `email`, `status` `pending`, `created_at`, `expires_at`) without the code.
+  - WHEN the email address is malformed THE SYSTEM SHALL refuse with 422; WHEN that address already has a pending invite THE SYSTEM SHALL refuse with 409 (problem details).
+  - WHEN sending the email THE SYSTEM SHALL use the SMTP server in `ANJTV_SMTP_HOST`/`ANJTV_SMTP_PORT` over TLS (STARTTLS, or implicit TLS on port 465) with certificate verification, signing in with `ANJTV_SMTP_USERNAME`/`ANJTV_SMTP_PASSWORD` and sending from `ANJTV_SMTP_FROM`; WHEN SMTP isn't configured or the send fails THE SYSTEM SHALL respond 502 with problem details that name the cause but no secret, and keep the invite with status `send_failed` so it can be resent.
+  - WHEN the admin lists invites (`GET /v1/invites`) THE SYSTEM SHALL show each one's `email`, `status` (`pending`, `send_failed`, `redeemed`, `expired`, `cancelled`), `created_at`, `expires_at`, and for a redeemed invite `redeemed_at`, `redeemed_address` and the `device_id` it created.
+  - WHEN the admin resends an invite that isn't redeemed (`POST /v1/invites/{invite_id}/resends`) THE SYSTEM SHALL email a new code with a new 24-hour expiry and the old code SHALL stop working; WHEN the admin cancels one (`DELETE /v1/invites/{invite_id}`) THE SYSTEM SHALL stop its code working and keep the record as `cancelled`; WHEN the invite is already redeemed THE SYSTEM SHALL refuse both with 409.
+  - WHEN storing invite codes THE SYSTEM SHALL keep only a hash of each code.
+- Specs: [SPEC-005](specs/SPEC-005-email-invites.md)
+- Tests: `tests/acceptance/access/test_invites.py` (acceptance, pending)
+- Interfaces: `POST /v1/invites` · `GET /v1/invites` · `POST /v1/invites/{invite_id}/resends` · `DELETE /v1/invites/{invite_id}` · `screen:AdminInvites` · `table:anjtv_invites` · `file:/etc/anjtv/anjtv.env` · `file:.env.example`
+
+### REQ-034: Invite redemption
+- Status: Proposed
+- Acceptance criteria:
+  - WHEN a client sends a pending, unexpired invite code to `POST /v1/invite-redemptions` (letter case, spaces and dashes ignored) THE SYSTEM SHALL create a device named after the invite's email (or the `device_name` sent), return its `device_id` and `device_token` once, and mark the invite `redeemed` with `redeemed_at`, `redeemed_address` and `device_id`.
+  - WHEN a code is unknown, expired, cancelled, replaced by a resend, or already redeemed THE SYSTEM SHALL refuse it with the same 400 problem details in every case, so the response doesn't say which; a redeemed code SHALL never be accepted again.
+  - WHEN one source address has made 5 failed redemptions within 15 minutes THE SYSTEM SHALL refuse its redemptions with 429 and `Retry-After` until 15 minutes after its last failure; WHEN 30 redemptions from all addresses have failed within 15 minutes THE SYSTEM SHALL refuse every redemption with 429 for 15 minutes.
+  - WHEN the admin lists devices (`GET /v1/devices`) THE SYSTEM SHALL include `invite_email` for a device created from an invite; WHEN that device is revoked (REQ-022) its token SHALL stop working and its invite SHALL stay `redeemed`.
+- Specs: [SPEC-005](specs/SPEC-005-email-invites.md)
+- Tests: `tests/acceptance/access/test_invite_redemption.py` (acceptance, pending)
+- Interfaces: `POST /v1/invite-redemptions` · `GET /v1/devices` · `DELETE /v1/devices/{device_id}` · `table:anjtv_invites` · `table:anjtv_devices` · `screen:DevicesAdmin`
 
 ## Storage and media locations
 
@@ -339,6 +364,7 @@ See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
 
 ## Changelog
 <!-- Newest first. ISO 8601 UTC. One line per change: what changed and why. -->
+- 2026-12-13T14:45:00.000Z: REQ-033 and REQ-034 proposed and REQ-003, REQ-004, REQ-016 changed in SPEC-005 (Anjana): the admin invites people by email; the emailed one-time code signs a TV in; the app's server address defaults to a build-time setting.
 - 2026-12-13T14:20:00.000Z: REQ-032 Implemented (SPEC-004-PHASE-01, released as `release-2026-12-13.6`): Refresh breaks.
 - 2026-12-13T14:15:00.000Z: No requirement change. `uv.lock` committed and `pip-audit` added as a dev dependency (`[dependency-groups] dev`), so the phase-end check can audit dependencies and check the lockfile: tooling only.
 - 2026-12-13T14:10:00.000Z: REQ-030 Implemented (SPEC-002): Dolby audio fallback released in release-2026-12-13.5; SPEC-002 Implemented, plan rows Released.
