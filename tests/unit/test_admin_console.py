@@ -128,3 +128,23 @@ def test_sync_page_offers_refresh_breaks(client):
     assert client.get("/admin/sync").status_code == 200
     script = client.get("/admin/static/sync.js").text
     assert '"Refresh breaks"' in script and '{ mode: "breaks" }' in script
+
+
+@pytest.mark.req("REQ-022", "REQ-021")
+def test_devices_page_shows_users_search_and_pages(client):
+    client.post("/admin/session", json={"admin_key": KEY})
+    script = client.get("/admin/static/admin.js").text
+    assert '"Search by user"' in script and '"User"' in script
+    assert '"Previous"' in script and '"Next"' in script and "page_size" in script
+    assert "user_id" in script  # the approval form's user picker
+
+
+@pytest.mark.req("REQ-035", "REQ-036")
+def test_users_page_and_menu_link(client):
+    client.post("/admin/session", json={"admin_key": KEY})
+    page = client.get("/admin/users")
+    assert page.status_code == 200 and 'href="/admin/users"' in page.text
+    assert "/admin/static/users.js" in page.text
+    script = client.get("/admin/static/users.js").text
+    assert "pages.users" in script and '"Add user"' in script
+    assert '"Asked for on a TV"' in client.get("/admin/static/invites.js").text
