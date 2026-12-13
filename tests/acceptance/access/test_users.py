@@ -6,7 +6,7 @@ import pytest
 
 from tests.acceptance.access.mailbox import unique_address
 
-pytestmark = [pytest.mark.spec("SPEC-005"), pytest.mark.pending]
+pytestmark = [pytest.mark.spec("SPEC-005")]
 
 
 def _users(admin):

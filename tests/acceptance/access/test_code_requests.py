@@ -4,7 +4,7 @@ import pytest
 
 from tests.acceptance.access.mailbox import latest_code, messages_to, unique_address, wait_for_messages
 
-pytestmark = [pytest.mark.spec("SPEC-005"), pytest.mark.pending]
+pytestmark = [pytest.mark.spec("SPEC-005")]
 
 
 def _request(anon, address):

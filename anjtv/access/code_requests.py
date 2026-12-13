@@ -8,23 +8,31 @@ for its own user has only the per-email limit, and is told when it is reached.
 
 from __future__ import annotations
 
+import os
 import sqlite3
 from datetime import datetime, timedelta
 
 from anjtv.access import invites, users
 from anjtv.timeutil import utc_now, utc_stamp
 
-WINDOW = timedelta(hours=1)
+DEFAULT_WINDOW_MINUTES = 60
 PER_EMAIL_LIMIT = 3
 PER_ADDRESS_LIMIT = 10
 ACCOUNT_SOURCE = "account"  # source_address of requests from a signed-in TV
+
+
+def window() -> timedelta:
+    """An hour; staging shortens it with ANJTV_CODE_REQUEST_WINDOW_MINUTES so tests can follow each other."""
+    text = os.environ.get("ANJTV_CODE_REQUEST_WINDOW_MINUTES", "")
+    minutes = int(text) if text.isdigit() and int(text) > 0 else DEFAULT_WINDOW_MINUTES
+    return timedelta(minutes=minutes)
 
 
 def _wait(stamps: list[str], limit: int, now: datetime) -> int | None:
     """Seconds until the oldest of the last `limit` stamps (newest first) leaves the window."""
     if len(stamps) < limit:
         return None
-    left = (datetime.fromisoformat(stamps[limit - 1]) + WINDOW - now).total_seconds()
+    left = (datetime.fromisoformat(stamps[limit - 1]) + window() - now).total_seconds()
     return max(1, int(left) + 1)
 
 
@@ -33,7 +41,7 @@ def _recent(
 ) -> list[str]:
     connection.execute(
         "DELETE FROM anjtv_code_requests WHERE requested_at <= ?",
-        (utc_stamp(now - WINDOW),),
+        (utc_stamp(now - window()),),
     )
     rows = connection.execute(
         f"SELECT requested_at FROM anjtv_code_requests WHERE {where} ORDER BY requested_at DESC",

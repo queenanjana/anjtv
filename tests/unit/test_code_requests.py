@@ -12,6 +12,7 @@ from anjtv.timeutil import utc_now
 @pytest.fixture
 def connection(tmp_path, monkeypatch):
     monkeypatch.setenv("ANJTV_DB_PATH", str(tmp_path / "anjtv.db"))
+    monkeypatch.delenv("ANJTV_CODE_REQUEST_WINDOW_MINUTES", raising=False)
     db.migrate()
     with db.transaction() as conn:
         yield conn
@@ -83,3 +84,11 @@ def test_signed_in_request_is_told_when_the_limit_is_reached(connection):
     with pytest.raises(invites.InviteError) as caught:
         code_requests.request_for_user(connection, user)
     assert caught.value.status == 429 and caught.value.retry_after_s
+
+
+@pytest.mark.req("REQ-036")
+def test_window_from_env(monkeypatch):
+    monkeypatch.setenv("ANJTV_CODE_REQUEST_WINDOW_MINUTES", "1")
+    assert code_requests.window() == timedelta(minutes=1)
+    monkeypatch.setenv("ANJTV_CODE_REQUEST_WINDOW_MINUTES", "soon")
+    assert code_requests.window() == timedelta(hours=1)

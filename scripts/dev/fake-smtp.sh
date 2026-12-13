@@ -34,6 +34,7 @@ set_if_empty ANJTV_SMTP_HOST localhost
 set_if_empty ANJTV_SMTP_PORT "$PORT"
 set_if_empty ANJTV_SMTP_FROM "anjtv-staging@example.com"
 set_if_empty ANJTV_INVITE_LOCKOUT_MINUTES 1  # tests wait out a lockout in a minute, not 15
+set_if_empty ANJTV_CODE_REQUEST_WINDOW_MINUTES 1  # code-request limits reset in a minute, not an hour
 set_if_empty ANJTV_ADMIN_EMAIL "anjtv-admin@example.com"  # staging admin user (REQ-035)
 
 cat > /etc/systemd/system/anjtv-fake-smtp.service <<UNIT
