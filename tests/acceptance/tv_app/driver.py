@@ -88,7 +88,10 @@ class TvDriver:
     def restart(self) -> None:
         self._shell("am", "force-stop", PACKAGE)
         self.launch()
-        self._wait_until(lambda s: s.get("screen") not in (None, "", "Loading"), 15)
+        current = self._wait_until(lambda s: s.get("screen") not in (None, "", "Loading"), 15) or {}
+        if current.get("screen") == "LiveTv":
+            # Live TV shows before the reopened channel is tuned: wait for it (REQ-017).
+            self._wait_until(lambda s: bool(s.get("channel")), TUNE_TIMEOUT_S)
 
     def clear_app_data(self) -> None:
         self._shell("pm", "clear", PACKAGE)
@@ -118,8 +121,11 @@ class TvDriver:
             return
         for digit in str(channel):
             self.press(digit)
-        assert self._wait_until(lambda s: s.get("channel") == str(channel), TUNE_TIMEOUT_S), \
-            f"channel {channel} did not tune: {self._shown()}"
+        # The app reports the channel as soon as tuning starts, and the banner once the channel's
+        # schedule has loaded and playback was handed to the player: wait for both, so the next
+        # check doesn't see the previous channel's banner or media.
+        assert self._wait_until(lambda s: s.get("channel") == str(channel) and _banner_channel(s) == str(channel),
+                                TUNE_TIMEOUT_S), f"channel {channel} did not tune: {self._shown()}"
 
     def wait(self, seconds: float) -> None:
         time.sleep(seconds)
@@ -185,7 +191,8 @@ class TvDriver:
         return self.state().get("playing") == "true"
 
     def playback_position_ms(self, media_url: str) -> int:
-        current = self.state()
+        # The player can still be finishing the previous channel's clip just after a tune.
+        current = self._wait_until(lambda s: s.get("media_url") == media_url, TUNE_TIMEOUT_S) or self.state()
         assert current.get("media_url") == media_url, f"playing {current.get('media_url')}, not {media_url}"
         return int(current["position_ms"])
 
@@ -220,3 +227,9 @@ class TvDriver:
 
     def unblock_backend(self) -> None:
         self._service("start")
+
+
+def _banner_channel(state: dict[str, str]) -> str:
+    """The channel number the banner shows ("3  Star Trek | ..."), or "" when there is none."""
+    words = state.get("banner", "").split()
+    return words[0] if words else ""
