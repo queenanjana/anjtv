@@ -1,4 +1,4 @@
-"""Drives the anjtv Google TV app over adb for the tv_app acceptance tests (REQ-016 to REQ-020).
+"""Drives the anjtv Google TV app over adb for the tv_app acceptance tests (REQ-016 to REQ-020, REQ-030).
 
 The Guide (REQ-019) reports its grid as `anjtv.guide_*` lines.
 
@@ -200,6 +200,22 @@ class TvDriver:
         first = self.state().get("segment_end_time")
         assert self._wait_until(lambda s: s.get("segment_end_time") not in (None, first), timeout_s), \
             "the segment never changed"
+
+    def app_audio_active(self) -> bool:
+        """Whether Android's audio service has a started player for the app (REQ-030)."""
+        uid = self._shell("cmd", "package", "list", "packages", "-U", PACKAGE)
+        uid = next((part.split(":")[1] for part in uid.split() if part.startswith("uid:")), None)
+        assert uid, f"{PACKAGE} is not installed"
+        players = self._shell("dumpsys", "audio")
+        return any(f"u/pid:{uid}/" in line and "state:started" in line for line in players.splitlines())
+
+    def wait_for_app_audio(self, timeout_s: float) -> bool:
+        end = time.monotonic() + timeout_s
+        while time.monotonic() < end:
+            if self.app_audio_active():
+                return True
+            time.sleep(POLL_S)
+        return False
 
     # --- debug-build only ---------------------------------------------------------------
     def debug_current_token(self) -> str:

@@ -1,6 +1,6 @@
 # Requirements: anjtv
 
-- Last updated: 2026-12-07T18:30:00.000Z
+- Last updated: 2026-12-13T13:20:00.000Z
 
 What the application does now. Every functionality or behaviour change updates this file in the same change.
 See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
@@ -315,10 +315,23 @@ See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
 - Tests: `tests/acceptance/admin_console/test_admin_console.py` (acceptance), `tests/unit/test_admin_console.py`, `tests/unit/test_admin_channels.py`, `tests/unit/test_media_items_api.py`, `tests/unit/test_admin_commercials_sync.py` (unit)
 - Interfaces: `screen:AdminConsole` · `screen:AdminChannels` · `screen:AdminContent` · `screen:DevicesAdmin` · `GET /v1/admin/channels` · `POST /v1/admin/channels` · `PATCH /v1/admin/channels/{channel_number}` · `DELETE /v1/admin/channels/{channel_number}` · `GET /v1/admin/media-items` · `POST /v1/admin/category-assignments` · `GET /v1/admin/commercial-types` · `POST /v1/admin/rebuilds` · `GET /v1/sync-runs` · `GET /v1/sync-runs/latest` · `table:anjtv_sync_runs` · `screen:AdminCategories` · `screen:AdminCommercials` · `screen:AdminSync` · `GET /v1/devices` · `DELETE /v1/devices/{device_id}`
 
+## Playback
+
+### REQ-030: Sound for every audio codec in the catalogue
+- Status: Proposed
+- Acceptance criteria:
+  - WHEN a channel plays a segment whose file has an AC3, E-AC3, DTS, AAC or MP3 audio track THE SYSTEM SHALL play that audio, on boxes with or without a Dolby/DTS decoder of their own.
+  - WHEN the box has its own decoder or audio passthrough for the track THE SYSTEM SHALL use it in preference to the software decoder.
+  - WHEN a segment's audio track can't be decoded at all THE SYSTEM SHALL keep playing the video and record the unsupported audio format in the app's debug state, instead of failing silently.
+- Specs: [SPEC-002](specs/SPEC-002-dolby-audio-fallback.md)
+- Tests: `tests/acceptance/tv_app/test_audio.py` (acceptance, pending)
+- Interfaces: `screen:LiveTv` · `GET /v1/media/{media_id}`
+
 ## Changelog
 <!-- Newest first. ISO 8601 UTC. One line per change: what changed and why. -->
 - 2026-12-13T13:20:00.000Z: REQ-011 tweaked (Anjana): breaks with no commercials show a "COMMERCIAL PLACEHOLDER" card (`docs/commercial_placeholder.mp4`, installed to `runtime/` with a 2-minute version) instead of static, so it is clear where commercials will play; the filler folder holds only the current clip.
 - 2026-12-13T13:05:00.000Z: Bug fix restoring REQ-017, REQ-018 and REQ-020 under fast channel flipping: each CH+/CH− press now steps from the last channel asked for (presses made while a tune was loading were lost); a superseded tune's late replies are dropped instead of queuing the old channel's clips or program on the new one; a cancelled tune no longer counts as a failure (it could flash or leave the No Signal screen).
+- 2026-12-13T12:47:28.000Z: REQ-030 proposed (SPEC-002): sound on boxes without a Dolby decoder, through an FFmpeg audio decoder used only when the box has none.
 - 2026-12-13T12:27:14.000Z: No requirement change. `.dev-standards.yml` sets `manual_tests: [unit, integration, acceptance]` (dev-standards REQ-060): tests are still written for new work, but no hook, CI job, merge or deploy runs them. Re-installed dev-standards, so the pre-push hook runs lint only and a re-install keeps it that way.
 - 2026-12-13T12:10:00.000Z: No requirement change. Production deploys (`scripts/deploy.sh prod`) skip the channel rebuild and Plex sync unless `--build` is given, and run no tests; the `tests` and `tv-app` CI workflows run only by hand (Anjana: new work still adds unit, integration and acceptance tests, but nothing runs them automatically); test logs are written while tests run; the TV app test driver waits for a tune to finish. Tooling only.
 - 2026-12-08T09:00:00.000Z: No requirement change. `scripts/test/acceptance.sh` now loads the acceptance settings and seeds staging through the shared `scripts/dev/acceptance-setup.sh`, like `scripts/dev/acceptance.sh`: tooling only.
