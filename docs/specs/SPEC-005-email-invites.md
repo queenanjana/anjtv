@@ -1,11 +1,11 @@
 # SPEC-005: Invite people to anjtv by email
 
-- Status: In Review
+- Status: Approved
 - Author: Claude (for Anjana)
-- Created: 2026-12-13T14:45:00.000Z
-- PR: #
-- Approved by:
-- Approved at:
+- Created: 2026-12-13T14:30:00.000Z
+- PR: #104
+- Approved by: 223433117+queenanjana@users.noreply.github.com (chat)
+- Approved at: 2026-12-13T14:34:59.000Z (Anjana in the project thread: "Write the spec and auto approve and merge it"; she had reviewed the design and asked for 24-hour expiry)
 - Requirements: adds REQ-033, REQ-034 · changes REQ-003, REQ-004, REQ-016 · retires none
 - Interfaces: `POST /v1/invites` · `GET /v1/invites` · `POST /v1/invites/{invite_id}/resends` · `DELETE /v1/invites/{invite_id}` · `POST /v1/invite-redemptions` · `GET /v1/devices` · `DELETE /v1/devices/{device_id}` · `screen:AdminInvites` · `screen:DevicesAdmin` · `screen:Setup` · `table:anjtv_invites` · `table:anjtv_devices` · `file:/etc/anjtv/anjtv.env` · `file:.env.example` · `file:tv-app/gradle.properties`
 - Supersedes: none
