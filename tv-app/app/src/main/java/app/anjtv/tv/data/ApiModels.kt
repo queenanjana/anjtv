@@ -7,6 +7,16 @@ import kotlinx.serialization.Serializable
 // response missing one fails to parse instead of reaching the UI half-filled.
 
 @Serializable
+data class InviteRedemptionRequest(@SerialName("invite_code") val inviteCode: String)
+
+/** A redeemed invite code (REQ-034): the new device and its token, given once. */
+@Serializable
+data class InviteRedemption(
+    @SerialName("device_id") val deviceId: String,
+    @SerialName("device_token") val deviceToken: String,
+)
+
+@Serializable
 data class Pairing(
     @SerialName("pairing_id") val pairingId: String,
     @SerialName("pairing_code") val pairingCode: String,

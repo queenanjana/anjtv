@@ -28,7 +28,7 @@ fun AnjtvApp(controller: AppController) {
         Box(Modifier.fillMaxSize().background(Color.Black).semantics { testTagsAsResourceId = true }) {
             when (val screen = controller.screen) {
                 Screen.Loading -> Unit
-                is Screen.Setup -> SetupScreen(screen, controller::submitBackendAddress)
+                is Screen.Setup -> SetupScreen(screen, controller::submitBackendAddress, controller::submitInviteCode)
                 is Screen.LiveTv -> LiveTvScreen(screen.live)
             }
         }

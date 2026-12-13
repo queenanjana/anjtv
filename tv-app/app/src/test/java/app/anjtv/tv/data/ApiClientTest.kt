@@ -9,7 +9,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-// REQ-016 (pairing, backend address, 401 handling), REQ-014 (now-playing model).
+// REQ-016 (pairing, backend address, 401 handling), REQ-014 (now-playing model), REQ-034 (invite codes).
 class ApiClientTest {
     private val server = MockWebServer().apply { start() }
     private var token: String? = "tv-token"
@@ -35,6 +35,18 @@ class ApiClientTest {
             """{"pairing_id":"p1","pairing_code":"ABC234","status":"pending","created_at":"x","expires_at":"2026-12-06T10:10:00.000Z"}"""))
         assertEquals("ABC234", api.startPairing().pairingCode)
         assertNull(server.takeRequest().getHeader("Authorization"))
+    }
+
+    @Test
+    fun inviteRedemptionPostsTheCodeWithoutAToken() = runBlocking {
+        token = null
+        server.enqueue(MockResponse().setResponseCode(201).setBody("""{"device_id":"d1","device_token":"t1"}"""))
+        val result = api.redeemInvite(InviteRedemptionRequest("ABC234"))
+        val request = server.takeRequest()
+        assertEquals("/v1/invite-redemptions", request.path)
+        assertEquals("""{"invite_code":"ABC234"}""", request.body.readUtf8())
+        assertNull(request.getHeader("Authorization"))
+        assertEquals("t1", result.deviceToken)
     }
 
     @Test

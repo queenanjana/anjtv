@@ -29,6 +29,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -38,9 +39,12 @@ import androidx.tv.material3.Text
 private val CableBlue = Color(0xFF1B2A8C)
 private val Gold = Color(0xFFFFC400)
 
-/** First run (REQ-016): enter the backend address, then show the code to approve in the console. */
+/**
+ * First run (REQ-016): accept or change the backend address (filled in from the build), then show
+ * the code to approve in the console, or take an emailed invite code instead (REQ-034).
+ */
 @Composable
-fun SetupScreen(state: Screen.Setup, onSubmit: (String) -> Unit) {
+fun SetupScreen(state: Screen.Setup, onSubmit: (String) -> Unit, onInviteCode: (String) -> Unit) {
     Column(
         Modifier.fillMaxSize().background(CableBlue).padding(48.dp).testTag(Screens.SETUP),
         verticalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterVertically),
@@ -48,7 +52,12 @@ fun SetupScreen(state: Screen.Setup, onSubmit: (String) -> Unit) {
     ) {
         Text("anjtv", color = Gold, style = MaterialTheme.typography.displayMedium)
         val code = state.pairingCode
-        if (code == null) AddressEntry(state.backendUrl, onSubmit) else PairingCode(code, state.backendUrl)
+        if (code == null) {
+            AddressEntry(state.backendUrl, onSubmit)
+        } else {
+            PairingCode(code, state.backendUrl)
+            InviteCodeEntry(onInviteCode)
+        }
         state.message?.let { Text(it, color = Color.White, style = MaterialTheme.typography.bodyLarge) }
     }
 }
@@ -88,3 +97,39 @@ private fun PairingCode(code: String, backendUrl: String) {
     Text(code, color = Gold, fontSize = 96.sp, letterSpacing = 16.sp, modifier = Modifier.testTag("PairingCode"))
     Text("${backendUrl}admin/devices", color = Color.LightGray, style = MaterialTheme.typography.bodyLarge)
 }
+
+@Composable
+private fun InviteCodeEntry(onSubmit: (String) -> Unit) {
+    var text by remember { mutableStateOf("") }
+    val focus = remember { FocusRequester() }
+    Text("Or enter invite code", color = Color.White, style = MaterialTheme.typography.titleLarge)
+    BasicTextField(
+        value = text,
+        onValueChange = { text = it.take(INVITE_FIELD_MAX) },
+        singleLine = true,
+        textStyle = TextStyle(color = Gold, fontSize = 48.sp, letterSpacing = 12.sp),
+        cursorBrush = SolidColor(Gold),
+        keyboardOptions = KeyboardOptions(
+            capitalization = KeyboardCapitalization.Characters,
+            autoCorrectEnabled = false,
+            keyboardType = KeyboardType.Ascii,
+            imeAction = ImeAction.Go,
+        ),
+        keyboardActions = KeyboardActions(onGo = { onSubmit(text) }),
+        modifier = Modifier
+            .width(420.dp)
+            .background(Color(0x33FFFFFF))
+            .padding(16.dp)
+            .focusRequester(focus)
+            .testTag("InviteCode")
+            .onPreviewKeyEvent {
+                val enter = it.key == Key.Enter || it.key == Key.NumPadEnter
+                if (enter && it.type == KeyEventType.KeyUp) onSubmit(text)
+                enter
+            },
+    )
+    Text("The 6-character code from your invite email", color = Color.LightGray)
+    LaunchedEffect(Unit) { focus.requestFocus() }
+}
+
+private const val INVITE_FIELD_MAX = 12 // room for spaces or a dash between the 6 characters
