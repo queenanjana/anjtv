@@ -1,12 +1,12 @@
 # SPEC-002 Implementation Plan: Sound on boxes without a Dolby decoder
 
 - Spec: [SPEC-002](../specs/SPEC-002-dolby-audio-fallback.md)
-- Status: In Review
+- Status: Approved
 - Author: Claude (for Anjana)
 - Created: 2026-12-13T12:55:00.000Z
 - PR: #90
-- Approved by:
-- Approved at:
+- Approved by: 223433117+queenanjana@users.noreply.github.com (chat)
+- Approved at: 2026-12-13T12:58:40.000Z
 
 <!-- Status: Draft → In Review → Approved → Implemented (or Superseded).
      Same approval as a spec. See .claude/rules/dev-standards/implementation-plans.md. -->
