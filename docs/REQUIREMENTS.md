@@ -1,6 +1,6 @@
 # Requirements: anjtv
 
-- Last updated: 2026-12-13T12:47:28.000Z
+- Last updated: 2026-12-13T13:20:00.000Z
 
 What the application does now. Every functionality or behaviour change updates this file in the same change.
 See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
@@ -127,9 +127,10 @@ See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
 - Status: Proposed
 - Acceptance criteria:
   - WHEN a channel's commercial types contain no files (or `ANJTV_COMMERCIALS_DIR` is unset) THE SYSTEM SHALL still build a gapless schedule, filling breaks with bumps or the channel's filler, and log a warning per channel.
+  - WHEN a break is filled with filler THE SYSTEM SHALL show a "COMMERCIAL PLACEHOLDER" card (not static), so the viewer can see where commercials will play.
 - Specs: [SPEC-001](specs/SPEC-001-plex-channels-guide-google-tv.md)
 - Tests: `tests/acceptance/commercials/test_no_commercials.py` (acceptance), `tests/unit/test_commercials.py`, `tests/unit/test_report.py` (unit)
-- Interfaces: `cli:anjtv-build` · `file:/etc/anjtv/anjtv.env` · `GET /v1/guide`
+- Interfaces: `cli:anjtv-build` · `file:/etc/anjtv/anjtv.env` · `GET /v1/guide` · `file:runtime/commercial_placeholder.mp4`
 
 ## Backend API
 
@@ -195,7 +196,7 @@ See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
   - WHEN the user presses CH+/CH− or D-pad up/down THE SYSTEM SHALL tune the next/previous channel; WHEN the user types digits THE SYSTEM SHALL tune that channel after a 2-second pause.
   - WHEN a channel is tuned THE SYSTEM SHALL show a banner for 5 seconds with channel number, name, program title and start–end time (in the TV's local time zone; the API stays UTC).
 - Specs: [SPEC-001](specs/SPEC-001-plex-channels-guide-google-tv.md)
-- Tests: `tests/acceptance/tv_app/test_channel_change.py` (acceptance, pending)
+- Tests: `tests/acceptance/tv_app/test_channel_change.py` (acceptance, pending), `tv-app/app/src/test/java/app/anjtv/tv/live/TuneCursorTest.kt` (unit)
 - Interfaces: `screen:LiveTv` · `screen:ChannelBanner` · `GET /v1/channels`
 
 ### REQ-019: Navigable Guide
@@ -328,7 +329,11 @@ See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
 
 ## Changelog
 <!-- Newest first. ISO 8601 UTC. One line per change: what changed and why. -->
+- 2026-12-13T13:20:00.000Z: REQ-011 tweaked (Anjana): breaks with no commercials show a "COMMERCIAL PLACEHOLDER" card (`docs/commercial_placeholder.mp4`, installed to `runtime/` with a 2-minute version) instead of static, so it is clear where commercials will play; the filler folder holds only the current clip.
+- 2026-12-13T13:05:00.000Z: Bug fix restoring REQ-017, REQ-018 and REQ-020 under fast channel flipping: each CH+/CH− press now steps from the last channel asked for (presses made while a tune was loading were lost); a superseded tune's late replies are dropped instead of queuing the old channel's clips or program on the new one; a cancelled tune no longer counts as a failure (it could flash or leave the No Signal screen).
 - 2026-12-13T12:47:28.000Z: REQ-030 proposed (SPEC-002): sound on boxes without a Dolby decoder, through an FFmpeg audio decoder used only when the box has none.
+- 2026-12-13T12:27:14.000Z: No requirement change. `.dev-standards.yml` sets `manual_tests: [unit, integration, acceptance]` (dev-standards REQ-060): tests are still written for new work, but no hook, CI job, merge or deploy runs them. Re-installed dev-standards, so the pre-push hook runs lint only and a re-install keeps it that way.
+- 2026-12-13T12:10:00.000Z: No requirement change. Production deploys (`scripts/deploy.sh prod`) skip the channel rebuild and Plex sync unless `--build` is given, and run no tests; the `tests` and `tv-app` CI workflows run only by hand (Anjana: new work still adds unit, integration and acceptance tests, but nothing runs them automatically); test logs are written while tests run; the TV app test driver waits for a tune to finish. Tooling only.
 - 2026-12-08T09:00:00.000Z: No requirement change. `scripts/test/acceptance.sh` now loads the acceptance settings and seeds staging through the shared `scripts/dev/acceptance-setup.sh`, like `scripts/dev/acceptance.sh`: tooling only.
 - 2026-12-08T08:06:00.000Z: No requirement change. Lint cleanup of anjtv's own code (formatting, ruff fixes, type annotations) and `lint_exclude` for upstream FieldStation42 code.
 - 2026-12-08T08:05:00.000Z: No requirement change. dev-standards `local` workflow installed (`.dev-standards.yml`, `scripts/test/`, `staging-up.sh`, `docs/dev-environment.md`) and lint configuration in `pyproject.toml`: tooling only.

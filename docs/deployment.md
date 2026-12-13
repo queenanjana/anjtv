@@ -51,7 +51,7 @@ for these steps; [local-dev-mac.md](dev/local-dev-mac.md) explains the Mac setup
   ([staging-channels.toml](../tests/acceptance/fixtures/staging-channels.toml)) to the line-up when they're missing.
 - Run: `make acceptance TARGET=local` (`TARGET=staging` is the same container for now). Pass pytest
   options through the script, e.g. `scripts/dev/acceptance.sh local -k REQ-002`.
-- Every phase: deploy its branch locally and get a green run before opening the phase PR.
+- Run by hand when wanted; no step requires a green run first (see Production, step 4).
 
 ## Production (Proxmox LXC)
 1. Once, as root on the Proxmox host: `scripts/proxmox/create-lxc.sh --id <ID> --media <host media folder>`.
@@ -60,8 +60,14 @@ for these steps; [local-dev-mac.md](dev/local-dev-mac.md) explains the Mac setup
    to the container's `root`.
 2. First deploy: `ANJTV_PROD_SSH=root@<container address> scripts/deploy.sh prod <tag>`. Then set
    `ANJTV_MEDIA_DIRS` (e.g. `/mnt/media`) and `ANJTV_COMMERCIALS_DIR` in `/etc/anjtv/anjtv.env` and deploy again.
-3. Release: tag the phase's merge commit on `main` (`v0.1.0` for PHASE-01, and so on), then
-   `scripts/deploy.sh prod v0.1.0`.
+3. Release: tag the commit on `main` (`release-YYYY-MM-DD.N`), then
+   `ANJTV_PROD_SSH=anjtv scripts/deploy.sh prod <tag>`. Production deploys run no tests and skip the
+   channel rebuild and Plex sync, so they take under a minute; the daily schedule timer, the nightly
+   sync and the admin console's Rebuild keep the channels current. Add `--build` to rebuild during
+   the deploy (about 15 minutes for ~1,800 episodes on a 2-core container).
+4. Tests: new work still adds unit, integration and acceptance tests, but nothing runs them
+   automatically: not commits, pushes, PRs, merges, CI or deploys. Anjana runs them by hand
+   (`scripts/test/*.sh`, or the `tests` and `tv-app` workflows' Run workflow button on GitHub).
 
 ## Self-built boxes: client certificates (optional mTLS)
 - A Linux box can be made to need a client certificate as well as its device token (REQ-024). Set in

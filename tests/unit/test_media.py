@@ -78,7 +78,13 @@ def test_uncatalogued_file_never_served(setup):
 def test_off_air_and_slot_filler_videos_served(setup):
     client, root = setup
     (root / "runtime").mkdir()
-    names = ("off_air_pattern.mp4", "static_long.mp4", "static.mp4")
+    names = (
+        "off_air_pattern.mp4",
+        "commercial_placeholder_long.mp4",
+        "commercial_placeholder.mp4",
+        "static_long.mp4",
+        "static.mp4",
+    )
     for name in names:
         (root / "runtime" / name).write_bytes(b"video")
     for name in names:

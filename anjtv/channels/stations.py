@@ -20,9 +20,14 @@ DAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sun
 ALL_DAY = "anjtv_all_day"
 OFF_AIR_VIDEO = "runtime/off_air_pattern.mp4"  # FS42's own, copied by install.sh
 # FS42 plays this for whatever is left of a slot after the last commercial or filler clip that
-# fits (REQ-008, REQ-011). install.sh makes a 2-minute static clip, longer than any leftover;
-# FS42's 10-second static.mp4 is enough for filler-only breaks.
-GAP_FILL_VIDEOS = ("runtime/static_long.mp4", "runtime/static.mp4")
+# fits (REQ-008, REQ-011). install.sh makes a 2-minute "commercial placeholder" card, longer than
+# any leftover; the first file that exists is used, so hosts without it fall back to static.
+GAP_FILL_VIDEOS = (
+    "runtime/commercial_placeholder_long.mp4",
+    "runtime/commercial_placeholder.mp4",
+    "runtime/static_long.mp4",
+    "runtime/static.mp4",
+)
 
 
 def file_name(number: int) -> str:

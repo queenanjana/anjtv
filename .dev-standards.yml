@@ -1,5 +1,10 @@
 # dev-standards settings for this repository (https://github.com/queenanjana/dev-standards).
 workflow: local
+# Tests are written for new work but run only by hand: no hook, CI job, merge or deploy runs them (REQ-060).
+manual_tests:
+  - unit
+  - integration
+  - acceptance
 # Staging, devices and production for anjtv: docs/dev-environment.md
 # Upstream FieldStation42 code, kept as upstream has it (docs/upstream.md): not linted here.
 lint_exclude:
