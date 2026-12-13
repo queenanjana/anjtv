@@ -324,7 +324,7 @@ See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
   - WHEN the box has its own decoder or audio passthrough for the track THE SYSTEM SHALL use it in preference to the software decoder.
   - WHEN a segment's audio track can't be decoded at all THE SYSTEM SHALL keep playing the video and record the unsupported audio format in the app's debug state, instead of failing silently.
 - Specs: [SPEC-002](specs/SPEC-002-dolby-audio-fallback.md)
-- Tests: `tests/acceptance/tv_app/test_audio.py` (acceptance, pending)
+- Tests: `tests/acceptance/tv_app/test_audio.py` (acceptance) · `tests/integration/tv_app/test_ffmpeg_audio.py` (integration) · `tv-app/.../live/LivePlayerAudioTest.kt`, `LivePlayerAudioStateTest.kt` (unit)
 - Interfaces: `screen:LiveTv` · `GET /v1/media/{media_id}`
 
 ## Changelog

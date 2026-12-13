@@ -2,6 +2,13 @@
 
 Newest first. One entry per released phase.
 
+## SPEC-002-PHASE-01: Sound for Dolby episodes (2026-12-13)
+- Episodes with AC3 or E-AC3 audio (about 56% of the catalogue) now have sound on boxes without a Dolby decoder, including the Android TV emulator. The TV app bundles Media3's FFmpeg audio decoder (AC3, E-AC3, DTS) and uses it only when the box has no decoder or passthrough of its own.
+- The app's debug state reports `audio_format`, `audio_supported` and `ffmpeg_audio_decoders`, and the app logs a warning when a segment's audio can't be decoded.
+- `tv-app/scripts/build-ffmpeg-decoder.sh` rebuilds the decoder `.aar` (NDK r28c) after a Media3 upgrade.
+- Staging gets Dolby test channels 94 (AC3) and 95 (E-AC3).
+- Checked on the emulator: Voyager (AC3 5.1, ch 3) plays a started 6-channel AudioTrack. Unit tests: 41 passed. The integration and acceptance tests are written, but per the manual-tests rule they weren't run.
+
 ## SPEC-001-PHASE-07: Client certificates for self-built boxes (2026-12-07)
 - Optional mutual TLS, on the LAN with no Tailscale: set `ANJTV_CLIENT_CA_FILE` and `ANJTV_MTLS_ADDRESS` (`IP:PORT`, e.g. the LAN IP and 4443) and the backend also listens there, requiring a client certificate from the anjtv device CA as well as the device token.
 - `anjtv-device-cert issue <name>` makes a key and certificate; `anjtv-device-cert revoke <name>` takes effect on the next connection, without a restart.

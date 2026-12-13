@@ -41,6 +41,8 @@ for these steps; [local-dev-mac.md](dev/local-dev-mac.md) explains the Mac setup
   ACCEPTANCE_CLI="limactl shell anjtv-host sudo incus exec anjtv -- runuser -u anjtv --"
   ACCEPTANCE_CONFIG_DIR=/var/tmp/anjtv-acceptance
   ACCEPTANCE_MEDIA_DIR=/var/tmp/anjtv-acceptance/media
+  # ACCEPTANCE_DOLBY_DIR=          # optional: where the Dolby test clips go (REQ-030); must be inside
+  #                               # ANJTV_MEDIA_DIRS. Default: ACCEPTANCE_MEDIA_DIR
   ACCEPTANCE_ADMIN_KEY=            # ANJTV_API_KEY from the container's env file
   ACCEPTANCE_WEBHOOK_SECRET=       # ANJTV_WEBHOOK_SECRET from the container's env file
   ```
