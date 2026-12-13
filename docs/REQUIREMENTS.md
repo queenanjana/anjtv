@@ -1,6 +1,6 @@
 # Requirements: anjtv
 
-- Last updated: 2026-12-13T20:45:00.000Z
+- Last updated: 2026-12-13T21:00:00.000Z
 
 What the application does now. Every functionality or behaviour change updates this file in the same change.
 See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
@@ -180,7 +180,7 @@ See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
   - WHEN the user enters an email address with no code and chooses "Send me a new code" THE SYSTEM SHALL request one (REQ-036) and say "If that email is registered, a code is on its way".
   - WHEN the token is rejected (revoked) THE SYSTEM SHALL return to the Setup screen.
 - Specs: [SPEC-001](specs/SPEC-001-plex-channels-guide-google-tv.md) · [SPEC-005](specs/SPEC-005-email-invites.md)
-- Tests: `tests/acceptance/tv_app/test_setup.py` (acceptance, pending), `tests/acceptance/tv_app/test_setup_invite.py` (acceptance, pending), `tv-app/app/src/test/java/app/anjtv/tv/ui/SetupInputTest.kt`, `tv-app/.../data/ApiClientTest.kt` (unit)
+- Tests: `tests/acceptance/tv_app/test_setup.py` (acceptance, pending), `tests/acceptance/tv_app/test_setup_invite.py` (acceptance), `tv-app/app/src/test/java/app/anjtv/tv/ui/SetupInputTest.kt`, `tv-app/.../data/ApiClientTest.kt` (unit)
 - Interfaces: `screen:Setup` · `POST /v1/device-pairings` · `GET /v1/device-pairings/{pairing_id}` · `POST /v1/invite-redemptions` · `POST /v1/code-requests` · `file:tv-app/gradle.properties`
 
 ### REQ-017: Live tuning
@@ -228,7 +228,7 @@ See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
   - WHEN the admin approves a code in the web console (`screen:DevicesAdmin`, `POST /v1/device-pairings/{pairing_id}/approval` with a `device_name`) THE SYSTEM SHALL create the device and make its token available once via `GET /v1/device-pairings/{pairing_id}`; the approval may name a `user_id` (the console offers a user list), and without one the device belongs to the admin user (REQ-035).
   - WHEN a code is expired, unknown or already used THE SYSTEM SHALL refuse approval with problem details.
 - Specs: [SPEC-001](specs/SPEC-001-plex-channels-guide-google-tv.md) · [SPEC-005](specs/SPEC-005-email-invites.md)
-- Tests: `tests/acceptance/access/test_device_pairing.py` (acceptance, pending), `tests/acceptance/access/test_users.py::test_req021_approval_assigns_a_user` (acceptance, pending)
+- Tests: `tests/acceptance/access/test_device_pairing.py` (acceptance, pending), `tests/acceptance/access/test_users.py::test_req021_approval_assigns_a_user` (acceptance), `tests/unit/test_users.py` (unit)
 - Interfaces: `POST /v1/device-pairings` · `GET /v1/device-pairings` · `GET /v1/device-pairings/{pairing_id}` · `POST /v1/device-pairings/{pairing_id}/approval` · `screen:DevicesAdmin` · `table:anjtv_device_pairings` · `table:anjtv_devices` · `table:anjtv_users`
 
 ### REQ-022: Device management
@@ -239,7 +239,7 @@ See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
   - WHEN a device makes an authenticated request THE SYSTEM SHALL update its `last_seen_at` (at most once a minute).
   - WHEN the admin calls `DELETE /v1/devices/{device_id}` THE SYSTEM SHALL revoke it, and that device's next request SHALL get 401.
 - Specs: [SPEC-001](specs/SPEC-001-plex-channels-guide-google-tv.md) · [SPEC-005](specs/SPEC-005-email-invites.md)
-- Tests: `tests/acceptance/access/test_device_management.py` (acceptance, pending), `tests/acceptance/access/test_device_list.py` (acceptance, pending)
+- Tests: `tests/acceptance/access/test_device_management.py` (acceptance, pending), `tests/acceptance/access/test_device_list.py` (acceptance), `tests/unit/test_device_management.py`, `tests/unit/test_admin_console.py` (unit)
 - Interfaces: `GET /v1/devices` · `DELETE /v1/devices/{device_id}` · `screen:DevicesAdmin` · `table:anjtv_devices` · `table:anjtv_users`
 
 ### REQ-023: Network exposure
@@ -292,7 +292,7 @@ See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
   - WHEN the backend starts with `ANJTV_ADMIN_EMAIL` set THE SYSTEM SHALL register that address as a user if it isn't one (user #1 on a new database), and SHALL give every device that has no user (paired before users existed) to that user.
   - WHEN the admin lists users (`GET /v1/users`) THE SYSTEM SHALL show each user's `user_id`, `email`, `created_at` and number of active devices.
 - Specs: [SPEC-005](specs/SPEC-005-email-invites.md)
-- Tests: `tests/acceptance/access/test_users.py` (acceptance, pending)
+- Tests: `tests/acceptance/access/test_users.py` (acceptance), `tests/unit/test_users.py`, `tests/unit/test_admin_console.py` (unit)
 - Interfaces: `GET /v1/users` · `POST /v1/users` · `screen:AdminUsers` · `table:anjtv_users` · `table:anjtv_devices` · `file:/etc/anjtv/anjtv.env` · `file:.env.example`
 
 ### REQ-036: New codes by email
@@ -302,7 +302,7 @@ See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
   - WHEN the same email has been sent 3 codes by request in the last hour THE SYSTEM SHALL send no more for that hour, answering the same 202; WHEN one source address has made 10 code requests in the last hour THE SYSTEM SHALL refuse its requests with 429 and `Retry-After`.
   - WHEN a signed-in TV calls `POST /v1/me/code-requests` THE SYSTEM SHALL email a new code to that device's user under the same per-email limit, answering 202 with the address it was sent to, or 429 with `Retry-After` when the limit is reached.
 - Specs: [SPEC-005](specs/SPEC-005-email-invites.md)
-- Tests: `tests/acceptance/access/test_code_requests.py` (acceptance, pending)
+- Tests: `tests/acceptance/access/test_code_requests.py` (acceptance), `tests/unit/test_code_requests.py`, `tests/unit/test_me_api.py` (unit)
 - Interfaces: `POST /v1/code-requests` · `POST /v1/me/code-requests` · `table:anjtv_invites` · `table:anjtv_users`
 
 ### REQ-037: Account menu in the TV app
@@ -313,7 +313,7 @@ See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
   - WHEN the viewer unpairs a TV THE SYSTEM SHALL remove it from the list; WHEN it is the TV in use THE SYSTEM SHALL return it to the Setup screen.
   - WHEN the viewer chooses "Send me a code for another TV" THE SYSTEM SHALL request one (REQ-036) and show "A code is on its way to <email>", or how long to wait when the limit is reached.
 - Specs: [SPEC-005](specs/SPEC-005-email-invites.md)
-- Tests: `tests/acceptance/access/test_my_account.py`, `tests/acceptance/tv_app/test_account_menu.py` (acceptance, pending)
+- Tests: `tests/acceptance/access/test_my_account.py`, `tests/acceptance/tv_app/test_account_menu.py` (acceptance), `tests/unit/test_me_api.py`, `tv-app/.../account/AccountControllerTest.kt`, `tv-app/.../data/ApiClientTest.kt` (unit)
 - Interfaces: `GET /v1/me` · `GET /v1/me/devices` · `DELETE /v1/me/devices/{device_id}` · `POST /v1/me/code-requests` · `screen:AccountMenu` · `screen:Guide` · `table:anjtv_devices`
 
 ## Storage and media locations
@@ -397,6 +397,7 @@ See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
 
 ## Changelog
 <!-- Newest first. ISO 8601 UTC. One line per change: what changed and why. -->
+- 2026-12-13T21:00:00.000Z SPEC-005-PHASE-02 (#107): users, sign-in with email and code, new codes on request, devices by user and the TV account menu built; revision 2 acceptance tests enabled and linked (REQ-016, REQ-021, REQ-022, REQ-035, REQ-036, REQ-037). Staging shortens the code-request window (`ANJTV_CODE_REQUEST_WINDOW_MINUTES`, default 60) so the tests can follow each other.
 - 2026-12-13T20:45:00.000Z: SPEC-005 revised (Anjana): REQ-035 to REQ-037 proposed (users, new codes by email, the TV app's account menu); REQ-003, REQ-004, REQ-016, REQ-021, REQ-022, REQ-033 and REQ-034 changed: devices and codes belong to users, the TV signs in with email and code, the device list shows users with pages of 50 and a user search.
 - 2026-12-13T14:45:00.000Z: REQ-033 and REQ-034 proposed and REQ-003, REQ-004, REQ-016 changed in SPEC-005 (Anjana): the admin invites people by email; the emailed one-time code signs a TV in; the app's server address defaults to a build-time setting.
 - 2026-12-13T14:20:00.000Z: REQ-032 Implemented (SPEC-004-PHASE-01, released as `release-2026-12-13.6`): Refresh breaks.
