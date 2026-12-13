@@ -2,6 +2,11 @@
 
 Newest first. One entry per released phase.
 
+## SPEC-004-PHASE-01: Refresh breaks (2026-12-13)
+- The console's Sync page has a **Refresh breaks** button (also `POST /v1/admin/rebuilds` with `"mode": "breaks"`, and `anjtv-build --refresh-breaks`). It keeps the schedule and swaps only the filler in its breaks, from static to the commercial placeholder card, so no show moves. It takes seconds instead of a full rebuild.
+- The placeholder clip is now 10.042 s, as long as `static.mp4`, so a swapped break never runs past the end of its file. `install.sh` replaces an older placeholder on deploy.
+- Unit and acceptance tests are written, but per the manual-tests rule they weren't run.
+
 ## SPEC-002-PHASE-01: Sound for Dolby episodes (2026-12-13)
 - Episodes with AC3 or E-AC3 audio (about 56% of the catalogue) now have sound on boxes without a Dolby decoder, including the Android TV emulator. The TV app bundles Media3's FFmpeg audio decoder (AC3, E-AC3, DTS) and uses it only when the box has no decoder or passthrough of its own.
 - The app's debug state reports `audio_format`, `audio_supported` and `ffmpeg_audio_decoders`, and the app logs a warning when a segment's audio can't be decoded.
