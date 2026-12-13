@@ -16,7 +16,12 @@ from contextlib import closing
 from pathlib import Path
 from typing import Any
 
-from anjtv.channels.catalog import FILLER_SOURCE, FILLER_TAG, STATIC_FILLER
+from anjtv.channels.catalog import (
+    FILLER_SOURCE,
+    FILLER_TAG,
+    STATIC_FILLER,
+    ensure_filler,
+)
 
 # Slot-leftover clips in runtime/ and what replaces each (anjtv/channels/stations.py).
 RUNTIME_SWAPS = {
@@ -78,3 +83,16 @@ def refresh_breaks(db_path: Path) -> dict[str, int]:
                 )
             counts[station] = counts.get(station, 0) + changed
     return counts
+
+
+def run(numbers: list[int], catalog_root: Path, db_path: Path) -> dict[str, Any]:
+    """`anjtv-build --refresh-breaks`: link each channel's current filler, then re-point the
+    schedule's old filler entries to it. The summary is what the run history records."""
+    for number in numbers:
+        ensure_filler(catalog_root, number)
+    counts = refresh_breaks(db_path)
+    return {
+        "mode": "breaks",
+        "entries_repointed": counts,
+        "total": sum(counts.values()),
+    }

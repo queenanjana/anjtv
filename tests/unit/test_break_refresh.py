@@ -138,3 +138,21 @@ def test_a_failure_leaves_the_schedule_as_it_was(state, monkeypatch):
     with pytest.raises(RuntimeError):
         break_refresh.refresh_breaks(db)
     assert _plans(db)[0][0]["path"] == old
+
+
+@req("REQ-032")
+def test_run_links_the_placeholder_then_repoints(state):
+    filler = state / "catalog" / "ch002" / "filler"
+    (filler / "commercial_placeholder.mp4").unlink()
+    (filler / "static.mp4").symlink_to(
+        state / "runtime" / "commercial_placeholder.mp4"
+    )  # stands in for static
+    old = str(filler / "static.mp4")
+    db = _db(state, [("Sitcom Gold", [_entry(old)])])
+    summary = break_refresh.run([2], state / "catalog", db)
+    assert summary == {
+        "mode": "breaks",
+        "entries_repointed": {"Sitcom Gold": 1},
+        "total": 1,
+    }
+    assert [p.name for p in filler.iterdir()] == ["commercial_placeholder.mp4"]

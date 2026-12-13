@@ -20,7 +20,15 @@ from pathlib import Path
 from typing import Any
 
 from anjtv import cli_support, db, fs42_runner
-from anjtv.channels import availability, catalog, commercials, report, stations, store
+from anjtv.channels import (
+    availability,
+    break_refresh,
+    catalog,
+    commercials,
+    report,
+    stations,
+    store,
+)
 from anjtv.channels.schema import Channel, ConfigError, commercial_types, load_lineup
 from anjtv.plex import catalogue as plex_catalogue
 from anjtv.plex import media_items
@@ -232,6 +240,20 @@ def _run(args: argparse.Namespace) -> int:
             else "\n".join(f"{c['channel_number']:>3}  {c['name']}" for c in listing)
         )
         return 0
+    if (
+        args.refresh_breaks
+    ):  # REQ-032: keep the schedule, swap only the filler in its breaks
+        summary = break_refresh.run(
+            [c.number for c in channels],
+            LIVE_CONFS.resolve().parent / "catalog",
+            db.db_path(),
+        )
+        print(
+            json.dumps(summary, indent=2)
+            if args.json
+            else f"refreshed {summary['total']} break entries"
+        )
+        return 0
     run_fs42 = args.out.resolve() == LIVE_CONFS.resolve()
     plex_items = [] if args.config else stored_plex_items()
     statuses = build(
@@ -281,6 +303,12 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="keep the current schedule and only extend it (the daily timer); "
         "without it the schedule restarts from today",
+    )
+    parser.add_argument(
+        "--refresh-breaks",
+        action="store_true",
+        help="keep the schedule and only re-point the filler in its breaks to the current clips "
+        "(static to the commercial placeholder); no program moves",
     )
     parser.add_argument(
         "--list-channels", action="store_true", help="list the line-up and exit"
