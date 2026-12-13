@@ -1,12 +1,12 @@
 # SPEC-004 Implementation Plan: Refresh breaks without rebuilding the schedule
 
 - Spec: [SPEC-004](../specs/SPEC-004-refresh-breaks.md)
-- Status: In Review
+- Status: Approved
 - Author: Claude (for Anjana)
 - Created: 2026-12-13T13:50:00.000Z
 - PR: #99
-- Approved by:
-- Approved at:
+- Approved by: 223433117+queenanjana@users.noreply.github.com (chat)
+- Approved at: 2026-12-13T13:46:29.000Z
 
 ## Overview
 One phase: the change is small, and nothing is user-visible until the console button and the API both work. The phase first makes the placeholder clip safe to swap in (same length as static), then adds the in-place rewrite, then exposes it as a rebuild mode in the API and console.
