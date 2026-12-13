@@ -1,11 +1,11 @@
 # SPEC-002: Sound on boxes without a Dolby decoder
 
-- Status: In Review
+- Status: Approved
 - Author: Claude (for Anjana)
 - Created: 2026-12-13T12:47:28.000Z
 - PR: #88
-- Approved by:
-- Approved at:
+- Approved by: 223433117+queenanjana@users.noreply.github.com (chat)
+- Approved at: 2026-12-13T12:51:27.000Z
 - Requirements: adds REQ-030 · changes none · retires none
 - Interfaces: `screen:LiveTv` · `GET /v1/media/{media_id}`
 - Supersedes: none
