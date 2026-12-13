@@ -1,13 +1,13 @@
 # SPEC-005 Implementation Plan: Invite people to anjtv by email
 
 - Spec: [SPEC-005](../specs/SPEC-005-email-invites.md)
-- Status: In Review
+- Status: Approved
 - Author: Claude (for Anjana)
 - Created: 2026-12-13T14:30:00.000Z
 - PR: #105 (first version) · revision 2: #108
-- Approved by:
-- Approved at:
-- Earlier approval: version 1 approved by 223433117+queenanjana@users.noreply.github.com (chat) at 2026-12-13T14:34:59.000Z. Revision 2 (users) needs approval again.
+- Approved by: 223433117+queenanjana@users.noreply.github.com (chat)
+- Approved at: 2026-12-13T20:45:24.000Z
+- Earlier approval: version 1 approved by 223433117+queenanjana@users.noreply.github.com (chat) at 2026-12-13T14:34:59.000Z. Revision 2 (users) approved separately, above.
 
 ## Overview
 Two phases. Revision 2 (users) adds to PHASE-02, which stays one PR (#107) at Anjana's request. PHASE-01 is the backend and console: the admin can send, list, resend and cancel invites, the email goes out, and a code can be redeemed through the API. PHASE-02 is the TV app: Setup fills in the build's default server address and accepts an invite code. PHASE-02 needs the redemption endpoint from PHASE-01.
@@ -255,5 +255,5 @@ Two phases. Revision 2 (users) adds to PHASE-02, which stays one PR (#107) at An
 ## Change Log
 | Date | Change | Reason | PR | Approved by | Use cases affected |
 |---|---|---|---|---|---|
-| 2026-12-13T20:45:00.000Z | Revision 2: PHASE-02 grows to users, email-and-code sign-in, new codes on request, devices by user (50 a page, search) and the TV account menu; UC-004's criteria change (email with the code; new-code option) and it gains T04 | Anjana's user/device model (project thread, 2026-12-13T20:27Z); one PR (#107) at her request | #108 | pending | UC-004 changed; UC-005 to UC-009 added |
+| 2026-12-13T20:45:00.000Z | Revision 2: PHASE-02 grows to users, email-and-code sign-in, new codes on request, devices by user (50 a page, search) and the TV account menu; UC-004's criteria change (email with the code; new-code option) and it gains T04 | Anjana's user/device model (project thread, 2026-12-13T20:27Z); one PR (#107) at her request | #108 | 223433117+queenanjana@users.noreply.github.com (chat, 2026-12-13T20:45:24.000Z) | UC-004 changed; UC-005 to UC-009 added |
 | 2026-12-13T15:05:00.000Z | UC-002-T01 (resend, cancel) and UC-003-T01 (redeem, lockout) landed in UC-001-T03's commit | they share the invite service module and its unit tests; no criteria changed | #106 | not needed (no scope change; noted for the record) | none |

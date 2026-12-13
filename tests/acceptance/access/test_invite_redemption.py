@@ -2,7 +2,7 @@
 # 2026-12-13T20:45:00.000Z SPEC-005 (REQ-034, REQ-033): previously redeemed a code on its own and
 #   checked `invite_email` on devices; SPEC-005's revision makes codes belong to users, so a
 #   redemption sends the email with the code and devices show `user_email`. Now sends both and
-#   checks `user_email`. Approved by: pending (SPEC-005 revision, PR in review).
+#   checks `user_email`. Approved by: 223433117+queenanjana@users.noreply.github.com (chat, 2026-12-13T20:45:24.000Z).
 """[REQ-034][SPEC-005] Invite redemption: one-time codes that sign a device in."""
 
 import pytest

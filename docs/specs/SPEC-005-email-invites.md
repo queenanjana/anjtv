@@ -1,12 +1,12 @@
 # SPEC-005: Invite people to anjtv by email
 
-- Status: In Review
+- Status: Approved
 - Author: Claude (for Anjana)
 - Created: 2026-12-13T14:30:00.000Z
 - PR: #104 (first version) · revision 2: #108
-- Approved by:
-- Approved at:
-- Earlier approval: version 1 approved by 223433117+queenanjana@users.noreply.github.com (chat) at 2026-12-13T14:34:59.000Z; PHASE-01 (#106) was built from it. Revision 2 (users) needs approval again.
+- Approved by: 223433117+queenanjana@users.noreply.github.com (chat)
+- Approved at: 2026-12-13T20:45:24.000Z
+- Earlier approval: version 1 approved by 223433117+queenanjana@users.noreply.github.com (chat) at 2026-12-13T14:34:59.000Z; PHASE-01 (#106) was built from it. Revision 2 (users) approved separately, above.
 - Requirements: adds REQ-033, REQ-034 (version 1), REQ-035, REQ-036, REQ-037 (revision 2) · changes REQ-003, REQ-004, REQ-016, REQ-021, REQ-022, REQ-033, REQ-034 (revision 2 changes the two merged in version 1) · retires none
 - Interfaces: `POST /v1/invites` · `GET /v1/invites` · `POST /v1/invites/{invite_id}/resends` · `DELETE /v1/invites/{invite_id}` · `POST /v1/invite-redemptions` · `GET /v1/devices` · `DELETE /v1/devices/{device_id}` · `screen:AdminInvites` · `screen:DevicesAdmin` · `screen:Setup` · `table:anjtv_invites` · `table:anjtv_devices` · `file:/etc/anjtv/anjtv.env` · `file:.env.example` · `file:tv-app/gradle.properties` · `GET /v1/users` · `POST /v1/users` · `POST /v1/code-requests` · `GET /v1/me` · `GET /v1/me/devices` · `DELETE /v1/me/devices/{device_id}` · `POST /v1/me/code-requests` · `POST /v1/device-pairings/{pairing_id}/approval` · `screen:AdminUsers` · `screen:AccountMenu` · `screen:Guide` · `table:anjtv_users`
 - Supersedes: none
