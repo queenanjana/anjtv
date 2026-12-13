@@ -80,4 +80,4 @@ One phase: the change is small, and nothing is user-visible until the console bu
 ## Change Log
 | Date | Change | Reason | PR | Approved by | Use cases affected |
 |---|---|---|---|---|---|
-| 2026-12-13T14:10:00.000Z | UC-001-T02 edits `liquid_blocks.plan_json` directly in one transaction instead of FS42's block load/save | FS42's `get_liquid_blocks` normalizes titles and drops entries whose catalogue rows are gone, so a round trip would change the schedule; anjtv already edits that table (`fs42_runner._drop_orphan_schedules`) | #100 | pending: Anjana to confirm on PR 100 (implementation detail; no use case or criterion changed) | UC-001 (no change to its criteria) |
+| 2026-12-13T14:10:00.000Z | UC-001-T02 edits `liquid_blocks.plan_json` directly in one transaction instead of FS42's block load/save | FS42's `get_liquid_blocks` normalizes titles and drops entries whose catalogue rows are gone, so a round trip would change the schedule; anjtv already edits that table (`fs42_runner._drop_orphan_schedules`) | #100 | 223433117+queenanjana@users.noreply.github.com (chat, 2026-12-13T13:54:56.000Z) | UC-001 (no change to its criteria) |
