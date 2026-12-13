@@ -27,6 +27,7 @@ class NewInvite(BaseModel):
 
 
 class RedemptionRequest(BaseModel):
+    email: Annotated[str, StringConstraints(strip_whitespace=True, max_length=320)]
     invite_code: Annotated[str, StringConstraints(max_length=32)]
     device_name: (
         Annotated[
@@ -36,7 +37,7 @@ class RedemptionRequest(BaseModel):
     ) = None
 
 
-def _raise(exc: invites.InviteError) -> NoReturn:
+def raise_problem(exc: invites.InviteError) -> NoReturn:
     headers = {"Retry-After": str(exc.retry_after_s)} if exc.retry_after_s else None
     raise ProblemError(exc.status, exc.title, exc.detail, headers=headers) from exc
 
@@ -44,7 +45,9 @@ def _raise(exc: invites.InviteError) -> NoReturn:
 def _summary(row: sqlite3.Row) -> dict[str, Any]:
     return {
         "invite_id": row["invite_id"],
+        "user_id": row["user_id"],
         "email": row["email"],
+        "source": row["source"],
         "status": invites.status_of(row),
         "created_at": row["created_at"],
         "expires_at": row["expires_at"],
@@ -56,8 +59,8 @@ def _summary(row: sqlite3.Row) -> dict[str, Any]:
     }
 
 
-def _email(issued: invites.Issued) -> dict[str, Any]:
-    """Send the code; on failure keep the invite as send_failed and answer 502."""
+def deliver(issued: invites.Issued) -> mailer.MailError | None:
+    """Email the code and record the outcome; the error when sending failed (kept as send_failed)."""
     invite_id = issued.invite["invite_id"]
     try:
         settings = mailer.settings_from_env()
@@ -69,14 +72,23 @@ def _email(issued: invites.Issued) -> dict[str, Any]:
         log.warning("invite %s: %s", invite_id, exc)
         with db.transaction() as connection:
             invites.record_send_failure(connection, invite_id, str(exc))
+        return exc
+    with db.transaction() as connection:
+        invites.record_sent(connection, invite_id)
+    return None
+
+
+def _email(issued: invites.Issued) -> dict[str, Any]:
+    """Send the code; on failure keep the invite as send_failed and answer 502."""
+    error = deliver(issued)
+    if error is not None:
         raise ProblemError(
             502,
             "Invite email not sent",
-            f"{exc}. The invite is kept; resend it once fixed.",
-        ) from exc
+            f"{error}. The invite is kept; resend it once fixed.",
+        ) from error
     with db.transaction() as connection:
-        invites.record_sent(connection, invite_id)
-        row = invites.get(connection, invite_id)
+        row = invites.get(connection, issued.invite["invite_id"])
     assert row is not None
     return _summary(row)
 
@@ -87,7 +99,7 @@ def create_invite(body: NewInvite) -> dict[str, Any]:
         with db.transaction() as connection:
             issued = invites.create(connection, body.email)
     except invites.InviteError as exc:
-        _raise(exc)
+        raise_problem(exc)
     return _email(issued)
 
 
@@ -104,7 +116,7 @@ def resend_invite(invite_id: str) -> dict[str, Any]:
         with db.transaction() as connection:
             issued = invites.resend(connection, invite_id)
     except invites.InviteError as exc:
-        _raise(exc)
+        raise_problem(exc)
     return _email(issued)
 
 
@@ -114,7 +126,7 @@ def cancel_invite(invite_id: str) -> Response:
         with db.transaction() as connection:
             invites.cancel(connection, invite_id)
     except invites.InviteError as exc:
-        _raise(exc)
+        raise_problem(exc)
     return Response(status_code=204)
 
 
@@ -122,17 +134,17 @@ def cancel_invite(invite_id: str) -> Response:
 def redeem_invite(
     request: Request, body: RedemptionRequest, response: Response
 ) -> dict[str, Any]:
-    """Open to any client (no token): the code is the credential, guarded by the lockout."""
+    """Open to any client (no token): email and code are the credential, guarded by the lockout."""
     response.headers["Cache-Control"] = "no-store"
     address = client_address(request)
     try:
         with db.transaction() as connection:
             result = invites.redeem(
-                connection, body.invite_code, address, body.device_name
+                connection, body.email, body.invite_code, address, body.device_name
             )
     except invites.InviteError as exc:
         if exc.status == 400:
             with db.transaction() as connection:
                 invites.record_failure(connection, address)
-        _raise(exc)
+        raise_problem(exc)
     return {"device_id": result.device_id, "device_token": result.device_token}

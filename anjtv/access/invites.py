@@ -1,9 +1,11 @@
-"""Email invites and their one-time codes (REQ-033, REQ-034).
+"""Email invites and their one-time codes (REQ-033, REQ-034, REQ-036).
 
-The admin invites an email address; the person gets a 6-character code that works once within
-24 hours and signs one TV in. Only a hash of each code is stored. A resend replaces the code, so
-the old one stops working; a redeemed invite stays redeemed for good (the audit record). Failed
-redemptions lock out the address that made them, and everyone if there are many.
+The admin invites an email address, which registers it as a user (REQ-035); the person gets a
+6-character code that works once within 24 hours and signs one TV in, typed with their email.
+Only a hash of each code is stored. A resend replaces the code, so the old one stops working; a
+redeemed invite stays redeemed for good (the audit record). Failed redemptions lock out the
+address that made them, and everyone if there are many. A registered user can also ask for a new
+code by email (`source` `request`), which replaces their unused ones.
 """
 
 from __future__ import annotations
@@ -16,6 +18,7 @@ import uuid
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
+from anjtv.access import users
 from anjtv.access.pairings import CODE_ALPHABET, CODE_LENGTH
 from anjtv.access.tokens import hash_token
 from anjtv.timeutil import utc_now, utc_stamp
@@ -24,8 +27,6 @@ LIFETIME = timedelta(hours=24)
 ADDRESS_FAILURE_LIMIT = 5
 GLOBAL_FAILURE_LIMIT = 30
 DEFAULT_LOCKOUT_MINUTES = 15
-EMAIL_PATTERN = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
-MAX_EMAIL_LENGTH = 254
 OPEN_STATUSES = ("pending", "send_failed")
 
 
@@ -38,13 +39,12 @@ class InviteError(Exception):
         self.retry_after_s = retry_after_s
 
 
+REFUSED_DETAIL = "That email and code don't match an invitation. Check them, or send yourself a new code."
+
+
 def refused() -> InviteError:
-    """The one answer for every unusable code, so it doesn't tell a guesser which kind it was."""
-    return InviteError(
-        400,
-        "Invite code not accepted",
-        "that invite code is not valid; check it or ask for a new invite",
-    )
+    """The one answer for every unusable email and code, so it doesn't tell a guesser which."""
+    return InviteError(400, "Email and code don't match", REFUSED_DETAIL)
 
 
 @dataclass(frozen=True)
@@ -101,38 +101,62 @@ def list_all(connection: sqlite3.Connection) -> list[sqlite3.Row]:
     ).fetchall()
 
 
+def _issue(
+    connection: sqlite3.Connection, user: sqlite3.Row, source: str, now: datetime
+) -> Issued:
+    code = _new_code()
+    invite_id = str(uuid.uuid4())
+    connection.execute(
+        "INSERT INTO anjtv_invites (invite_id, user_id, email, source, code_hash, status, "
+        "created_at, expires_at) VALUES (?, ?, ?, ?, ?, 'pending', ?, ?)",
+        (
+            invite_id,
+            user["user_id"],
+            user["email"],
+            source,
+            hash_token(code),
+            utc_stamp(now),
+            utc_stamp(now + LIFETIME),
+        ),
+    )
+    row = get(connection, invite_id)
+    assert row is not None  # inserted just above
+    return Issued(row, code)
+
+
 def create(
     connection: sqlite3.Connection, email: str, now: datetime | None = None
 ) -> Issued:
-    """A new pending invite for `email`; 422 if malformed, 409 if one is already pending."""
+    """A new pending invite for `email`, registering the user if needed; 422 if malformed,
+    409 if one is already pending."""
     now = now or utc_now()
-    email = email.strip()
-    if len(email) > MAX_EMAIL_LENGTH or not EMAIL_PATTERN.fullmatch(email):
-        raise InviteError(
-            422,
-            "Invalid email address",
-            "give one email address, like name@example.com",
-        )
+    try:
+        user = users.ensure(connection, email, now)
+    except users.UserError as exc:
+        raise InviteError(exc.status, exc.title, exc.detail) from exc
     for row in connection.execute(
-        "SELECT * FROM anjtv_invites WHERE email = ? COLLATE NOCASE AND status = 'pending'",
-        (email,),
+        "SELECT * FROM anjtv_invites WHERE user_id = ? AND status = 'pending'",
+        (user["user_id"],),
     ):
         if status_of(row, now) == "pending":
             raise InviteError(
                 409,
                 "Invite already pending",
-                f"{email} already has an invite that hasn't been used",
+                f"{user['email']} already has an invite that hasn't been used",
             )
-    code = _new_code()
-    invite_id = str(uuid.uuid4())
+    return _issue(connection, user, "invite", now)
+
+
+def replace_for(
+    connection: sqlite3.Connection, user: sqlite3.Row, now: datetime | None = None
+) -> Issued:
+    """A requested code for `user` (REQ-036); their earlier unused codes become `replaced`."""
+    now = now or utc_now()
     connection.execute(
-        "INSERT INTO anjtv_invites (invite_id, email, code_hash, status, created_at, expires_at) "
-        "VALUES (?, ?, ?, 'pending', ?, ?)",
-        (invite_id, email, hash_token(code), utc_stamp(now), utc_stamp(now + LIFETIME)),
+        "UPDATE anjtv_invites SET status = 'replaced' WHERE user_id = ? AND status IN (?, ?)",
+        (user["user_id"], *OPEN_STATUSES),
     )
-    row = get(connection, invite_id)
-    assert row is not None  # inserted just above
-    return Issued(row, code)
+    return _issue(connection, user, "request", now)
 
 
 def resend(
@@ -244,33 +268,39 @@ def record_failure(
 
 def redeem(
     connection: sqlite3.Connection,
+    email: str,
     typed_code: str,
     address: str,
     device_name: str | None = None,
     now: datetime | None = None,
 ) -> Redemption:
-    """Turn a pending code into a device and its token. A refusal raises refused(); the caller
-    records the failure in its own transaction, so the rollback here doesn't undo it."""
+    """Turn a pending code of `email`'s user into a device and its token. A refusal raises
+    refused(); the caller records the failure in its own transaction, so the rollback here
+    doesn't undo it."""
     now = now or utc_now()
     _check_lockout(connection, address, now, lockout_window())
     code = normalize_code(typed_code)
-    if len(code) != CODE_LENGTH or not set(code) <= set(CODE_ALPHABET):
+    user = users.find(connection, email)
+    if user is None or len(code) != CODE_LENGTH or not set(code) <= set(CODE_ALPHABET):
         raise refused()
     row = connection.execute(
-        "SELECT * FROM anjtv_invites WHERE code_hash = ? AND status = 'pending' AND expires_at > ?",
-        (hash_token(code), utc_stamp(now)),
+        "SELECT * FROM anjtv_invites WHERE code_hash = ? AND user_id = ? AND status = 'pending' "
+        "AND expires_at > ?",
+        (hash_token(code), user["user_id"], utc_stamp(now)),
     ).fetchone()
     if row is None:
         raise refused()
     device_id, token = str(uuid.uuid4()), secrets.token_urlsafe(32)
     connection.execute(
-        "INSERT INTO anjtv_devices (device_id, name, token_hash, created_at, invite_id) VALUES (?, ?, ?, ?, ?)",
+        "INSERT INTO anjtv_devices (device_id, name, token_hash, created_at, invite_id, user_id) "
+        "VALUES (?, ?, ?, ?, ?, ?)",
         (
             device_id,
-            device_name or row["email"],
+            device_name or user["email"],
             hash_token(token),
             utc_stamp(now),
             row["invite_id"],
+            user["user_id"],
         ),
     )
     claimed = connection.execute(

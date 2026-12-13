@@ -111,10 +111,15 @@ def test_resend_cancel_and_redeemed_conflicts(client, outbox):
     )
     second = _code(outbox[1])
     assert (
-        client.post("/v1/invite-redemptions", json={"invite_code": first}).status_code
+        client.post(
+            "/v1/invite-redemptions",
+            json={"email": "a@example.com", "invite_code": first},
+        ).status_code
         == 400
     )
-    redeemed = client.post("/v1/invite-redemptions", json={"invite_code": second})
+    redeemed = client.post(
+        "/v1/invite-redemptions", json={"email": "a@example.com", "invite_code": second}
+    )
     assert (
         redeemed.status_code == 201 and redeemed.headers["cache-control"] == "no-store"
     )
@@ -139,15 +144,16 @@ def test_resend_cancel_and_redeemed_conflicts(client, outbox):
 
 
 @pytest.mark.req("REQ-034", "REQ-022")
-def test_redeemed_device_works_and_shows_invite_email(client, outbox):
+def test_redeemed_device_works_and_shows_its_user(client, outbox):
     client.post("/v1/invites", json={"email": "a@example.com"}, headers=ADMIN)
     result = client.post(
-        "/v1/invite-redemptions", json={"invite_code": _code(outbox[0])}
+        "/v1/invite-redemptions",
+        json={"email": "a@example.com", "invite_code": _code(outbox[0])},
     ).json()
     token = {"Authorization": f"Bearer {result['device_token']}"}
     devices = client.get("/v1/devices", headers=ADMIN).json()["devices"]
     assert (
-        devices[0]["invite_email"] == "a@example.com"
+        devices[0]["user_email"] == "a@example.com"
         and devices[0]["device_id"] == result["device_id"]
     )
     assert (
@@ -165,12 +171,14 @@ def test_failures_lock_out_with_retry_after(client, outbox):
     for _ in range(5):
         assert (
             client.post(
-                "/v1/invite-redemptions", json={"invite_code": "ZZZZZZ"}
+                "/v1/invite-redemptions",
+                json={"email": "a@example.com", "invite_code": "ZZZZZZ"},
             ).status_code
             == 400
         )
     locked = client.post(
-        "/v1/invite-redemptions", json={"invite_code": _code(outbox[0])}
+        "/v1/invite-redemptions",
+        json={"email": "a@example.com", "invite_code": _code(outbox[0])},
     )
     assert locked.status_code == 429 and int(locked.headers["retry-after"]) > 0
 
