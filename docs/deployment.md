@@ -88,6 +88,12 @@ for these steps; [local-dev-mac.md](dev/local-dev-mac.md) explains the Mac setup
 - Until they are set, Send answers "Invite email not sent" and keeps the invite as "Email failed";
   press Resend once they are in place.
 - `ANJTV_INVITE_LOCKOUT_MINUTES` (default 15) is how long an address is locked out after 5 wrong codes.
+- Set `ANJTV_ADMIN_EMAIL=<your own address>` before deploying users (REQ-035): at start-up anjtv
+  registers it as a user (user #1 on a new database) and gives it every TV that has no user yet,
+  such as TVs paired before users existed. A pairing approved without picking a user goes to it too.
+- Everyone invited becomes a user. A TV signs in with the email and its code; someone registered can
+  type just their email and choose "Send me a new code" (3 codes an hour per email). The console's
+  Users page lists users; the Devices page shows each TV's user, 50 a page, with "Search by user".
 
 ## Self-built boxes: client certificates (optional mTLS)
 - A Linux box can be made to need a client certificate as well as its device token (REQ-024). Set in
