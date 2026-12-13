@@ -1,3 +1,8 @@
+# Change history
+# 2026-12-13T20:45:00.000Z SPEC-005 (REQ-034, REQ-033): previously redeemed a code on its own and
+#   checked `invite_email` on devices; SPEC-005's revision makes codes belong to users, so a
+#   redemption sends the email with the code and devices show `user_email`. Now sends both and
+#   checks `user_email`. Approved by: pending (SPEC-005 revision, PR in review).
 """[REQ-033][SPEC-005] Email invites: send, list, resend, cancel."""
 
 import pytest
@@ -26,8 +31,8 @@ def _invites(admin):
     return {i["invite_id"]: i for i in admin("GET", "/v1/invites").json()["invites"]}
 
 
-def _redeem(anon, code):
-    return anon("POST", "/v1/invite-redemptions", json={"invite_code": code})
+def _redeem(anon, address, code):
+    return anon("POST", "/v1/invite-redemptions", json={"email": address, "invite_code": code})
 
 
 @pytest.mark.req("REQ-033")
@@ -92,7 +97,7 @@ def test_req033_list_shows_status_and_redemption(admin, anon, cli):
     invite = _invite(admin, address)
     listed = _invites(admin)[invite["invite_id"]]
     assert listed["status"] == "pending" and listed["created_at"].endswith("Z") and listed["expires_at"].endswith("Z")
-    redeemed = _redeem(anon, latest_code(cli, address)).json()
+    redeemed = _redeem(anon, address, latest_code(cli, address)).json()
     listed = _invites(admin)[invite["invite_id"]]
     assert listed["status"] == "redeemed"
     assert listed["redeemed_at"].endswith("Z") and listed["redeemed_address"]
@@ -111,8 +116,8 @@ def test_req033_resend_replaces_code(admin, anon, cli):
     assert resend.json()["expires_at"] >= invite["expires_at"]
     new_code = latest_code(cli, address, count=2)
     assert new_code != old_code
-    assert _redeem(anon, old_code).status_code == 400
-    redeemed = _redeem(anon, new_code)
+    assert _redeem(anon, address, old_code).status_code == 400
+    redeemed = _redeem(anon, address, new_code)
     assert redeemed.status_code == 201
     admin("DELETE", f"/v1/devices/{redeemed.json()['device_id']}")
     wait_out_lockout()
@@ -126,7 +131,7 @@ def test_req033_cancel_keeps_record(admin, anon, cli):
     code = latest_code(cli, address)
     assert admin("DELETE", f"/v1/invites/{invite['invite_id']}").status_code == 204
     assert _invites(admin)[invite["invite_id"]]["status"] == "cancelled"
-    assert _redeem(anon, code).status_code == 400
+    assert _redeem(anon, address, code).status_code == 400
     wait_out_lockout()
 
 
@@ -135,7 +140,7 @@ def test_req033_redeemed_cannot_be_resent_or_cancelled(admin, anon, cli):
     """[REQ-033][SPEC-005] Resend and cancel of a redeemed invite are refused with 409."""
     address = unique_address()
     invite = _invite(admin, address)
-    redeemed = _redeem(anon, latest_code(cli, address)).json()
+    redeemed = _redeem(anon, address, latest_code(cli, address)).json()
     assert admin("POST", f"/v1/invites/{invite['invite_id']}/resends").status_code == 409
     assert admin("DELETE", f"/v1/invites/{invite['invite_id']}").status_code == 409
     admin("DELETE", f"/v1/devices/{redeemed['device_id']}")
