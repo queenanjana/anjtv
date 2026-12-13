@@ -2,8 +2,9 @@
 
 A rebuild runs `anjtv-build` for the live line-up in its own process, recorded in
 `anjtv_sync_runs` as kind `rebuild`; with `sync`, it runs `anjtv-sync` instead, which records
-itself and rebuilds too. Runs wait for any other sync or rebuild, then the backend reloads its
-stations so clients see the result.
+itself and rebuilds too. Mode `breaks` (REQ-032) runs `anjtv-build --refresh-breaks` instead: the
+schedule stays and only the filler in its breaks is re-pointed. Runs wait for any other sync or
+rebuild, then the backend reloads its stations so clients see the result.
 """
 
 from __future__ import annotations
@@ -13,20 +14,39 @@ import logging
 import subprocess
 import sys
 import threading
-from typing import Any
+from typing import Any, Literal
 
 from anjtv import db
 from anjtv.plex import refresh, sync, sync_runs
 
 BUILD_TIMEOUT_SECONDS = 3600
+Mode = Literal["full", "breaks"]
 
 log = logging.getLogger(__name__)
 
 
-def _rebuild(trigger: str) -> None:
+def _summary(stdout: str, mode: Mode) -> dict[str, Any]:
+    if mode == "breaks":  # anjtv-build --refresh-breaks prints its own summary
+        result: dict[str, Any] = json.loads(stdout or "{}")
+        return result
+    statuses = json.loads(stdout or "[]")
+    return {
+        "channels": [
+            {
+                k: s[k]
+                for k in ("channel_number", "name", "is_on_air", "off_air_reasons")
+            }
+            for s in statuses
+        ]
+    }
+
+
+def _rebuild(trigger: str, mode: Mode = "full") -> None:
     with db.connect() as connection:
         run_id = sync_runs.start(connection, trigger, kind="rebuild")
     command = [sys.executable, "-m", "anjtv.build", "--no-env-file", "--json"]
+    if mode == "breaks":
+        command.append("--refresh-breaks")
     try:
         result = subprocess.run(
             command,
@@ -37,18 +57,9 @@ def _rebuild(trigger: str) -> None:
         )
     except subprocess.TimeoutExpired:
         result = subprocess.CompletedProcess(command, 1, "", "timed out")
+    summary: dict[str, Any]
     if result.returncode == 0:
-        statuses = json.loads(result.stdout or "[]")
-        summary: dict[str, Any] = {
-            "channels": [
-                {
-                    k: s[k]
-                    for k in ("channel_number", "name", "is_on_air", "off_air_reasons")
-                }
-                for s in statuses
-            ]
-        }
-        status = "succeeded"
+        summary, status = _summary(result.stdout, mode), "succeeded"
     else:
         log.error(
             "console rebuild failed (exit %d): %s",
@@ -60,27 +71,28 @@ def _rebuild(trigger: str) -> None:
         sync_runs.finish(connection, run_id, status, summary)
 
 
-def run(with_sync: bool = False, trigger: str = "manual") -> None:
-    """One rebuild (or sync and rebuild), after any run in progress; then reload stations."""
+def run(with_sync: bool = False, trigger: str = "manual", mode: Mode = "full") -> None:
+    """One rebuild (or sync and rebuild, or breaks refresh), after any run in progress; then
+    reload stations."""
     if with_sync:
         refresh.run_sync(trigger)  # takes the sync lock itself and reloads stations
         return
     with sync.one_at_a_time():
-        _rebuild(trigger)
+        _rebuild(trigger, mode)
     refresh.reload_stations()
 
 
-def start(with_sync: bool = False) -> None:
+def start(with_sync: bool = False, mode: Mode = "full") -> None:
     """Run in the background (the API answers 202)."""
     thread = threading.Thread(
-        target=_safe_run, args=(with_sync,), daemon=True, name="anjtv-rebuild"
+        target=_safe_run, args=(with_sync, mode), daemon=True, name="anjtv-rebuild"
     )
     thread.start()
 
 
-def _safe_run(with_sync: bool) -> None:
+def _safe_run(with_sync: bool, mode: Mode = "full") -> None:
     try:
-        run(with_sync)
+        run(with_sync, mode=mode)
     except Exception:  # a failed background run must not take the server down
         log.exception("console rebuild could not run")
 
