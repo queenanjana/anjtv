@@ -7,7 +7,33 @@ import kotlinx.serialization.Serializable
 // response missing one fails to parse instead of reaching the UI half-filled.
 
 @Serializable
-data class InviteRedemptionRequest(@SerialName("invite_code") val inviteCode: String)
+data class InviteRedemptionRequest(
+    val email: String,
+    @SerialName("invite_code") val inviteCode: String,
+)
+
+/** Asks for a new code by email (REQ-036); the answer is the same whether or not it is registered. */
+@Serializable
+data class CodeRequest(val email: String)
+
+@Serializable
+data class CodeRequestAnswer(val detail: String? = null, val email: String? = null)
+
+/** The signed-in TV's user (REQ-037). */
+@Serializable
+data class Me(@SerialName("user_id") val userId: Int, val email: String)
+
+@Serializable
+data class MyDevice(
+    @SerialName("device_id") val deviceId: String,
+    @SerialName("device_name") val deviceName: String,
+    @SerialName("created_at") val createdAt: String,
+    @SerialName("last_seen_at") val lastSeenAt: String? = null,
+    @SerialName("is_this_device") val isThisDevice: Boolean = false,
+)
+
+@Serializable
+data class MyDevices(val devices: List<MyDevice>)
 
 /** A redeemed invite code (REQ-034): the new device and its token, given once. */
 @Serializable

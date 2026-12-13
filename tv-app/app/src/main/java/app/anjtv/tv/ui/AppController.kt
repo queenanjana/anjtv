@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import app.anjtv.tv.BuildConfig
 import app.anjtv.tv.DebugState
+import app.anjtv.tv.data.CodeRequest
 import app.anjtv.tv.data.InviteRedemptionRequest
 import app.anjtv.tv.data.SavedPairing
 import app.anjtv.tv.data.ServerClock
@@ -119,22 +120,41 @@ class AppController(
         pairingJob = scope.launch { pair(url) }
     }
 
-    /** An emailed invite code (REQ-016, REQ-034): signs the TV in without the admin approving it. */
-    fun submitInviteCode(typed: String) {
+    /** Email and emailed code (REQ-016, REQ-034): signs the TV in without the admin approving it. */
+    fun submitInviteCode(typedEmail: String, typedCode: String) {
         val url = pairingUrl ?: return
-        val code = normalizeInviteCode(typed)
+        val email = normalizeEmail(typedEmail) ?: return setupMessage(ENTER_EMAIL)
+        val code = normalizeInviteCode(typedCode)
+        if (code.isEmpty()) return setupMessage(ENTER_CODE)
         // The IME's Go action and the Enter key can both submit the same code: send it once.
-        if (code.isEmpty() || inviteJob?.isActive == true) return
+        if (inviteJob?.isActive == true) return
         inviteJob = scope.launch {
-            val result = runCatching { anjtvApi(url, httpClient { null }).redeemInvite(InviteRedemptionRequest(code)) }
+            val request = InviteRedemptionRequest(email, code)
+            val result = runCatching { anjtvApi(url, httpClient { null }).redeemInvite(request) }
             val redeemed = result.getOrElse { error ->
-                (screen as? Screen.Setup)?.let { show(it.copy(message = inviteRefusalMessage(error, url))) }
+                setupMessage(inviteRefusalMessage(error, url))
                 return@launch
             }
             pairingJob?.cancel()
             settings.savePairing(url, redeemed.deviceId, redeemed.deviceToken)
             connect(SavedPairing(url, redeemed.deviceId, redeemed.deviceToken))
         }
+    }
+
+    /** "Send me a new code" with just an email (REQ-016, REQ-036). */
+    fun requestNewCode(typedEmail: String) {
+        val url = pairingUrl ?: return
+        val email = normalizeEmail(typedEmail) ?: return setupMessage(ENTER_EMAIL)
+        if (inviteJob?.isActive == true) return
+        inviteJob = scope.launch {
+            val error = runCatching { anjtvApi(url, httpClient { null }).requestCode(CodeRequest(email)) }.exceptionOrNull()
+            setupMessage(codeRequestMessage(error, url))
+        }
+    }
+
+    /** A message on Setup, only while Setup still shows (a sign-in may have moved on). */
+    private fun setupMessage(text: String) {
+        (screen as? Screen.Setup)?.let { show(it.copy(message = text)) }
     }
 
     private suspend fun pair(url: String) {

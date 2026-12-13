@@ -9,7 +9,8 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-// REQ-016 (pairing, backend address, 401 handling), REQ-014 (now-playing model), REQ-034 (invite codes).
+// REQ-016 (pairing, backend address, 401 handling), REQ-014 (now-playing model), REQ-034 (invite codes),
+// REQ-036 (code requests), REQ-037 (account).
 class ApiClientTest {
     private val server = MockWebServer().apply { start() }
     private var token: String? = "tv-token"
@@ -38,15 +39,42 @@ class ApiClientTest {
     }
 
     @Test
-    fun inviteRedemptionPostsTheCodeWithoutAToken() = runBlocking {
+    fun inviteRedemptionPostsTheEmailAndCodeWithoutAToken() = runBlocking {
         token = null
         server.enqueue(MockResponse().setResponseCode(201).setBody("""{"device_id":"d1","device_token":"t1"}"""))
-        val result = api.redeemInvite(InviteRedemptionRequest("ABC234"))
+        val result = api.redeemInvite(InviteRedemptionRequest("a@example.com", "ABC234"))
         val request = server.takeRequest()
         assertEquals("/v1/invite-redemptions", request.path)
-        assertEquals("""{"invite_code":"ABC234"}""", request.body.readUtf8())
+        assertEquals("""{"email":"a@example.com","invite_code":"ABC234"}""", request.body.readUtf8())
         assertNull(request.getHeader("Authorization"))
         assertEquals("t1", result.deviceToken)
+    }
+
+    @Test
+    fun codeRequestPostsTheEmailWithoutAToken() = runBlocking {
+        token = null
+        server.enqueue(MockResponse().setResponseCode(202).setBody("""{"detail":"If that email is registered, a code is on its way"}"""))
+        api.requestCode(CodeRequest("a@example.com"))
+        val request = server.takeRequest()
+        assertEquals("/v1/code-requests", request.path)
+        assertEquals("""{"email":"a@example.com"}""", request.body.readUtf8())
+        assertNull(request.getHeader("Authorization"))
+    }
+
+    @Test
+    fun accountCallsCarryTheTokenAndParse() = runBlocking {
+        server.enqueue(MockResponse().setBody("""{"user_id":2,"email":"a@example.com"}"""))
+        server.enqueue(MockResponse().setBody(
+            """{"devices":[{"device_id":"d1","device_name":"Den","created_at":"x","last_seen_at":null,"is_this_device":true}]}"""))
+        server.enqueue(MockResponse().setResponseCode(204))
+        assertEquals("a@example.com", api.me().email)
+        assertTrue(api.myDevices().devices.single().isThisDevice)
+        assertTrue(api.unpair("d1").isSuccessful)
+        assertEquals("Bearer tv-token", server.takeRequest().getHeader("Authorization"))
+        assertEquals("/v1/me/devices", server.takeRequest().path)
+        val delete = server.takeRequest()
+        assertEquals("DELETE", delete.method)
+        assertEquals("/v1/me/devices/d1", delete.path)
     }
 
     @Test

@@ -3,13 +3,14 @@ package app.anjtv.tv.ui
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import retrofit2.HttpException
 import retrofit2.Response
 import java.io.IOException
 
-// REQ-016 (Setup: default server address, invite codes), REQ-034 (code typing).
+// REQ-016 (Setup: default server address, email and code, new codes), REQ-034 (code typing), REQ-036.
 class SetupInputTest {
     @Test
     fun setupFillsInTheBuildDefaultUntilAnAddressWasUsed() {
@@ -24,9 +25,26 @@ class SetupInputTest {
     }
 
     @Test
-    fun refusedCodeSaysTryAgain() {
+    fun refusedEmailAndCodeGetTheOneNeutralMessage() {
         val message = inviteRefusalMessage(httpError(400), "http://tv/")
-        assertTrue(message, message.startsWith("That code didn't work"))
+        assertEquals("That email and code don't match an invitation. Check them, or send yourself a new code.", message)
+    }
+
+    @Test
+    fun emailsAreTrimmedAndCheckedLoosely() {
+        assertEquals("friend@example.com", normalizeEmail(" friend@example.com "))
+        assertNull(normalizeEmail("friend"))
+        assertNull(normalizeEmail("a@b"))
+        assertNull(normalizeEmail("two@@example.com"))
+        assertNull(normalizeEmail("sp ace@example.com"))
+    }
+
+    @Test
+    fun newCodeRequestsSayTheSameOrHowLongToWait() {
+        assertEquals("If that email is registered, a code is on its way", codeRequestMessage(null, "http://tv/"))
+        assertEquals("Too many requests. Wait 60 minutes, then try again.",
+            codeRequestMessage(httpError(429, "Retry-After" to "3600"), "http://tv/"))
+        assertTrue(codeRequestMessage(IOException("x"), "http://tv/").startsWith("Can't reach"))
     }
 
     @Test
