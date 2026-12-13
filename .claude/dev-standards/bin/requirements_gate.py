@@ -574,7 +574,35 @@ def settings_problems(text: str, where: str) -> list[str]:
     value = data.get("lint_exclude")
     if value is not None and not dev_standards_config.lint_exclude_ok(value):
         problems.append(f"{where}: lint_exclude must be a list of paths or glob patterns (got {value!r})")
+    value = data.get("manual_tests")
+    if value is not None and not dev_standards_config.manual_tests_ok(value):
+        problems.append(f"{where}: manual_tests must be a list of {', '.join(dev_standards_config.SUITES)} "
+                        f"(got {value!r})")
     return problems
+
+
+def hook_warnings(root: Path) -> list[str]:
+    """REQ-060: in a `local` clone, the dev-standards pre-push hook should match `manual_tests`.
+    Each clone has its own hook and a pull doesn't update it, so a changed setting leaves it stale."""
+    data = dev_standards_config.parse(
+        (root / dev_standards_config.FILE).read_text("utf-8") if (root / dev_standards_config.FILE).is_file() else "")
+    if data.get("workflow") != "local" or not dev_standards_config.manual_tests_ok(data.get("manual_tests") or []):
+        return []
+    hooks = git(root, "rev-parse", "--git-path", "hooks")
+    hook = (root / hooks / "pre-push") if hooks else root / ".git" / "hooks" / "pre-push"
+    fix = "re-run the dev-standards installer (sync.py install claude-project --project <repo>)"
+    if not hook.is_file():
+        return [f"no pre-push hook in this clone; {fix}"]
+    text = hook.read_text("utf-8", errors="replace")
+    if "Installed by dev-standards" not in text:
+        return []
+    manual_unit = "unit" in (data.get("manual_tests") or [])
+    runs_unit = "scripts/test/unit.sh" in text
+    if manual_unit and runs_unit:
+        return [f"the pre-push hook runs unit tests, but manual_tests lists unit; {fix}"]
+    if not manual_unit and not runs_unit:
+        return [f"the pre-push hook skips unit tests, but manual_tests doesn't list unit; {fix}"]
+    return []
 
 
 def auto_merge_on(text: str | None) -> bool:
@@ -698,7 +726,13 @@ def main(argv: list[str] | None = None) -> int:
     problems = gitignore_guard.problems(root, required)
     if added or problems or retired:
         messages["gitignore"] = gitignore_message(problems, added, retired)
+    warnings = [] if ci else hook_warnings(root)
+    warning = "dev-standards warning (not blocking):\n" + bullet_list(warnings) if warnings else ""
     if not messages:
+        if warning and manual:
+            print(warning, file=sys.stderr)
+        elif warning:  # a Stop hook that exits 0 shows stdout JSON's systemMessage to the user
+            print(json.dumps({"systemMessage": warning}))
         return 0
 
     if manual:
@@ -706,8 +740,10 @@ def main(argv: list[str] | None = None) -> int:
     else:
         kinds = allowed_kinds(root, fingerprint(root, base, files), list(messages))
     if not kinds:
+        if warning and not manual:
+            print(json.dumps({"systemMessage": warning}))
         return 0
-    print("\n\n".join(messages[k] for k in kinds), file=sys.stderr)
+    print("\n\n".join([messages[k] for k in kinds] + ([warning] if warning else [])), file=sys.stderr)
     return 2
 
 

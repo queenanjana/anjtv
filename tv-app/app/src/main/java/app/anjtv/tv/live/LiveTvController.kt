@@ -51,6 +51,7 @@ class LiveTvController(
     private var debugJob: Job? = null
     private var watchJob: Job? = null
     private var preferred: Int? = null
+    private val cursor = TuneCursor()
 
     /** The Guide (REQ-019), drawn over live TV while open. */
     val guide = GuideController(api, scope, clock, onUnauthorized)
@@ -84,7 +85,7 @@ class LiveTvController(
             val list = call { api.channels().channels } ?: return@launch
             channels = list
             val target = list.firstOrNull { it.number == preferred } ?: list.firstOrNull() ?: return@launch
-            tuneNow(target)
+            launchTune(target)
         }
         debugJob = debugJob ?: scope.launch { reportDebugState() }
         watchJob = watchJob ?: scope.launch { watchBackend() }
@@ -103,21 +104,26 @@ class LiveTvController(
                 delay(RETRY_MS)
                 val list = call { api.channels().channels } ?: continue
                 channels = list
-                val target = list.firstOrNull { it.number == (channel?.number ?: preferred) } ?: list.firstOrNull()
-                if (target != null) tuneNow(target)
+                val target = list.firstOrNull { it.number == (cursor.requested ?: preferred) } ?: list.firstOrNull()
+                if (target != null) launchTune(target)
             }
         }
     }
 
     fun tune(number: Int) {
-        val target = channels.firstOrNull { it.number == number } ?: return
-        tuneJob?.cancel()
-        tuneJob = scope.launch { tuneNow(target) }
+        channels.firstOrNull { it.number == number }?.let(::launchTune)
     }
 
-    /** CH+/CH− and D-pad up/down (REQ-018). */
+    /** Only the latest tune runs: an older one is cancelled, and its late replies are dropped. */
+    private fun launchTune(target: Channel) {
+        val generation = cursor.request(target.number)
+        tuneJob?.cancel()
+        tuneJob = scope.launch { tuneNow(target, generation) }
+    }
+
+    /** CH+/CH− and D-pad up/down (REQ-018), stepping from the last channel asked for. */
     fun step(delta: Int) {
-        ChannelKeys.step(channels, channel?.number, delta)?.let(::tune)
+        cursor.step(channels, channel?.number, delta)?.let(::tune)
     }
 
     /** A digit key: tune the typed number after a 2-second pause (REQ-018). */
@@ -131,11 +137,12 @@ class LiveTvController(
         }
     }
 
-    private suspend fun tuneNow(target: Channel) {
+    private suspend fun tuneNow(target: Channel, generation: Long) {
         channel = target
         DebugState["channel"] = target.number.toString()
         onTuned(target.number) // remembered, so the app reopens on this channel (REQ-017)
         val nowPlaying = call { api.nowPlaying(target.number) } ?: return
+        if (!cursor.isCurrent(generation)) return
         failed = false
         DebugState["screen"] = "LiveTv"
         program = nowPlaying.program
@@ -161,7 +168,10 @@ class LiveTvController(
 
     private suspend fun topUp() {
         val number = channel?.number ?: return
+        val generation = cursor.generation
         val nowPlaying = call { api.nowPlaying(number) } ?: return
+        // A channel change while this was loading: these clips belong to the old channel.
+        if (!cursor.isCurrent(generation)) return
         player.append(LivePlaylist.newClips(player.queuedKeys, LivePlaylist.clips(nowPlaying, backendUrl, clock.now())))
     }
 
@@ -173,7 +183,9 @@ class LiveTvController(
 
     private suspend fun refreshProgram() {
         val number = channel?.number ?: return
-        program = call { api.nowPlaying(number) }?.program ?: program
+        val generation = cursor.generation
+        val fresh = call { api.nowPlaying(number) }?.program ?: return
+        if (cursor.isCurrent(generation)) program = fresh
     }
 
     private fun fail() {
@@ -186,10 +198,8 @@ class LiveTvController(
     }
 
     /** Runs an API call; a 401 sends the app to Setup, other failures mark the channel failed. */
-    private suspend fun <T> call(block: suspend () -> T): T? = runCatching { block() }.getOrElse { error ->
-        if (error.isUnauthorized()) onUnauthorized() else fail()
-        null
-    }
+    private suspend fun <T> call(block: suspend () -> T): T? =
+        apiCall({ error -> if (error.isUnauthorized()) onUnauthorized() else fail() }, block)
 
     private suspend fun reportDebugState() {
         while (scope.isActive) {
