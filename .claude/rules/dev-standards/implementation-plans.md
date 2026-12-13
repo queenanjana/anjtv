@@ -50,7 +50,7 @@ IMPORTANT: Once a spec is approved, the next step is always an implementation pl
 - **Task comment:** after pushing a task, post one comment on the phase PR:
   - the task ID and a few lines on what changed;
   - the tests added or updated, or `No behaviour change: <reason>` when there are none;
-  - the tests and lint run, with their results (and report file names, if the run wrote any);
+  - the tests and lint run, with their results (and report file names, if the run wrote any); each manual suite (`manual_tests`) the task's tests belong to as `not run (manual)`;
   - anything the user should look at.
   The user can review as work lands with GitHub's per-commit view and "Changes since your last review". The draft PR and its comments don't replace the review of the phase PR.
 - **Self-review (optional):** when `.dev-standards.yml` sets `task_self_review: true`, review your own diff for the task before its last commit, fix what you find, and add a line on it to the task comment. With the key unset or `false`, no self-review.
@@ -60,7 +60,7 @@ IMPORTANT: Once a spec is approved, the next step is always an implementation pl
 ## Phase-End Checks
 Before marking a phase PR ready:
 1. Run `scripts/test/phase-check.sh --phase <PHASE-ID>`: dependency audit (Python `pip-audit`, JS/TS `npm audit`), each stack's lockfile committed and matching its manifest, and a `CHANGELOG.md` entry naming the phase. Audit findings fail unless listed in `audit_ignore` in `.dev-standards.yml`, each with an ID and a reason; only the user sets it.
-2. From the phase-end acceptance report, confirm that every Given/When/Then criterion of every use case in the phase maps to a passing test, and list any gap.
+2. From the phase-end acceptance report, confirm that every Given/When/Then criterion of every use case in the phase maps to a passing test, and list any gap. When `acceptance` is a manual suite, confirm instead that each criterion maps to a test by name and mark it `not run (manual)`.
 - Any failure or gap keeps the PR a draft until fixed. Under `auto_merge` it counts as a failed attempt.
 - Mutation testing and complexity limits are not required.
 

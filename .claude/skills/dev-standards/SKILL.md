@@ -47,6 +47,12 @@ In a cloud session (no persistent home folder), use **claude-project**. If uncle
 2. Run it without `--dry-run`.
 3. Tell the user which files to commit: `.dev-standards.yml`, the rules under `.claude/` or `.cursor/`, `.github/workflows/dev-standards-gate.yml`, `.gitignore` and any new `scripts/test/` files. The pre-push hook (`local` only) lives in `.git/hooks/` and isn't committed: each clone gets it from an install or switch.
 
+## Make test suites manual or automatic
+"make unit tests manual", "run integration tests automatically again", "turn off automatic tests":
+- Change only the `manual_tests` line or list in `.dev-standards.yml` (`unit`, `integration`, `acceptance`; drop the key when none are manual).
+- Re-run the installer for the repository (dry run first, show the summary), so the `local` pre-push hook matches.
+- Tell the user which files to commit, and that other clones need the installer re-run for their own hook.
+
 ## Turn auto_merge on or off
 "turn on auto_merge" / "turn off auto_merge":
 - Read `.dev-standards.yml`. If the workflow isn't `local`, refuse: `auto_merge` needs `workflow: local` (offer "switch dev-standards to local").
