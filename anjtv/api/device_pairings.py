@@ -12,7 +12,7 @@ from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel, StringConstraints
 
 from anjtv import db
-from anjtv.access import pairings
+from anjtv.access import pairings, users
 from anjtv.api.auth import require_admin_key
 from anjtv.api.problems import ProblemError
 
@@ -63,6 +63,9 @@ class Approval(BaseModel):
     device_name: Annotated[
         str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)
     ]
+    user_id: int | None = (
+        None  # REQ-021: who the TV belongs to; the admin user by default
+    )
 
 
 LOOPBACK = {"127.0.0.1", "::1"}
@@ -149,7 +152,21 @@ def get_pairing(pairing_id: str, response: Response) -> dict[str, Any]:
 def approve_pairing(pairing_id: str, approval: Approval) -> dict[str, Any]:
     try:
         with db.transaction() as connection:
-            device_id = pairings.approve(connection, pairing_id, approval.device_name)
+            user = (
+                users.get(connection, approval.user_id)
+                if approval.user_id is not None
+                else users.admin_user(connection)
+            )
+            if approval.user_id is not None and user is None:
+                raise ProblemError(404, "Unknown user", "no user with that id")
+            user_id = user["user_id"] if user is not None else None
+            device_id = pairings.approve(
+                connection, pairing_id, approval.device_name, user_id=user_id
+            )
     except pairings.PairingError as exc:
         _raise(exc)
-    return {"device_id": device_id, "device_name": approval.device_name}
+    return {
+        "device_id": device_id,
+        "device_name": approval.device_name,
+        "user_id": user_id,
+    }
