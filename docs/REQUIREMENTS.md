@@ -334,7 +334,7 @@ See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
   - WHEN breaks are refreshed THE SYSTEM SHALL leave every program, its start and end time, and every break's start and end time unchanged.
   - WHEN a refresh runs THE SYSTEM SHALL record it in the sync/rebuild history (kind `rebuild`, `mode` `breaks`) and finish in under a minute for the current line-up.
 - Specs: [SPEC-004](specs/SPEC-004-refresh-breaks.md)
-- Tests: `tests/acceptance/commercials/test_refresh_breaks.py` (acceptance, pending)
+- Tests: `tests/acceptance/commercials/test_refresh_breaks.py` (acceptance), `tests/unit/test_break_refresh.py`, `tests/unit/test_placeholder_clip.py`, `tests/unit/test_admin_channels.py`, `tests/unit/test_admin_console.py`, `tests/unit/test_build.py` (unit)
 - Interfaces: `POST /v1/admin/rebuilds` · `screen:AdminSync` · `GET /v1/sync-runs/latest` · `table:anjtv_sync_runs` · `GET /v1/guide` · `GET /v1/channels/{channel_number}/now-playing` · `GET /v1/media/{media_id}` · `file:runtime/commercial_placeholder.mp4`
 
 ## Changelog
