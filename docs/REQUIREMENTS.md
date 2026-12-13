@@ -1,6 +1,6 @@
 # Requirements: anjtv
 
-- Last updated: 2026-12-07T18:30:00.000Z
+- Last updated: 2026-12-13T12:47:28.000Z
 
 What the application does now. Every functionality or behaviour change updates this file in the same change.
 See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
@@ -314,8 +314,21 @@ See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
 - Tests: `tests/acceptance/admin_console/test_admin_console.py` (acceptance), `tests/unit/test_admin_console.py`, `tests/unit/test_admin_channels.py`, `tests/unit/test_media_items_api.py`, `tests/unit/test_admin_commercials_sync.py` (unit)
 - Interfaces: `screen:AdminConsole` · `screen:AdminChannels` · `screen:AdminContent` · `screen:DevicesAdmin` · `GET /v1/admin/channels` · `POST /v1/admin/channels` · `PATCH /v1/admin/channels/{channel_number}` · `DELETE /v1/admin/channels/{channel_number}` · `GET /v1/admin/media-items` · `POST /v1/admin/category-assignments` · `GET /v1/admin/commercial-types` · `POST /v1/admin/rebuilds` · `GET /v1/sync-runs` · `GET /v1/sync-runs/latest` · `table:anjtv_sync_runs` · `screen:AdminCategories` · `screen:AdminCommercials` · `screen:AdminSync` · `GET /v1/devices` · `DELETE /v1/devices/{device_id}`
 
+## Playback
+
+### REQ-030: Sound for every audio codec in the catalogue
+- Status: Proposed
+- Acceptance criteria:
+  - WHEN a channel plays a segment whose file has an AC3, E-AC3, DTS, AAC or MP3 audio track THE SYSTEM SHALL play that audio, on boxes with or without a Dolby/DTS decoder of their own.
+  - WHEN the box has its own decoder or audio passthrough for the track THE SYSTEM SHALL use it in preference to the software decoder.
+  - WHEN a segment's audio track can't be decoded at all THE SYSTEM SHALL keep playing the video and record the unsupported audio format in the app's debug state, instead of failing silently.
+- Specs: [SPEC-002](specs/SPEC-002-dolby-audio-fallback.md)
+- Tests: `tests/acceptance/tv_app/test_audio.py` (acceptance, pending)
+- Interfaces: `screen:LiveTv` · `GET /v1/media/{media_id}`
+
 ## Changelog
 <!-- Newest first. ISO 8601 UTC. One line per change: what changed and why. -->
+- 2026-12-13T12:47:28.000Z: REQ-030 proposed (SPEC-002): sound on boxes without a Dolby decoder, through an FFmpeg audio decoder used only when the box has none.
 - 2026-12-08T09:00:00.000Z: No requirement change. `scripts/test/acceptance.sh` now loads the acceptance settings and seeds staging through the shared `scripts/dev/acceptance-setup.sh`, like `scripts/dev/acceptance.sh`: tooling only.
 - 2026-12-08T08:06:00.000Z: No requirement change. Lint cleanup of anjtv's own code (formatting, ruff fixes, type annotations) and `lint_exclude` for upstream FieldStation42 code.
 - 2026-12-08T08:05:00.000Z: No requirement change. dev-standards `local` workflow installed (`.dev-standards.yml`, `scripts/test/`, `staging-up.sh`, `docs/dev-environment.md`) and lint configuration in `pyproject.toml`: tooling only.
