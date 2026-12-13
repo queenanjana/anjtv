@@ -130,3 +130,21 @@ def test_catalogue_entries_found_through_a_symlinked_catalog(tmp_path):
     assert library.path_for(
         media_id(str(release / "catalog" / "ch002" / "content" / "show.mp4")), now=0
     )
+
+
+@pytest.mark.req("REQ-011")
+@pytest.mark.req("REQ-015")
+def test_replaced_static_filler_link_still_served(tmp_path, monkeypatch):
+    # Breaks scheduled before the placeholder card name the old filler link, which
+    # anjtv-build has since replaced: they must keep playing, not show No Signal.
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "runtime").mkdir()
+    (tmp_path / "runtime" / "static.mp4").write_bytes(b"static")
+    filler = tmp_path / "catalog" / "ch002" / "filler"
+    filler.mkdir(parents=True)
+    old = filler / "static.mp4"  # gone: ensure_filler now links the placeholder instead
+    library = media_library.MediaLibrary(tmp_path / "catalog", ())
+    assert library.path_for(media_id(str(old)), now=0) == str(
+        tmp_path / "runtime" / "static.mp4"
+    )
+    assert library.path_for(media_id(str(filler / "other.mp4")), now=10) is None
