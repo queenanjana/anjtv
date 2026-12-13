@@ -5,6 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import app.anjtv.tv.DebugState
+import app.anjtv.tv.account.AccountController
 import app.anjtv.tv.data.AnjtvApi
 import app.anjtv.tv.data.Channel
 import app.anjtv.tv.data.Program
@@ -56,17 +57,31 @@ class LiveTvController(
     /** The Guide (REQ-019), drawn over live TV while open. */
     val guide = GuideController(api, scope, clock, onUnauthorized)
 
+    /** "My anjtv" (REQ-037), opened from the top of the Guide. */
+    val account = AccountController(api, scope, onUnauthorized)
+
     fun now() = clock.now()
 
     fun openGuide() = guide.open(channel?.number)
+
+    /** Back from "My anjtv": the Guide again. */
+    fun closeAccount() {
+        account.close()
+        openGuide()
+    }
 
     fun closeGuide() {
         guide.close()
         DebugState["screen"] = if (failed) "NoSignal" else "LiveTv"
     }
 
-    /** OK in the Guide (REQ-019): tune a program on now; a future one shows its details. */
+    /** OK in the Guide (REQ-019): tune a program on now; a future one shows its details; "My anjtv" opens. */
     fun selectInGuide() {
+        if (guide.accountFocused) {
+            guide.close()
+            account.open()
+            return
+        }
         val number = guide.select() ?: return
         closeGuide()
         tune(number)
@@ -215,6 +230,7 @@ class LiveTvController(
         bannerJob?.cancel()
         watchJob?.cancel()
         debugJob?.cancel()
+        account.close()
         player.release()
     }
 
