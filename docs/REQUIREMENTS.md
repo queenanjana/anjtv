@@ -52,7 +52,7 @@ See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
   - WHEN Plex calls the webhook THE SYSTEM SHALL accept the separate webhook secret (`ANJTV_WEBHOOK_SECRET`) in the URL query instead (Plex can't send custom headers).
   - WHEN storing device tokens THE SYSTEM SHALL keep only a hash of each token.
 - Specs: [SPEC-001](specs/SPEC-001-plex-channels-guide-google-tv.md) · [SPEC-005](specs/SPEC-005-email-invites.md)
-- Tests: `tests/acceptance/api/test_auth.py` (acceptance, pending), `tests/acceptance/access/test_invites.py::test_req033_admin_key_required` (acceptance, pending)
+- Tests: `tests/acceptance/api/test_auth.py` (acceptance, pending), `tests/acceptance/access/test_invites.py::test_req033_admin_key_required` (acceptance), `tests/unit/test_invites_api.py` (unit)
 - Interfaces: `GET /v1/channels` · `GET /v1/guide` · `GET /v1/channels/{channel_number}/now-playing` · `GET /v1/media/{media_id}` · `POST /v1/plex/webhooks` · `GET /v1/devices` · `GET /v1/sync-runs/latest` · `table:anjtv_devices` · `GET /v1/invites` · `POST /v1/invites` · `POST /v1/invite-redemptions`
 
 ## Plex sync
@@ -269,7 +269,7 @@ See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
   - WHEN the admin resends an invite that isn't redeemed (`POST /v1/invites/{invite_id}/resends`) THE SYSTEM SHALL email a new code with a new 24-hour expiry and the old code SHALL stop working; WHEN the admin cancels one (`DELETE /v1/invites/{invite_id}`) THE SYSTEM SHALL stop its code working and keep the record as `cancelled`; WHEN the invite is already redeemed THE SYSTEM SHALL refuse both with 409.
   - WHEN storing invite codes THE SYSTEM SHALL keep only a hash of each code.
 - Specs: [SPEC-005](specs/SPEC-005-email-invites.md)
-- Tests: `tests/acceptance/access/test_invites.py` (acceptance, pending)
+- Tests: `tests/acceptance/access/test_invites.py` (acceptance), `tests/unit/test_invites.py`, `tests/unit/test_invites_api.py`, `tests/unit/test_mailer.py` (unit)
 - Interfaces: `POST /v1/invites` · `GET /v1/invites` · `POST /v1/invites/{invite_id}/resends` · `DELETE /v1/invites/{invite_id}` · `screen:AdminInvites` · `table:anjtv_invites` · `file:/etc/anjtv/anjtv.env` · `file:.env.example`
 
 ### REQ-034: Invite redemption
@@ -280,7 +280,7 @@ See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
   - WHEN one source address has made 5 failed redemptions within 15 minutes THE SYSTEM SHALL refuse its redemptions with 429 and `Retry-After` until 15 minutes after its last failure; WHEN 30 redemptions from all addresses have failed within 15 minutes THE SYSTEM SHALL refuse every redemption with 429 for 15 minutes.
   - WHEN the admin lists devices (`GET /v1/devices`) THE SYSTEM SHALL include `invite_email` for a device created from an invite; WHEN that device is revoked (REQ-022) its token SHALL stop working and its invite SHALL stay `redeemed`.
 - Specs: [SPEC-005](specs/SPEC-005-email-invites.md)
-- Tests: `tests/acceptance/access/test_invite_redemption.py` (acceptance, pending)
+- Tests: `tests/acceptance/access/test_invite_redemption.py` (acceptance), `tests/unit/test_invites.py`, `tests/unit/test_invites_api.py` (unit)
 - Interfaces: `POST /v1/invite-redemptions` · `GET /v1/devices` · `DELETE /v1/devices/{device_id}` · `table:anjtv_invites` · `table:anjtv_devices` · `screen:DevicesAdmin`
 
 ## Storage and media locations

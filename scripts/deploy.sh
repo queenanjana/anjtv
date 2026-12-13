@@ -70,6 +70,7 @@ if [[ -n $current && $current != "$release" ]]; then echo "$current" > /opt/anjt
 ln -sfn "$release" /opt/anjtv/current
 if [[ $target == local ]]; then
   bash "$release/scripts/dev/fake-plex.sh" "$release"
+  bash "$release/scripts/dev/fake-smtp.sh" "$release"
   bash "$release/scripts/dev/local-mtls.sh"
 fi
 if [[ $build == 1 ]]; then

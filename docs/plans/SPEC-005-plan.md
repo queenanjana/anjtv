@@ -118,13 +118,13 @@ Two phases. PHASE-01 is the backend and console: the admin can send, list, resen
 ## Status
 | Phase | Use case | Task | Phase PR | State |
 |---|---|---|---|---|
-| PHASE-01 | UC-001 | T01 | | Not started |
-| PHASE-01 | UC-001 | T02 | | Not started |
-| PHASE-01 | UC-001 | T03 | | Not started |
-| PHASE-01 | UC-002 | T01 | | Not started |
-| PHASE-01 | UC-002 | T02 | | Not started |
-| PHASE-01 | UC-003 | T01 | | Not started |
-| PHASE-01 | UC-003 | T02 | | Not started |
+| PHASE-01 | UC-001 | T01 | #106 | Done |
+| PHASE-01 | UC-001 | T02 | #106 | Done |
+| PHASE-01 | UC-001 | T03 | #106 | Done |
+| PHASE-01 | UC-002 | T01 | #106 | Done |
+| PHASE-01 | UC-002 | T02 | #106 | Done |
+| PHASE-01 | UC-003 | T01 | #106 | Done |
+| PHASE-01 | UC-003 | T02 | #106 | Done |
 | PHASE-02 | UC-004 | T01 | | Blocked |
 | PHASE-02 | UC-004 | T02 | | Blocked |
 | PHASE-02 | UC-004 | T03 | | Blocked |
@@ -137,3 +137,4 @@ Two phases. PHASE-01 is the backend and console: the admin can send, list, resen
 ## Change Log
 | Date | Change | Reason | PR | Approved by | Use cases affected |
 |---|---|---|---|---|---|
+| 2026-12-13T15:05:00.000Z | UC-002-T01 (resend, cancel) and UC-003-T01 (redeem, lockout) landed in UC-001-T03's commit | they share the invite service module and its unit tests; no criteria changed | #106 | not needed (no scope change; noted for the record) | none |

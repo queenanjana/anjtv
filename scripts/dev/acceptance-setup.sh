@@ -46,6 +46,7 @@ if ! "${cli[@]}" grep -q '^number = 94$' "$lineup"; then
   "${cli[@]}" anjtv-build
 fi
 export ACCEPTANCE_MTLS_URL=${ACCEPTANCE_MTLS_URL:-https://127.0.0.1:4443}   # scripts/dev/local-mtls.sh
+export ACCEPTANCE_MAILBOX_DIR=${ACCEPTANCE_MAILBOX_DIR:-/var/lib/anjtv-fake-smtp/mail}  # scripts/dev/fake-smtp.sh
 export ACCEPTANCE_PLEX_UNMOUNTED_TITLE=${ACCEPTANCE_PLEX_UNMOUNTED_TITLE:-Acceptance Unmounted Pilot}
 
 if [[ -z ${ACCEPTANCE_DEVICE_TOKEN:-} ]]; then

@@ -11,7 +11,7 @@ from tests.acceptance.access.mailbox import (
     wait_out_lockout,
 )
 
-pytestmark = [pytest.mark.spec("SPEC-005"), pytest.mark.pending]
+pytestmark = [pytest.mark.spec("SPEC-005")]
 
 CODE_ALPHABET = set("ABCDEFGHJKLMNPQRSTUVWXYZ23456789")
 

@@ -1,4 +1,4 @@
-"""Paired devices: list, revoke and last-seen tracking (REQ-022)."""
+"""Paired devices: list, revoke and last-seen tracking (REQ-022); invite email (REQ-034)."""
 
 from __future__ import annotations
 
@@ -14,8 +14,9 @@ LAST_SEEN_EVERY = timedelta(minutes=1)
 def list_active(connection: sqlite3.Connection) -> list[sqlite3.Row]:
     """Paired devices that collected their token; an approval the TV hasn't collected yet isn't one."""
     return connection.execute(
-        "SELECT * FROM anjtv_devices WHERE revoked_at IS NULL AND token_hash NOT LIKE ? "
-        "ORDER BY created_at",
+        "SELECT d.*, i.email AS invite_email FROM anjtv_devices d "
+        "LEFT JOIN anjtv_invites i ON i.invite_id = d.invite_id "
+        "WHERE d.revoked_at IS NULL AND d.token_hash NOT LIKE ? ORDER BY d.created_at",
         (UNCLAIMED + "%",),
     ).fetchall()
 

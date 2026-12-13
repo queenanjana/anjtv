@@ -37,7 +37,7 @@ function timeText(stamp) {
   return stamp ? new Date(stamp).toLocaleString() : "never";
 }
 
-// Devices (REQ-021, REQ-022): approve TVs waiting to pair, and revoke paired ones.
+// Devices (REQ-021, REQ-022): approve TVs waiting to pair, and revoke paired ones; invite email (REQ-034).
 pages.devices = async (root) => {
   root.append(el("h1", {}, "Devices"));
   const pendingSection = el("section", { "aria-labelledby": "pending-heading" },
@@ -77,7 +77,8 @@ pages.devices = async (root) => {
   if (!devices.length) devicesSection.append(el("p", { class: "muted" }, "No paired TVs yet."));
   else {
     const rows = devices.map((device) => el("tr", {},
-      el("td", {}, device.device_name),
+      el("td", {}, device.device_name,
+        device.invite_email ? el("span", { class: "muted", style: "display:block" }, `Invite: ${device.invite_email}`) : ""),
       el("td", {}, timeText(device.last_seen_at), el("br"), el("span", { class: "muted" }, device.last_seen_address || "")),
       el("td", {}, el("button", { class: "pure-button", "aria-label": `Revoke ${device.device_name}`, onclick: async () => {
         if (!confirm(`Revoke ${device.device_name}? It will need to pair again.`)) return;
