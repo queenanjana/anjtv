@@ -88,3 +88,8 @@ disable_error_code = ["assignment"]
 [[tool.mypy.overrides]]
 module = ["tests.acceptance.admin_console.test_admin_console"]
 disable_error_code = ["arg-type"]
+
+[dependency-groups]
+dev = [
+    "pip-audit>=2.10.1",
+]
