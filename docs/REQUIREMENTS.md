@@ -316,7 +316,7 @@ See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
 
 ## Changelog
 <!-- Newest first. ISO 8601 UTC. One line per change: what changed and why. -->
-- 2026-12-13T12:10:00.000Z: No requirement change. Production deploys (`scripts/deploy.sh prod`) skip the channel rebuild and Plex sync unless `--build` is given, and run no tests (Anjana: fast deploys, only unit tests by default); test logs are written while tests run; the TV app test driver waits for a tune to finish. Tooling only.
+- 2026-12-13T12:10:00.000Z: No requirement change. Production deploys (`scripts/deploy.sh prod`) skip the channel rebuild and Plex sync unless `--build` is given, and run no tests; the `tests` and `tv-app` CI workflows run only by hand (Anjana: new work still adds unit, integration and acceptance tests, but nothing runs them automatically); test logs are written while tests run; the TV app test driver waits for a tune to finish. Tooling only.
 - 2026-12-08T09:00:00.000Z: No requirement change. `scripts/test/acceptance.sh` now loads the acceptance settings and seeds staging through the shared `scripts/dev/acceptance-setup.sh`, like `scripts/dev/acceptance.sh`: tooling only.
 - 2026-12-08T08:06:00.000Z: No requirement change. Lint cleanup of anjtv's own code (formatting, ruff fixes, type annotations) and `lint_exclude` for upstream FieldStation42 code.
 - 2026-12-08T08:05:00.000Z: No requirement change. dev-standards `local` workflow installed (`.dev-standards.yml`, `scripts/test/`, `staging-up.sh`, `docs/dev-environment.md`) and lint configuration in `pyproject.toml`: tooling only.
