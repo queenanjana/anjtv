@@ -76,11 +76,11 @@
 ## Status
 | Phase | Use case | Task | Phase PR | State |
 |---|---|---|---|---|
-| PHASE-01 | UC-001 | T01 | #93 | Done |
-| PHASE-01 | UC-001 | T02 | #93 | Done |
-| PHASE-01 | UC-001 | T03 | #93 | Done |
-| PHASE-01 | UC-001 | T04 | #93 | Done |
-| PHASE-01 | UC-002 | T01 | #93 | Done |
+| PHASE-01 | UC-001 | T01 | #93 | Released |
+| PHASE-01 | UC-001 | T02 | #93 | Released |
+| PHASE-01 | UC-001 | T03 | #93 | Released |
+| PHASE-01 | UC-001 | T04 | #93 | Released |
+| PHASE-01 | UC-002 | T01 | #93 | Released |
 
 ## Risks and Open Questions
 - The FFmpeg NDK build is the riskiest step (toolchain versions). If Media3 1.11.1's build script fails with the installed NDK, T01 pins the NDK version the script needs, and the plan is unchanged.

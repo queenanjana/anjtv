@@ -1,6 +1,6 @@
 # Requirements: anjtv
 
-- Last updated: 2026-12-13T13:20:00.000Z
+- Last updated: 2026-12-13T14:10:00.000Z
 
 What the application does now. Every functionality or behaviour change updates this file in the same change.
 See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
@@ -318,7 +318,7 @@ See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
 ## Playback
 
 ### REQ-030: Sound for every audio codec in the catalogue
-- Status: Proposed
+- Status: Implemented
 - Acceptance criteria:
   - WHEN a channel plays a segment whose file has an AC3, E-AC3, DTS, AAC or MP3 audio track THE SYSTEM SHALL play that audio, on boxes with or without a Dolby/DTS decoder of their own.
   - WHEN the box has its own decoder or audio passthrough for the track THE SYSTEM SHALL use it in preference to the software decoder.
@@ -339,6 +339,7 @@ See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
 
 ## Changelog
 <!-- Newest first. ISO 8601 UTC. One line per change: what changed and why. -->
+- 2026-12-13T14:10:00.000Z: REQ-030 Implemented (SPEC-002): Dolby audio fallback released in release-2026-12-13.5; SPEC-002 Implemented, plan rows Released.
 - 2026-12-13T14:00:00.000Z: REQ-032 proposed in SPEC-004 (Anjana): "Refresh breaks" swaps the filler in already-scheduled breaks (static to the placeholder card) without rebuilding or moving any program.
 - 2026-12-13T13:50:00.000Z: Bug fix (REQ-011, REQ-015): breaks scheduled before the placeholder card name the old `filler/static.mp4` link, which `anjtv-build` now replaces; the media endpoint keeps serving that path from `runtime/static.mp4`, so an `--extend` run without a full rebuild can't turn them into No Signal.
 - 2026-12-13T13:20:00.000Z: REQ-011 tweaked (Anjana): breaks with no commercials show a "COMMERCIAL PLACEHOLDER" card (`docs/commercial_placeholder.mp4`, installed to `runtime/` with a 2-minute version) instead of static, so it is clear where commercials will play; the filler folder holds only the current clip.
