@@ -1,4 +1,5 @@
 """[REQ-030][SPEC-002] The TV app carries the FFmpeg AC3, E-AC3 and DTS decoders."""
+
 import time
 
 import pytest

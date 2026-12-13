@@ -4,6 +4,7 @@ Settings (env), like the acceptance suite's:
   ACCEPTANCE_ANDROID_SERIAL   adb serial of the staging emulator or device with the app installed
   ACCEPTANCE_ADB              adb command (default: adb)
 """
+
 from __future__ import annotations
 
 import os
@@ -25,21 +26,33 @@ class TvApp:
     """The TV app on the staging device, over adb: launch it and read its debug state."""
 
     def __init__(self, serial: str) -> None:
-        self._adb = shlex.split(os.environ.get("ACCEPTANCE_ADB", "adb")) + ["-s", serial]
+        self._adb = shlex.split(os.environ.get("ACCEPTANCE_ADB", "adb")) + [
+            "-s",
+            serial,
+        ]
 
     def launch(self) -> None:
-        subprocess.run(self._adb + ["shell", "am", "start", "-W", "-n", APP_ACTIVITY],
-                       capture_output=True, timeout=30, check=True)
+        subprocess.run(
+            self._adb + ["shell", "am", "start", "-W", "-n", APP_ACTIVITY],
+            capture_output=True,
+            timeout=30,
+            check=True,
+        )
 
     def state(self) -> dict[str, str]:
         """The `anjtv.<key>=<value>` lines the app prints for dumpsys."""
-        out = subprocess.run(self._adb + ["shell", "dumpsys", "activity", APP_ACTIVITY],
-                             capture_output=True, text=True, timeout=30, check=True).stdout
+        out = subprocess.run(
+            self._adb + ["shell", "dumpsys", "activity", APP_ACTIVITY],
+            capture_output=True,
+            text=True,
+            timeout=30,
+            check=True,
+        ).stdout
         found = {}
         for line in out.splitlines():
             line = line.strip()
             if line.startswith(STATE_PREFIX) and "=" in line:
-                key, _, value = line[len(STATE_PREFIX):].partition("=")
+                key, _, value = line[len(STATE_PREFIX) :].partition("=")
                 found[key] = value
         return found
 
