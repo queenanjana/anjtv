@@ -328,7 +328,7 @@ See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
 - Interfaces: `screen:LiveTv` · `GET /v1/media/{media_id}`
 
 ### REQ-032: Refresh breaks without rebuilding
-- Status: Proposed
+- Status: Implemented
 - Acceptance criteria:
   - WHEN the admin starts "Refresh breaks" (console, or `POST /v1/admin/rebuilds` with `"mode": "breaks"`) THE SYSTEM SHALL replace every scheduled filler clip (the channel's old filler and slot-leftover static) with the current filler, keeping each entry's start, offset and duration.
   - WHEN breaks are refreshed THE SYSTEM SHALL leave every program, its start and end time, and every break's start and end time unchanged.
@@ -339,6 +339,7 @@ See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
 
 ## Changelog
 <!-- Newest first. ISO 8601 UTC. One line per change: what changed and why. -->
+- 2026-12-13T14:20:00.000Z: REQ-032 Implemented (SPEC-004-PHASE-01, released as `release-2026-12-13.6`): Refresh breaks.
 - 2026-12-13T14:15:00.000Z: No requirement change. `uv.lock` committed and `pip-audit` added as a dev dependency (`[dependency-groups] dev`), so the phase-end check can audit dependencies and check the lockfile: tooling only.
 - 2026-12-13T14:10:00.000Z: REQ-030 Implemented (SPEC-002): Dolby audio fallback released in release-2026-12-13.5; SPEC-002 Implemented, plan rows Released.
 - 2026-12-13T14:00:00.000Z: REQ-032 proposed in SPEC-004 (Anjana): "Refresh breaks" swaps the filler in already-scheduled breaks (static to the placeholder card) without rebuilding or moving any program.

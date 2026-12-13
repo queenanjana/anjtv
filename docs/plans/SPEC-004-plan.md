@@ -1,7 +1,7 @@
 # SPEC-004 Implementation Plan: Refresh breaks without rebuilding the schedule
 
 - Spec: [SPEC-004](../specs/SPEC-004-refresh-breaks.md)
-- Status: Approved
+- Status: Implemented
 - Author: Claude (for Anjana)
 - Created: 2026-12-13T13:50:00.000Z
 - PR: #99
@@ -66,12 +66,12 @@ One phase: the change is small, and nothing is user-visible until the console bu
 ## Status
 | Phase | Use case | Task | Phase PR | State |
 |---|---|---|---|---|
-| PHASE-01 | UC-001 | T01 | #100 | Done |
-| PHASE-01 | UC-001 | T02 | #100 | Done |
-| PHASE-01 | UC-001 | T03 | #100 | Done |
-| PHASE-01 | UC-002 | T01 | #100 | Done |
-| PHASE-01 | UC-002 | T02 | #100 | Done |
-| PHASE-01 | UC-002 | T03 | #100 | Done |
+| PHASE-01 | UC-001 | T01 | #100 | Released |
+| PHASE-01 | UC-001 | T02 | #100 | Released |
+| PHASE-01 | UC-001 | T03 | #100 | Released |
+| PHASE-01 | UC-002 | T01 | #100 | Released |
+| PHASE-01 | UC-002 | T02 | #100 | Released |
+| PHASE-01 | UC-002 | T03 | #100 | Released |
 
 ## Risks and Open Questions
 - FS42's block storage is upstream code; T02 edits only the `plan_json` paths of `liquid_blocks` rows in one `BEGIN IMMEDIATE` transaction, so a failure leaves the schedule as it was (tested). See the Change Log.
