@@ -314,8 +314,19 @@ See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
 - Tests: `tests/acceptance/admin_console/test_admin_console.py` (acceptance), `tests/unit/test_admin_console.py`, `tests/unit/test_admin_channels.py`, `tests/unit/test_media_items_api.py`, `tests/unit/test_admin_commercials_sync.py` (unit)
 - Interfaces: `screen:AdminConsole` · `screen:AdminChannels` · `screen:AdminContent` · `screen:DevicesAdmin` · `GET /v1/admin/channels` · `POST /v1/admin/channels` · `PATCH /v1/admin/channels/{channel_number}` · `DELETE /v1/admin/channels/{channel_number}` · `GET /v1/admin/media-items` · `POST /v1/admin/category-assignments` · `GET /v1/admin/commercial-types` · `POST /v1/admin/rebuilds` · `GET /v1/sync-runs` · `GET /v1/sync-runs/latest` · `table:anjtv_sync_runs` · `screen:AdminCategories` · `screen:AdminCommercials` · `screen:AdminSync` · `GET /v1/devices` · `DELETE /v1/devices/{device_id}`
 
+### REQ-030: Commercial breaks at natural cue points
+- Status: Proposed
+- Acceptance criteria:
+  - WHEN an episode is scheduled THE SYSTEM SHALL place its commercial breaks at that episode's natural ad-break cue points, not at arbitrary positions.
+  - WHEN a video's cue points have not been found yet THE SYSTEM SHALL find them before (or while) it is first scheduled, and reuse them on later builds.
+  - WHEN no cue points can be found for a video THE SYSTEM SHALL fall back to the current break placement and report which videos fell back.
+- Specs: [SPEC-002](specs/SPEC-002-commercial-cue-points.md) (Draft, to be revisited)
+- Tests: none yet
+- Interfaces: `cli:anjtv-build` · `table:anjtv_media_items` · `file:confs/*.json` · `GET /v1/channels/{channel_number}/now-playing` · `GET /v1/guide`
+
 ## Changelog
 <!-- Newest first. ISO 8601 UTC. One line per change: what changed and why. -->
+- 2026-12-13T13:25:00.000Z: REQ-030 proposed in draft SPEC-002 (Anjana): commercial breaks at each episode's natural ad-break cue points; written down to revisit soon, not built.
 - 2026-12-08T09:00:00.000Z: No requirement change. `scripts/test/acceptance.sh` now loads the acceptance settings and seeds staging through the shared `scripts/dev/acceptance-setup.sh`, like `scripts/dev/acceptance.sh`: tooling only.
 - 2026-12-08T08:06:00.000Z: No requirement change. Lint cleanup of anjtv's own code (formatting, ruff fixes, type annotations) and `lint_exclude` for upstream FieldStation42 code.
 - 2026-12-08T08:05:00.000Z: No requirement change. dev-standards `local` workflow installed (`.dev-standards.yml`, `scripts/test/`, `staging-up.sh`, `docs/dev-environment.md`) and lint configuration in `pyproject.toml`: tooling only.
