@@ -22,8 +22,10 @@ from fs42.media_processor import MediaProcessor
 
 CONTENT_TAG = "content"
 FILLER_TAG = "filler"
-# Until commercials arrive (PHASE-02), slot gaps are filled with FS42's own static clip.
-FILLER_SOURCE = Path("runtime/static.mp4")
+# Until commercials arrive, breaks show a "commercial placeholder" card (REQ-011), made from
+# docs/commercial_placeholder.mp4 by install.sh; FS42's static clip only on hosts without it.
+FILLER_SOURCE = Path("runtime/commercial_placeholder.mp4")
+STATIC_FILLER = Path("runtime/static.mp4")
 VIDEO_SUFFIXES = {f".{ext}" for ext in MediaProcessor.VIDEO_FORMATS}
 
 log = logging.getLogger(__name__)
@@ -154,14 +156,16 @@ def build_channel_catalog(
 
 
 def ensure_filler(catalog_root: Path, number: int, source: Path | None = None) -> Path:
-    """`chNNN/filler/` with the filler clip FS42 uses as bumps to fill each slot."""
+    """`chNNN/filler/` holding only the filler clip FS42 uses as bumps to fill each slot."""
     filler = channel_dir(catalog_root, number) / FILLER_TAG
     filler.mkdir(parents=True, exist_ok=True)
-    source = source or FILLER_SOURCE
-    link = filler / source.name
-    if link.is_symlink() or link.exists():
-        link.unlink()
-    link.symlink_to(source.resolve())
+    if source is None:
+        source = FILLER_SOURCE if FILLER_SOURCE.is_file() else STATIC_FILLER
+    # FS42 picks bumps at random from the folder, so an older filler left beside it would keep playing.
+    for old in filler.iterdir():
+        if old.is_symlink() or old.is_file():
+            old.unlink()
+    (filler / source.name).symlink_to(source.resolve())
     return filler
 
 
