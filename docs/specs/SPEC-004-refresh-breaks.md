@@ -1,6 +1,6 @@
 # SPEC-004: Refresh breaks without rebuilding the schedule
 
-- Status: Approved
+- Status: Implemented
 - Author: Claude (for Anjana)
 - Created: 2026-12-13T14:00:00.000Z
 - PR: #98
@@ -70,7 +70,7 @@ None: REQ-032 is new; no requirement is changed or retired.
 
 Tier 2 review: compared with every candidate the script listed, most closely REQ-008 (gapless schedules), REQ-011 (filler breaks), REQ-014 (now-playing), REQ-015 (media serving) and REQ-029 (console rebuilds). None of their criteria contradict REQ-032: a full rebuild stays the default, and REQ-032 only adds a mode.
 
-Post-implementation check: to be filled after the build.
+Post-implementation check: no regression runs yet (Anjana's manual-tests rule); compare with this table when the suite is next run.
 
 ## Rollout / Migration
 - Ship the remade placeholder clips with the change (install.sh replaces the older 10.000 s placeholder). After deploying, run "Refresh breaks" once to switch today's snow breaks to the card.
