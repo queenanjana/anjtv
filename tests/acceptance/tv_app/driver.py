@@ -175,6 +175,13 @@ class TvDriver:
         assert focus.get("guide_focus_channel") == str(channel) and focus.get("guide_focus_when") == when, \
             f"guide focus is not on channel {channel} ({when}): {self._shown()}"
 
+    def enter_invite_code(self, code: str) -> None:
+        """Type an emailed invite code into Setup's invite field, shown with the pairing code (REQ-016, SPEC-005)."""
+        self.read_pairing_code()  # the invite field appears with the pairing code and takes focus
+        self._shell("input", "text", shlex.quote(code))
+        self.press("ENTER")
+        self._wait_until(lambda s: s.get("screen") != "Setup" or bool(s.get("setup_message")), 20)
+
     def read_pairing_code(self) -> str:
         current = self._wait_until(lambda s: bool(s.get("pairing_code")), 20)
         assert current, f"no pairing code shown: {self._shown()}"

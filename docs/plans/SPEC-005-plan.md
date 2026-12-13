@@ -125,9 +125,9 @@ Two phases. PHASE-01 is the backend and console: the admin can send, list, resen
 | PHASE-01 | UC-002 | T02 | #106 | Done |
 | PHASE-01 | UC-003 | T01 | #106 | Done |
 | PHASE-01 | UC-003 | T02 | #106 | Done |
-| PHASE-02 | UC-004 | T01 | | Blocked |
-| PHASE-02 | UC-004 | T02 | | Blocked |
-| PHASE-02 | UC-004 | T03 | | Blocked |
+| PHASE-02 | UC-004 | T01 | #107 | Done |
+| PHASE-02 | UC-004 | T02 | #107 | Done |
+| PHASE-02 | UC-004 | T03 | #107 | Done |
 
 ## Risks and Open Questions
 - Tests are written but not run automatically (Anjana's manual-tests rule); she runs the suites by hand. The fake SMTP for staging is part of UC-003-T02.

@@ -179,7 +179,7 @@ See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
   - WHEN the backend refuses an invite code THE SYSTEM SHALL say so on the Setup screen and let the user try again, showing how long to wait when it is rate limited.
   - WHEN the token is rejected (revoked) THE SYSTEM SHALL return to the Setup screen.
 - Specs: [SPEC-001](specs/SPEC-001-plex-channels-guide-google-tv.md) · [SPEC-005](specs/SPEC-005-email-invites.md)
-- Tests: `tests/acceptance/tv_app/test_setup.py` (acceptance, pending), `tests/acceptance/tv_app/test_setup_invite.py` (acceptance, pending)
+- Tests: `tests/acceptance/tv_app/test_setup.py` (acceptance, pending), `tests/acceptance/tv_app/test_setup_invite.py` (acceptance), `tv-app/app/src/test/java/app/anjtv/tv/ui/SetupInputTest.kt`, `tv-app/.../data/ApiClientTest.kt` (unit)
 - Interfaces: `screen:Setup` · `POST /v1/device-pairings` · `GET /v1/device-pairings/{pairing_id}` · `POST /v1/invite-redemptions` · `file:tv-app/gradle.properties`
 
 ### REQ-017: Live tuning

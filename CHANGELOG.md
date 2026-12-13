@@ -2,6 +2,11 @@
 
 Newest first. One entry per released phase.
 
+## SPEC-005-PHASE-02: Invite codes in the TV app (2026-12-13)
+- On first run, Setup fills in the anjtv server, `http://192.168.4.71:4242`; press OK to accept it, or change it. The address comes from `anjtv.defaultBackendUrl` in `tv-app/gradle.properties` (or `-Panjtv.defaultBackendUrl=...` at build time), so a new production address is a one-line change and a new APK.
+- Under the pairing code, Setup now has **Or enter invite code**. Type the 6-character code from the invite email and the TV goes straight to live TV. A wrong code says so, and a lockout says how many minutes to wait.
+- Kotlin unit tests and the TV acceptance tests are written, but per the manual-tests rule they weren't run. The APK wasn't built here (the cloud session has no Android SDK); the `tv-app` workflow builds it.
+
 ## SPEC-005-PHASE-01: Email invites in the console (2026-12-13)
 - The console has an **Invites** page. Type an email address and press Send: the person gets a 6-character code that signs in one TV. It works once and expires after 24 hours. The page lists every invite (Waiting, Email failed, Used, Expired, Cancelled) with Resend (a new code; the old one stops working) and Cancel.
 - `POST /v1/invite-redemptions` turns a code into a device token. Every bad code gets the same answer. Five wrong codes from one address lock it out for 15 minutes (`ANJTV_INVITE_LOCKOUT_MINUTES`), and 30 overall lock out everyone.
