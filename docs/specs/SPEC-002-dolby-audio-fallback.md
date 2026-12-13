@@ -1,6 +1,6 @@
 # SPEC-002: Sound on boxes without a Dolby decoder
 
-- Status: Approved
+- Status: Implemented
 - Author: Claude (for Anjana)
 - Created: 2026-12-13T12:47:28.000Z
 - PR: #88
