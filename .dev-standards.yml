@@ -1,5 +1,7 @@
 # dev-standards settings for this repository (https://github.com/queenanjana/dev-standards).
 workflow: local
+# Phase PRs are squash merged once their checks pass, without asking (Anjana, 2026-12-13).
+auto_merge: true
 # Tests are written for new work but run only by hand: no hook, CI job, merge or deploy runs them (REQ-060).
 manual_tests:
   - unit
