@@ -339,6 +339,7 @@ See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
 
 ## Changelog
 <!-- Newest first. ISO 8601 UTC. One line per change: what changed and why. -->
+- 2026-12-13T14:15:00.000Z: No requirement change. `uv.lock` committed and `pip-audit` added as a dev dependency (`[dependency-groups] dev`), so the phase-end check can audit dependencies and check the lockfile: tooling only.
 - 2026-12-13T14:10:00.000Z: REQ-030 Implemented (SPEC-002): Dolby audio fallback released in release-2026-12-13.5; SPEC-002 Implemented, plan rows Released.
 - 2026-12-13T14:00:00.000Z: REQ-032 proposed in SPEC-004 (Anjana): "Refresh breaks" swaps the filler in already-scheduled breaks (static to the placeholder card) without rebuilding or moving any program.
 - 2026-12-13T13:50:00.000Z: Bug fix (REQ-011, REQ-015): breaks scheduled before the placeholder card name the old `filler/static.mp4` link, which `anjtv-build` now replaces; the media endpoint keeps serving that path from `runtime/static.mp4`, so an `--extend` run without a full rebuild can't turn them into No Signal.
