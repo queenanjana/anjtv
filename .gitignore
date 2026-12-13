@@ -200,3 +200,6 @@ web_urls/
 
 # dev-standards test helpers (the lib/ rule above is for Python builds)
 !scripts/test/lib/
+
+# Gradle caches of the TV app (tv-app/.gradle/)
+.gradle/
