@@ -1,11 +1,11 @@
 # SPEC-004: Refresh breaks without rebuilding the schedule
 
-- Status: In Review
+- Status: Approved
 - Author: Claude (for Anjana)
 - Created: 2026-12-13T14:00:00.000Z
 - PR: #98
-- Approved by:
-- Approved at:
+- Approved by: 223433117+queenanjana@users.noreply.github.com (chat)
+- Approved at: 2026-12-13T13:42:56.000Z
 - Requirements: adds REQ-032 · changes none · retires none
 - Interfaces: `POST /v1/admin/rebuilds` · `screen:AdminSync` · `GET /v1/sync-runs/latest` · `table:anjtv_sync_runs` · `GET /v1/guide` · `GET /v1/channels/{channel_number}/now-playing` · `GET /v1/media/{media_id}` · `file:runtime/commercial_placeholder.mp4`
 - Supersedes: none
