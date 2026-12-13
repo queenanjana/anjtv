@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-pytestmark = [pytest.mark.spec("SPEC-004"), pytest.mark.pending]
+pytestmark = [pytest.mark.spec("SPEC-004")]
 
 PLACEHOLDER = Path("docs/commercial_placeholder.mp4")
 FILLER_KINDS = {"bump", "commercial"}

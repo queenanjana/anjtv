@@ -120,3 +120,11 @@ def test_devices_page_served_to_a_session(client):
         and "/v1/device-pairings" in script
         and "/v1/devices" in script
     )
+
+
+@pytest.mark.req("REQ-032")
+def test_sync_page_offers_refresh_breaks(client):
+    client.post("/admin/session", json={"admin_key": KEY})
+    assert client.get("/admin/sync").status_code == 200
+    script = client.get("/admin/static/sync.js").text
+    assert '"Refresh breaks"' in script and '{ mode: "breaks" }' in script

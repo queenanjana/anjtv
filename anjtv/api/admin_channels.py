@@ -32,6 +32,8 @@ class RebuildRequest(BaseModel):
         False  # answer when the run has finished (200) instead of at once (202)
     )
     sync: bool = False  # sync from Plex first
+    # REQ-032: "breaks" keeps the schedule and only re-points the filler in its breaks
+    mode: rebuilds.Mode = "full"
 
 
 def _types() -> set[str] | None:
@@ -141,12 +143,21 @@ def delete_channel(channel_number: int) -> Response:
 @router.post("/rebuilds")
 def start_rebuild(body: RebuildRequest | None = None) -> Any:
     request = body or RebuildRequest()
+    if request.mode == "breaks" and request.sync:
+        return problem(
+            422,
+            "Invalid rebuild",
+            "a breaks refresh keeps the schedule, so it can't also sync from Plex",
+        )
     if request.wait:
-        rebuilds.run(with_sync=request.sync)
+        rebuilds.run(with_sync=request.sync, mode=request.mode)
         return rebuilds.latest()
-    rebuilds.start(with_sync=request.sync)
+    if request.mode == "breaks":
+        rebuilds.start(mode="breaks")
+    else:
+        rebuilds.start(with_sync=request.sync)
     return JSONResponse(
-        {"status": "started", "sync": request.sync},
+        {"status": "started", "sync": request.sync, "mode": request.mode},
         status_code=202,
         headers={"Location": "/v1/sync-runs/latest"},
     )

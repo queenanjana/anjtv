@@ -66,17 +66,18 @@ One phase: the change is small, and nothing is user-visible until the console bu
 ## Status
 | Phase | Use case | Task | Phase PR | State |
 |---|---|---|---|---|
-| PHASE-01 | UC-001 | T01 | | Not started |
-| PHASE-01 | UC-001 | T02 | | Not started |
-| PHASE-01 | UC-001 | T03 | | Not started |
-| PHASE-01 | UC-002 | T01 | | Not started |
-| PHASE-01 | UC-002 | T02 | | Not started |
-| PHASE-01 | UC-002 | T03 | | Not started |
+| PHASE-01 | UC-001 | T01 | #100 | Done |
+| PHASE-01 | UC-001 | T02 | #100 | Done |
+| PHASE-01 | UC-001 | T03 | #100 | Done |
+| PHASE-01 | UC-002 | T01 | #100 | Done |
+| PHASE-01 | UC-002 | T02 | #100 | Done |
+| PHASE-01 | UC-002 | T03 | #100 | Done |
 
 ## Risks and Open Questions
-- FS42's block storage is upstream code; T02 uses only `LiquidAPI.get_blocks` / `delete_blocks` / `add_blocks` under `station_build_lock`, so a failure mid-station must restore the blocks it read (tested).
+- FS42's block storage is upstream code; T02 edits only the `plan_json` paths of `liquid_blocks` rows in one `BEGIN IMMEDIATE` transaction, so a failure leaves the schedule as it was (tested). See the Change Log.
 - Tests are written but not run automatically (Anjana's manual-tests rule); she runs the suites by hand.
 
 ## Change Log
 | Date | Change | Reason | PR | Approved by | Use cases affected |
 |---|---|---|---|---|---|
+| 2026-12-13T14:10:00.000Z | UC-001-T02 edits `liquid_blocks.plan_json` directly in one transaction instead of FS42's block load/save | FS42's `get_liquid_blocks` normalizes titles and drops entries whose catalogue rows are gone, so a round trip would change the schedule; anjtv already edits that table (`fs42_runner._drop_orphan_schedules`) | #100 | 223433117+queenanjana@users.noreply.github.com (chat, 2026-12-13T13:54:56.000Z) | UC-001 (no change to its criteria) |

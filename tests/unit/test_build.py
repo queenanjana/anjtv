@@ -5,7 +5,7 @@ import json
 import pytest
 
 from anjtv import build
-from anjtv.channels import catalog, stations
+from anjtv.channels import break_refresh, catalog, stations
 from anjtv.channels.schema import Channel
 
 req = pytest.mark.req
@@ -193,3 +193,21 @@ def test_disabled_channel_is_off_air(media, tmp_path, capsys):
     )
     (status,) = json.loads(capsys.readouterr().out)
     assert status["off_air_reasons"] == ["disabled"] and not status["is_on_air"]
+
+
+@req("REQ-032")
+def test_refresh_breaks_keeps_the_schedule(media, tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(build, "SEED_CONFIGS", (_config(tmp_path, media),))
+    calls = []
+
+    def fake_run(numbers, catalog_root, db_path):
+        calls.append((numbers, catalog_root.name))
+        return {"mode": "breaks", "entries_repointed": {"Sitcom Gold": 3}, "total": 3}
+
+    monkeypatch.setattr(break_refresh, "run", fake_run)
+    monkeypatch.setattr(
+        build, "build", lambda *a, **k: pytest.fail("a refresh must not rebuild")
+    )
+    assert build.main(["--no-env-file", "--refresh-breaks", "--json"]) == 0
+    assert json.loads(capsys.readouterr().out)["mode"] == "breaks"
+    assert calls == [([2, 4], "catalog")]
