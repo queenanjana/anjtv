@@ -1,10 +1,10 @@
 {
   "source": "https://github.com/queenanjana/dev-standards",
   "source_dir": "/Users/arajan/Anjana/programming/github-repos/queenanjana/dev-standards",
-  "source_commit": "5fd2b29036853c029725a0c51cf9ced8c6232a1c",
+  "source_commit": "4c1cdb02a872c3e5144d780e0d86b79ffccd3282",
   "target": "claude-project",
   "workflow": "local",
-  "installed_at": "2026-12-08T07:57:56.505Z",
+  "installed_at": "2026-12-13T12:27:07.107Z",
   "files": [
     "dev-standards/.gitignore",
     "dev-standards/bin/dev_standards_config.py",

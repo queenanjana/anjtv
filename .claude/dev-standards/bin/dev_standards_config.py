@@ -8,6 +8,7 @@ The file is a small subset of YAML, parsed without a YAML dependency:
     targets:
       - macos
       - linux
+    manual_tests: [unit, integration, acceptance]
 
 Workflow order: `.dev-standards.yml` > project instructions (CLAUDE.md / AGENTS.md naming the workflow)
 > the user's default (claude-user install manifest) > `cloud`.
@@ -156,6 +157,24 @@ def lint_exclude(project: Path) -> list[str]:
     if not lint_exclude_ok(value):
         raise ConfigError(f"{project / FILE}: lint_exclude must be a list of paths or glob patterns (got {value!r})")
     return [str(v) for v in value]
+
+
+SUITES = ("unit", "integration", "acceptance")
+
+
+def manual_tests_ok(value: object) -> bool:
+    """REQ-060: `manual_tests` is a list drawn from the three suites (empty means none)."""
+    return isinstance(value, list) and all(v in SUITES for v in value)
+
+
+def manual_tests(project: Path) -> list[str]:
+    """Suites that run only when the user asks (REQ-060), in suite order; [] when unset."""
+    value = read(project).get("manual_tests")
+    if value is None:
+        return []
+    if not manual_tests_ok(value):
+        raise ConfigError(f"{project / FILE}: manual_tests must be a list of {', '.join(SUITES)} (got {value!r})")
+    return [s for s in SUITES if s in value]
 
 
 def set_key(text: str, key: str, value: str) -> str:

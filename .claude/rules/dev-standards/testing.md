@@ -68,6 +68,22 @@ tests/
 - Run integration or acceptance tests against an environment at any time: `scripts/test/integration.sh --target <name> [--tenant <id>]` (same for `acceptance.sh`). Address and credentials come from env/config; the report names the target.
 - Schedule them on the user's computer with cron: `scripts/test/schedule.sh add <suite> --target <name> [--tenant <id>] "<cron expression>"`, `schedule.sh list`, `schedule.sh remove <id>`. Cron times are in **UTC**. Only this repository's entries made by the script are listed or removed. A scheduled run that fails leaves its report with `result: fail`, like a manual run.
 
+## Manual Test Suites
+- A repository can list suites that run only when the user asks, in `.dev-standards.yml` (only the user sets it):
+  ```yaml
+  manual_tests:
+    - unit
+    - integration
+    - acceptance
+  ```
+  Any of the three, each chosen separately; unset or `[]` means every suite runs automatically as these rules say.
+- IMPORTANT: For a manual suite, still write and update its tests for every behaviour change (pending markers, traceability and regression rules unchanged), but never run it automatically: no hook, no CI job, and no workflow step (before a commit or push, at phase end, in a merge attempt, after a merge to `main`, before `release` moves or a deploy). Every step in these rules that runs a suite skips the manual ones, and a step whose suites are all manual brings up no staging for them. Run a manual suite only when the user asks in the conversation.
+- `scripts/test/lint.sh` and the secret scan always run as these rules say: they aren't tests.
+- Wherever a step would report a manual suite's result (task comments, phase-end checks, merge attempts, release tags), write `not run (manual)` for it.
+- Cron schedules the user made with `schedule.sh` keep running for manual suites: the user set them up. Never add a schedule for a manual suite unless the user asks.
+- A project's own CI jobs for a manual suite run only on manual dispatch (e.g. `workflow_dispatch`), never on pull requests, pushes or merges. dev-standards installs no test CI (the gate checks documents, not tests).
+- Changing `manual_tests` means re-running the dev-standards installer, which rewrites the pre-push hook in `local` (lint only when `unit` is manual). Each clone has its own hook; the gate warns when a clone's hook doesn't match the setting.
+
 ## Acceptance Tests (black box)
 - IMPORTANT: Write them from the spec's acceptance criteria during the spec phase, before implementation, and include them in the spec PR. At least one test per acceptance criterion.
 - Test only through public interfaces: HTTP API, UI (Playwright), CLI, generated files. Never import application internals, query the database directly, or mock application code.
@@ -95,7 +111,7 @@ tests/
 
 ## Regression Suite
 - All non-pending tests in `tests/acceptance/` on the default branch. Runs ad hoc or on a schedule against staging.
-- The full suite must pass before any PR merges, and new tests must never break it.
+- The full suite must pass before any PR merges (unless `acceptance` is a manual suite, see *Manual Test Suites*), and new tests must never break it.
 - IMPORTANT: Never edit, weaken, skip, or delete an existing acceptance test just to make it pass.
 
 ## When a Change Breaks a Regression Test
@@ -121,8 +137,8 @@ The Stop hook blocks finishing when:
 - an added or changed test file references no `REQ-NNN`.
 
 ## Workflow: local
-- **Pre-push hook** (`.git/hooks/pre-push`, installed by dev-standards): runs `scripts/test/lint.sh` and `scripts/test/unit.sh` in full and blocks the push on failure. It doesn't run integration tests. No hook runs on commit.
-- Before each commit, run only the unit tests for the files it touched (a filter passed through to the runner, e.g. pytest `-k`).
+- **Pre-push hook** (`.git/hooks/pre-push`, installed by dev-standards): runs `scripts/test/lint.sh` and `scripts/test/unit.sh` in full and blocks the push on failure; `lint.sh` only when `unit` is a manual suite (`manual_tests`). It doesn't run integration tests. No hook runs on commit.
+- Before each commit, run only the unit tests for the files it touched (a filter passed through to the runner, e.g. pytest `-k`), unless `unit` is a manual suite.
 
 ### Fix attempts with `auto_merge`
 - One attempt is a code change followed by a rerun of the failing tests, counted per task (or per phase-end run), and reset when that run passes.
