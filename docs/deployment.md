@@ -10,7 +10,7 @@ for these steps; [local-dev-mac.md](dev/local-dev-mac.md) explains the Mac setup
 - Data: `/var/lib/anjtv/` holds `anjtv.db`, `confs/`, `runtime/`, `catalog/` and `backups/`.
 - Services: `anjtv.service` (backend on port 4242) and `anjtv-schedule.timer` (daily at 04:00 UTC,
   keeps schedules 7 days ahead), `anjtv-sync.timer` (Plex sync nightly at 03:30 UTC) and
-  `anjtv-fake-plex.service` (local container only).
+  `anjtv-fake-plex.service` and `anjtv-fake-smtp.service` (local container only).
 - Plex webhook (Plex Pass): in Plex Web > Settings > Webhooks add
   `http://<anjtv address>:4242/v1/plex/webhooks?key=<ANJTV_WEBHOOK_SECRET>`. New items reach the channels
   within about 2 minutes plus the sync time; the nightly sync catches anything missed.
@@ -28,6 +28,10 @@ for these steps; [local-dev-mac.md](dev/local-dev-mac.md) explains the Mac setup
    `ANJTV_PLEX_URL`, `ANJTV_PLEX_TOKEN` and `ANJTV_PLEX_PATH_MAP` at it while they are empty; put your real Plex
    values there instead and they win. To edit the file:
    `limactl shell anjtv-host sudo incus exec anjtv -- nano /etc/anjtv/anjtv.env`, then deploy again.
+   They also run a fake SMTP server for the invite tests (`anjtv-fake-smtp.service`,
+   `scripts/dev/fake-smtp.sh`): it trusts its own throwaway CA, points the `ANJTV_SMTP_*` settings at
+   `localhost:2525` while they are empty, sets `ANJTV_INVITE_LOCKOUT_MINUTES=1`, and saves each email in
+   `/var/lib/anjtv-fake-smtp/mail/` (recipients at `@smtp-reject.example` are refused).
 4. Open `http://127.0.0.1:4242` and log in with `ANJTV_API_KEY` from the env file:
    `limactl shell anjtv-host sudo incus exec anjtv -- grep ANJTV_API_KEY /etc/anjtv/anjtv.env`.
 5. Reset: `limactl shell anjtv-host sudo incus snapshot restore anjtv clean`. Stop: `limactl stop anjtv-host`.
@@ -70,6 +74,20 @@ for these steps; [local-dev-mac.md](dev/local-dev-mac.md) explains the Mac setup
 4. Tests: new work still adds unit, integration and acceptance tests, but nothing runs them
    automatically: not commits, pushes, PRs, merges, CI or deploys. Anjana runs them by hand
    (`scripts/test/*.sh`, or the `tests` and `tv-app` workflows' Run workflow button on GitHub).
+
+## Invites by email
+- The console's Invites page emails someone a 6-character code that signs in one TV (REQ-033, REQ-034).
+  Set these in `/etc/anjtv/anjtv.env`, then restart `anjtv` (`systemctl restart anjtv`):
+  ```
+  ANJTV_SMTP_HOST=smtp.gmail.com
+  ANJTV_SMTP_PORT=587                  # 587 STARTTLS (default) or 465 TLS; no plain SMTP
+  ANJTV_SMTP_USERNAME=you@gmail.com
+  ANJTV_SMTP_PASSWORD=                 # for Gmail, an app password (Google Account > Security > App passwords)
+  ANJTV_SMTP_FROM=anjtv <you@gmail.com>
+  ```
+- Until they are set, Send answers "Invite email not sent" and keeps the invite as "Email failed";
+  press Resend once they are in place.
+- `ANJTV_INVITE_LOCKOUT_MINUTES` (default 15) is how long an address is locked out after 5 wrong codes.
 
 ## Self-built boxes: client certificates (optional mTLS)
 - A Linux box can be made to need a client certificate as well as its device token (REQ-024). Set in

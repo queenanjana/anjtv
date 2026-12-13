@@ -4,7 +4,7 @@ import pytest
 
 from tests.acceptance.access.mailbox import latest_code, unique_address, wait_out_lockout
 
-pytestmark = [pytest.mark.spec("SPEC-005"), pytest.mark.pending]
+pytestmark = [pytest.mark.spec("SPEC-005")]
 
 
 def _invite(admin, cli):

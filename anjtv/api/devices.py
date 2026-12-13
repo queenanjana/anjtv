@@ -26,6 +26,7 @@ def list_devices() -> dict[str, Any]:
                 "created_at": r["created_at"],
                 "last_seen_at": r["last_seen_at"],
                 "last_seen_address": r["last_seen_address"],
+                "invite_email": r["invite_email"],
             }
             for r in rows
         ]

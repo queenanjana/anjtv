@@ -2,6 +2,14 @@
 
 Newest first. One entry per released phase.
 
+## SPEC-005-PHASE-01: Email invites in the console (2026-12-13)
+- The console has an **Invites** page. Type an email address and press Send: the person gets a 6-character code that signs in one TV. It works once and expires after 24 hours. The page lists every invite (Waiting, Email failed, Used, Expired, Cancelled) with Resend (a new code; the old one stops working) and Cancel.
+- `POST /v1/invite-redemptions` turns a code into a device token. Every bad code gets the same answer. Five wrong codes from one address lock it out for 15 minutes (`ANJTV_INVITE_LOCKOUT_MINUTES`), and 30 overall lock out everyone.
+- The Devices page shows which invite each TV came from; revoking it doesn't bring the code back.
+- Email goes out over SMTP with TLS only. Set `ANJTV_SMTP_HOST`, `ANJTV_SMTP_PORT`, `ANJTV_SMTP_USERNAME`, `ANJTV_SMTP_PASSWORD` and `ANJTV_SMTP_FROM` in `/etc/anjtv/anjtv.env` (see docs/deployment.md, "Invites by email").
+- Staging runs a fake SMTP server (`anjtv-fake-smtp.service`) for the invite acceptance tests.
+- Unit and acceptance tests are written, but per the manual-tests rule they weren't run.
+
 ## SPEC-004-PHASE-01: Refresh breaks (2026-12-13)
 - The console's Sync page has a **Refresh breaks** button (also `POST /v1/admin/rebuilds` with `"mode": "breaks"`, and `anjtv-build --refresh-breaks`). It keeps the schedule and swaps only the filler in its breaks, from static to the commercial placeholder card, so no show moves. It takes seconds instead of a full rebuild.
 - The placeholder clip is now 10.042 s, as long as `static.mp4`, so a swapped break never runs past the end of its file. `install.sh` replaces an older placeholder on deploy.
