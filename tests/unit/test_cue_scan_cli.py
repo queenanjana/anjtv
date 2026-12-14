@@ -6,7 +6,7 @@ import os
 import pytest
 
 from anjtv import db
-from anjtv.cues import detect, scan, store
+from anjtv.cues import detect, order, scan, store
 
 
 @pytest.fixture
@@ -131,3 +131,15 @@ def test_if_idle_gives_up_while_another_scan_runs(library, capsys):
         assert (
             scan.main(["--no-env-file", "--all-changed", "--if-idle"]) == scan.EXIT_BUSY
         )
+
+
+@pytest.mark.req("REQ-038")
+def test_changed_run_scans_scheduled_items_first(library, capsys, monkeypatch):
+    files, calls = library
+    monkeypatch.setattr(
+        order,
+        "scheduled_paths",
+        lambda connection, now: {os.path.realpath(files[2]): "2026-12-14 19:00:00"},
+    )
+    code, _ = _run(capsys, "--all-changed")
+    assert code == 0 and calls == [str(files[2]), str(files[1])]

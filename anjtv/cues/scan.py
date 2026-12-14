@@ -1,7 +1,7 @@
 """anjtv-cue-scan: find and store media items' ad-break cue points (REQ-038).
 
 `--media-item-id N` scans one item now; `--all-changed` scans
-every item with no cue points yet or whose file changed, and stops after `--max-minutes`
+every item (scheduled ones first, then newest) with no cue points yet or whose file changed, and stops after `--max-minutes`
 (default `ANJTV_CUE_SCAN_MAX_MINUTES`, 120). A run waits for any running scan unless `--if-idle`
 (background runs) says to give up. Items with an admin override are never rescanned.
 """
@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import datetime
 import fcntl
 import json
 import logging
@@ -21,7 +22,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from anjtv import cli_support, db
-from anjtv.cues import detect, store
+from anjtv.cues import detect, order, store
 
 DEFAULT_MAX_MINUTES = 120
 EXIT_BUSY = 3
@@ -74,6 +75,16 @@ def _items(media_item_id: int | None) -> list[tuple[int, str]]:
         return [tuple(r) for r in connection.execute(sql + " ORDER BY media_item_id")]
 
 
+def _items_in_scan_order() -> list[tuple[int, str]]:
+    """Every item, scheduled ones first (REQ-038 revision 2); see `order`."""
+    with db.connect() as connection:
+        rows = connection.execute(
+            "SELECT media_item_id, local_path FROM anjtv_media_items"
+        ).fetchall()
+        scheduled = order.scheduled_paths(connection, datetime.datetime.now())
+    return order.prioritize([tuple(r) for r in rows], scheduled)
+
+
 def needs_scan(saved: store.CuePoints | None, stamp: store.FileStamp) -> bool:
     """No row yet, or the file's size or modified time changed since the last scan."""
     if saved is None:
@@ -122,7 +133,7 @@ def _due(items: list[tuple[int, str]], summary: Summary) -> list[tuple[int, str]
 
 
 def scan_changed(max_minutes: float, summary: Summary) -> None:
-    due = _due(_items(None), summary)
+    due = _due(_items_in_scan_order(), summary)
     deadline = time.monotonic() + max_minutes * 60
     for index, (media_item_id, path) in enumerate(due):
         if time.monotonic() >= deadline:
