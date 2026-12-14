@@ -1,4 +1,9 @@
-"""[REQ-038][SPEC-003] Cue-point scan and storage."""
+"""[REQ-038][SPEC-003] Cue-point scan and storage.
+
+Change history
+2026-12-14T18:30:00.000Z SPEC-003-UC-003-T03 (REQ-038): pending marker removed; the media-item list
+  is read from `media_items` (the endpoint's existing key), not `items`.
+"""
 import json
 
 import pytest
@@ -10,7 +15,7 @@ from tests.acceptance.cue_points.conftest import (
     close_to,
 )
 
-pytestmark = [pytest.mark.spec("SPEC-003"), pytest.mark.pending]
+pytestmark = [pytest.mark.spec("SPEC-003")]
 
 
 def _matches(times_ms, expected_s):
@@ -50,7 +55,7 @@ def test_req038_no_cue_points_listed_as_none(admin, cue_items, scan, cue_points)
     scan("--media-item-id", str(item["media_item_id"]))
     points = cue_points(item)
     assert points["source"] == "none" and points["cue_times_ms"] == []
-    listed = admin("GET", "/v1/admin/media-items", params={"cue_source": "none", "page_size": 200}).json()["items"]
+    listed = admin("GET", "/v1/admin/media-items", params={"cue_source": "none", "page_size": 200}).json()["media_items"]
     assert item["media_item_id"] in {i["media_item_id"] for i in listed}
     assert all(i["cue_source"] == "none" for i in listed)
 

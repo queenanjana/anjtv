@@ -88,7 +88,7 @@ def cue_items(admin, cli, cue_clips):
     """Sync Plex, then return the show's media items by clip name."""
     result = cli("anjtv-sync", "--json")
     assert result.returncode == 0, result.stderr
-    items = admin("GET", "/v1/admin/media-items", params={"show": SHOW, "page_size": 50}).json()["items"]
+    items = admin("GET", "/v1/admin/media-items", params={"show": SHOW, "page_size": 50}).json()["media_items"]
     by_episode = {i["episode_number"]: i for i in items}
     assert {1, 2, 3} <= set(by_episode), f"expected 3 episodes of {SHOW}, got {sorted(by_episode)}"
     return {"chapters": by_episode[1], "black_silence": by_episode[2], "plain": by_episode[3]}

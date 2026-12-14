@@ -11,3 +11,4 @@ EnvironmentFile=/etc/anjtv/anjtv.env
 WorkingDirectory=/opt/anjtv/current
 ExecStart=/opt/anjtv/current/.venv/bin/anjtv-sync --no-env-file --trigger nightly
 ExecStartPost=+/bin/systemctl try-restart anjtv.service
+ExecStartPost=+/bin/systemctl start --no-block anjtv-cue-scan.service

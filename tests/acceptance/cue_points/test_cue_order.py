@@ -3,7 +3,7 @@ import json
 
 import pytest
 
-pytestmark = [pytest.mark.spec("SPEC-003"), pytest.mark.pending]
+pytestmark = [pytest.mark.spec("SPEC-003")]
 
 
 @pytest.mark.req("REQ-038")

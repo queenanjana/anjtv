@@ -1,8 +1,13 @@
 // Content page (REQ-029, REQ-028): search and filter synced media, select items and add or remove
 // a category for all of them at once. Selections survive a new search until applied or cleared.
+// Each item shows where its commercial breaks go (cue source, REQ-038, REQ-039).
 "use strict";
 
 const PAGE_SIZE = 50;
+const CUE_SOURCES = [
+  ["chapters", "Chapters"], ["black_silence", "Black + silence"], ["manual", "Manual"],
+  ["none", "None"], ["not_scanned", "Not scanned"]];
+const cueLabel = (source) => (CUE_SOURCES.find(([value]) => value === source) || [source, source])[1];
 
 function contentFilters(categories, channels) {
   const params = new URLSearchParams(location.search);
@@ -17,16 +22,21 @@ function contentFilters(categories, channels) {
       ...categories.map((c) => option(c.category_name, c.category_name))),
     channel_number: el("select", { id: "c-channel" }, option("", "Any"),
       ...channels.map((c) => option(String(c.channel_number), `${c.channel_number} ${c.name}`))),
+    cue_source: el("select", { id: "c-cue" }, option("", "Any"),
+      option("none,not_scanned", "None or not scanned (even spacing)"),
+      ...CUE_SOURCES.map(([value, text]) => option(value, text))),
   };
   inputs.category.value = params.get("category") || "";
   inputs.channel_number.value = params.get("channel_number") || "";
+  inputs.cue_source.value = params.get("cue_source") || "";
   const labelled = (id, text, input) => el("div", { class: "field" }, el("label", { for: id }, text), input);
   const form = el("form", { class: "pure-form pure-form-stacked filters", onsubmit: (e) => e.preventDefault() },
     labelled("c-query", "Search", inputs.query),
     el("details", {}, el("summary", {}, "Filters"),
       labelled("c-year", "Year", inputs.year), labelled("c-collection", "Plex collection", inputs.collection),
       labelled("c-genre", "Plex genre", inputs.genre), labelled("c-category", "Category", inputs.category),
-      labelled("c-channel", "Channel", inputs.channel_number)));
+      labelled("c-channel", "Channel", inputs.channel_number),
+      labelled("c-cue", "Cue points", inputs.cue_source)));
   const values = () => Object.fromEntries(Object.entries(inputs)
     .map(([key, input]) => [key, input.value.trim()]).filter(([, value]) => value));
   return { form, inputs, values };
@@ -64,6 +74,7 @@ pages.content = async (root) => {
           showCount(); } });
       box.checked = selected.has(item.media_item_id);
       return el("li", {}, el("label", {}, box, " ", itemLabel(item)),
+        el("span", { class: "cue muted", title: "Where its commercial breaks go" }, `Cue points: ${cueLabel(item.cue_source)}`),
         item.categories.length ? el("span", { class: "tags" }, ...item.categories.map((c) => el("span", { class: "tag" }, c))) : "");
     });
     const pager = el("p", { class: "actions" },

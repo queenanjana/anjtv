@@ -457,8 +457,8 @@ See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
   - WHEN the admin views or sets the scan budget (console Sync page, or `GET`/`PUT /v1/admin/cue-scan-settings` with `max_minutes`, a whole number from 0 to 1440) THE SYSTEM SHALL store it, use it from the next run, and show how many items have each cue source; a value outside that range SHALL get 422 with `application/problem+json`.
   - WHEN the admin lists media items (`GET /v1/admin/media-items`) THE SYSTEM SHALL show each item's `cue_source` (`chapters`, `black_silence`, `manual`, `none` or `not_scanned`) and SHALL filter by it (`cue_source=…`), so the items whose breaks are spaced evenly can be listed.
 - Specs: [SPEC-003](specs/SPEC-003-commercial-cue-points.md)
-- Tests: `tests/acceptance/cue_points/test_cue_scan.py`, `tests/acceptance/cue_points/test_cue_order.py`, `tests/acceptance/cue_points/test_cue_settings.py` (acceptance, pending)
-- Interfaces: `cli:anjtv-cue-scan` · `cli:anjtv-sync` · `table:anjtv_cue_points` · `table:anjtv_media_items` · `table:anjtv_settings` · `file:/etc/anjtv/anjtv.env` · `GET /v1/admin/media-items` · `GET /v1/admin/cue-scan-settings` · `PUT /v1/admin/cue-scan-settings` · `screen:AdminSync`
+- Tests: `tests/acceptance/cue_points/test_cue_scan.py`, `tests/acceptance/cue_points/test_cue_order.py`, `tests/acceptance/cue_points/test_cue_settings.py` (acceptance), `tests/unit/test_cue_store.py`, `tests/unit/test_cue_budget.py`, `tests/unit/test_cue_scan_order.py`, `tests/unit/test_cue_scan_settings_api.py`, `tests/unit/test_cue_detect.py`, `tests/unit/test_cue_scan_cli.py`, `tests/unit/test_cue_background.py`, `tests/unit/test_media_items_api.py`, `tests/unit/test_admin_console.py`, `tests/unit/test_plex_sync.py` (unit)
+- Interfaces: `cli:anjtv-cue-scan` · `cli:anjtv-sync` · `table:anjtv_cue_points` · `table:anjtv_media_items` · `table:anjtv_settings` · `file:/etc/anjtv/anjtv.env` · `GET /v1/admin/media-items` · `GET /v1/admin/cue-scan-settings` · `PUT /v1/admin/cue-scan-settings` · `screen:AdminContent` · `screen:AdminSync` · `file:deploy/systemd/anjtv-cue-scan.service`
 
 ### REQ-039: View, override and rescan cue points in the console
 - Status: Proposed
@@ -475,11 +475,13 @@ See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
 
 ## Changelog
 <!-- Newest first. ISO 8601 UTC. One line per change: what changed and why. -->
+- 2026-12-14T21:30:00.000Z SPEC-003-PHASE-01 (#112): revision 2 built: scheduled items scanned first, then newest; budget 240 min by default, set on the console's Sync page (`/v1/admin/cue-scan-settings`, `anjtv_settings`); `test_cue_order.py` and `test_cue_settings.py` enabled.
 - 2026-12-14T20:53:12.000Z: SPEC-006-PHASE-01 built (PR #117): the TV app prefers English audio (REQ-040), shows English subtitles inside the file when on and none when off (REQ-041 criteria 1, 6–8), and the Guide has the Subtitles switch, saved on the TV as `subtitles_enabled` (REQ-042). Tests lines updated; REQ-040 to REQ-042 stay Proposed until phase 2 is released.
 - 2026-12-14T20:50:27.000Z: SPEC-003 plan revision 2 (UC-010, UC-011 in phase 1) approved by 223433117+queenanjana@users.noreply.github.com (chat).
 - 2026-12-14T20:37:04.000Z: No requirement change. SPEC-006 implementation plan approved by Anjana (chat).
 - 2026-12-14T20:36:44.000Z: SPEC-003 revision 2 approved by 223433117+queenanjana@users.noreply.github.com (chat).
 - 2026-12-14T20:30:00.000Z: SPEC-003 revision 2 (Anjana): REQ-038 scans scheduled episodes first, then newest items; default budget 4 hours, editable in the console (`/v1/admin/cue-scan-settings`, new `anjtv_settings` table). The production library is 34,682 items, not ~1,800.
+- 2026-12-14T18:30:00.000Z SPEC-003-PHASE-01 (#112): cue-point scan and storage built (REQ-038) with the Content page's cue-source column and filter (REQ-039 criterion 6); `test_cue_scan.py` enabled and linked. Status stays Proposed until the spec's last phase is released.
 - 2026-12-14T18:25:00.000Z: No requirement change. SPEC-006 implementation plan written (`docs/plans/SPEC-006-plan.md`): two phases (English audio, in-file subtitles and the Guide toggle; then Plex subtitles).
 - 2026-12-14T18:00:00.000Z: REQ-033 to REQ-037 Implemented (SPEC-005, both phases released, PHASE-02 as `release-2026-12-14.1`); SPEC-005 Implemented, plan rows Released. REQ-003, REQ-004, REQ-016, REQ-021 and REQ-022 stay Proposed until SPEC-001 finishes.
 - 2026-12-14T17:56:07.000Z: SPEC-006 approved by Anjana (chat); REQ-040, REQ-041 and REQ-042 stay Proposed until built.
