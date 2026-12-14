@@ -1,12 +1,13 @@
 # SPEC-003: Commercial breaks at each episode's natural cue points
 
-- Status: Approved
+- Status: In Review
 - Author: Claude (for Anjana)
 - Created: 2026-12-13T13:25:00.000Z
 - Revised: 2026-12-14T17:15:00.000Z (design written; admin view, override and rescan added at Anjana's request)
 - Revision 2: 2026-12-14T20:30:00.000Z (Anjana, after a test scan on production: the library is 34,682 items, not ~1,800; scan scheduled episodes first, 4-hour default budget, budget editable in the console)
+- Revision 3: 2026-12-14T21:40:00.000Z (Anjana: move breaks to cue points in the schedule already built, without a rebuild)
 - PR: #91, revision 2: #116
-- Approved by: 223433117+queenanjana@users.noreply.github.com (chat) for revision 1 and revision 2
+- Approved by: 223433117+queenanjana@users.noreply.github.com (chat) for revision 1 and revision 2; revision 3 awaiting approval
 - Approved at: 2026-12-14T17:20:43.000Z (revision 1); 2026-12-14T20:36:44.000Z (revision 2)
 - Requirements: adds REQ-031, REQ-038, REQ-039 · changes none · retires none
 - Interfaces: `cli:anjtv-build` · `cli:anjtv-sync` · `cli:anjtv-cue-scan` · `table:anjtv_cue_points` · `table:anjtv_media_items` · `file:/etc/anjtv/anjtv.env` · `table:anjtv_settings` · `GET /v1/admin/cue-scan-settings` · `PUT /v1/admin/cue-scan-settings` · `screen:AdminSync` · `GET /v1/admin/media-items` · `GET /v1/admin/media-items/{media_item_id}/cue-points` · `PUT /v1/admin/media-items/{media_item_id}/cue-points` · `POST /v1/admin/media-items/{media_item_id}/cue-scans` · `screen:AdminContent` · `screen:AdminCuePoints` · `GET /v1/channels/{channel_number}/now-playing` · `GET /v1/guide`
@@ -55,6 +56,7 @@
 - WHEN a media item has more cue points than the slot has breaks THE SYSTEM SHALL use, for each break, the unused cue point closest in time to an even split of the episode (break k of n aims at k/(n+1) of its length).
 - WHEN a media item has fewer cue points than the slot has breaks THE SYSTEM SHALL use every cue point and fill the slot's spare time with longer breaks, not extra breaks.
 - WHEN a media item has no cue points (`none` or `not_scanned`) THE SYSTEM SHALL space its breaks evenly, as today.
+- WHEN the admin starts "Move breaks to cue points" (console Sync page, or `POST /v1/admin/rebuilds` with `"mode": "cues"`) THE SYSTEM SHALL, for every scheduled program that hasn't started yet and whose media item has cue points, move its breaks to its cue points by the rules above, keeping the program's start and end time, which program airs, and the same commercials and filler (fewer cue points than breaks join breaks into longer ones); programs already on air and items without cue points stay as they are, and the run is recorded in the sync/rebuild history (kind `rebuild`, `mode` `cues`). (Revision 3)
 
 ### REQ-039: View, override and rescan cue points in the console
 - WHEN the admin opens a media item's cue points (console, or `GET /v1/admin/media-items/{media_item_id}/cue-points`) THE SYSTEM SHALL show its cue times, their source, whether they are an admin override, when it was scanned, and whether the file has changed since then.
@@ -107,6 +109,12 @@
 - `LiquidBlock.clip_break_points` (FS42 fork) changes from picking by list position to picking by time: for break k of n, the unused cue point nearest to k/(n+1) of the content length, keeping their order.
 - Break count and lengths still come from FS42's existing rules (`break_duration`, the slot's spare time). Fewer cue points than breaks gives fewer, longer breaks, which is FS42's behaviour today.
 
+### Move breaks in place (revision 3)
+- `anjtv-build --move-breaks` (and `POST /v1/admin/rebuilds` with `"mode": "cues"`, which runs it in the background like `"mode": "breaks"`). Like Refresh breaks (REQ-032), it edits `liquid_blocks.plan_json` in one `BEGIN IMMEDIATE` transaction and never calls FS42's builder.
+- For each block whose `start_time` is after now and whose plan plays one feature file in several pieces with breaks between them: the file's cue points come from `anjtv_cue_points` (by real path). The breaks between pieces are kept in order, each break being the run of non-feature entries between two pieces. With n breaks, cue points are picked by the same time rule as the build; with fewer cue points than breaks, neighbouring breaks are joined so there is one per cue point. The pieces are re-cut at the chosen cue points. Bumps before the first piece or after the last stay where they are.
+- The block's entries are the same clips with the same total length, so the program's start and end and the next block don't move. Blocks with no cue points, or that play several files (clip blocks), are left alone.
+- The run summary records `mode: cues` and the number of programs moved per station.
+
 ### API (admin key, `/v1/admin`)
 - `GET /v1/admin/media-items`: each item gains `cue_source`; new filter `cue_source`.
 - `GET /v1/admin/media-items/{media_item_id}/cue-points` → `200`:
@@ -119,6 +127,7 @@
 - `PUT /v1/admin/cue-scan-settings` with `{"max_minutes": 0-1440}` → `200` with the same body; 422 problem otherwise. `0` pauses background scans.
 
 ### Console
+- Sync page (revision 3): a "Move breaks to cue points" button beside Refresh breaks, with a note that it keeps today's schedule and only moves breaks in programs that haven't started.
 - Sync page: a "Cue-point scan" section with the nightly budget (minutes, Save) and the count of items by cue source, so the admin can watch the backlog shrink.
 - Content page: a "Cue points" column (Chapters, Black + silence, Manual, None, Not scanned) and a "Cue points" filter, including "None or not scanned (even spacing)".
 - A media item's page (`screen:AdminCuePoints`): a bar showing the episode's length with a mark at each cue point, and the list of times as `H:MM:SS.mmm`, editable (add, remove, change). "Save as override" stores them. An "Admin override" badge, with "File changed since override" when it applies, and a "Remove override and rescan" button.
@@ -152,6 +161,9 @@ Fixture: `tests/acceptance/cue_points/conftest.py` makes three 22-minute clips o
 | REQ-031 | `cue_points/test_break_placement.py::test_req031_breaks_start_at_cue_points` | cue export to FS42 tables |
 | REQ-031 | `cue_points/test_break_placement.py::test_req031_extra_cue_points_chosen_by_time` | `clip_break_points` by time |
 | REQ-031 | `cue_points/test_break_placement.py::test_req031_no_cue_points_spaced_evenly` | |
+| REQ-031 | `cue_points/test_move_breaks.py::test_req031_move_breaks_in_place` | re-cutting a block plan; joining breaks |
+| REQ-031 | `cue_points/test_move_breaks.py::test_req031_no_cue_points_stay_as_they_are` | |
+| REQ-031 | `cue_points/test_move_breaks.py::test_req031_move_breaks_in_the_console` | |
 | REQ-039 | `cue_points/test_cue_admin.py::test_req039_view_cue_points` | |
 | REQ-039 | `cue_points/test_cue_admin.py::test_req039_override_saved` | validation |
 | REQ-039 | `cue_points/test_cue_admin.py::test_req039_invalid_override_rejected` | |
@@ -195,7 +207,7 @@ None: REQ-031, REQ-038 and REQ-039 are new; no requirement is changed or retired
 | At risk | `tests/acceptance/tv_app/test_guide.py` | REQ-019 | | shares interface with REQ-019 | keep (expected to pass) |
 | At risk | `tests/acceptance/tv_app/test_live_tuning.py` | REQ-017 | | shares interface with REQ-017; mentions `/v1/channels/{channel_number}/now-playing` | keep (expected to pass) |
 
-Tier 2 review: compared the new criteria with every candidate the script listed, most closely REQ-008 (gapless schedules), REQ-011 (filler breaks show the placeholder card), REQ-025 (anjtv tables in one SQLite file), REQ-005 (Plex sync), REQ-029 (console content list) and REQ-032 (Refresh breaks). None contradict them: breaks still fill the slot and still play the current filler; only where the episode is cut changes. `anjtv_cue_points` is one more `anjtv_` table in the same file, as REQ-025 describes. The scan runs after a sync and doesn't change the sync's own result. The `cue_source` field and filter add to REQ-029's content list without changing its existing filters. Refresh breaks keeps every break's start and end, whatever placed them.
+Tier 2 review (revision 3 adds REQ-031's move-breaks criterion; it is a separate mode from Refresh breaks, whose REQ-032 criteria still hold for `"mode": "breaks"`): compared the new criteria with every candidate the script listed, most closely REQ-008 (gapless schedules), REQ-011 (filler breaks show the placeholder card), REQ-025 (anjtv tables in one SQLite file), REQ-005 (Plex sync), REQ-029 (console content list) and REQ-032 (Refresh breaks). None contradict them: breaks still fill the slot and still play the current filler; only where the episode is cut changes. `anjtv_cue_points` is one more `anjtv_` table in the same file, as REQ-025 describes. The scan runs after a sync and doesn't change the sync's own result. The `cue_source` field and filter add to REQ-029's content list without changing its existing filters. Refresh breaks keeps every break's start and end, whatever placed them.
 
 Post-implementation check: no regression runs yet (Anjana's manual-tests rule); compare with this table when the suite is next run.
 
