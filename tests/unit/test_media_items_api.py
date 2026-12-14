@@ -118,3 +118,52 @@ def test_paging_and_limits(client):
         client.get("/v1/admin/media-items", params={"channel_number": 99}).status_code
         == 404
     )
+
+
+def _cue(client, title, source):
+    from anjtv.cues import store as cues
+
+    with db.connect() as connection:
+        (item_id,) = connection.execute(
+            "SELECT media_item_id FROM anjtv_media_items WHERE title = ?", (title,)
+        ).fetchone()
+        cues.save_scan(
+            connection,
+            item_id,
+            source,
+            [300_000] if source != "none" else [],
+            cues.FileStamp(1, "2026-12-14T17:00:00.000Z"),
+        )
+
+
+@pytest.mark.req("REQ-038")
+def test_items_carry_their_cue_source(client):
+    _cue(client, "Pilot", "chapters")
+    _cue(client, "Elf", "none")
+    items = client.get("/v1/admin/media-items").json()["media_items"]
+    sources = {i["title"]: i["cue_source"] for i in items}
+    assert sources == {
+        "Pilot": "chapters",
+        "Naked Time": "not_scanned",
+        "Elf": "none",
+        "Heat": "not_scanned",
+    }
+
+
+@pytest.mark.req("REQ-038", "REQ-039")
+def test_filter_by_cue_source(client):
+    _cue(client, "Pilot", "black_silence")
+    _cue(client, "Elf", "none")
+    assert _titles(client, cue_source="black_silence") == ["Pilot"]
+    assert set(_titles(client, cue_source="none,not_scanned")) == {
+        "Naked Time",
+        "Elf",
+        "Heat",
+    }
+
+
+@pytest.mark.req("REQ-038")
+def test_unknown_cue_source_is_rejected(client):
+    response = client.get("/v1/admin/media-items", params={"cue_source": "guess"})
+    assert response.status_code == 422
+    assert response.headers["content-type"].startswith("application/problem+json")

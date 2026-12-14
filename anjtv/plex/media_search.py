@@ -11,7 +11,10 @@ from dataclasses import dataclass
 from typing import Any
 
 from anjtv.channels.schema import Channel
+from anjtv.cues import store as cue_store
 from anjtv.plex import media_items, rules
+
+CUE_SOURCES = (*cue_store.SOURCES, cue_store.NOT_SCANNED)
 
 
 @dataclass(frozen=True)
@@ -23,6 +26,7 @@ class Filters:
     genre: str | None = None
     category: str | None = None
     channel: Channel | None = None  # items the channel's rules select
+    cue_sources: frozenset[str] = frozenset()  # any of CUE_SOURCES (REQ-038)
 
 
 def _has(values: tuple[str, ...], wanted: str) -> bool:
@@ -48,7 +52,9 @@ def _keep(item: media_items.MediaItem, f: Filters) -> bool:
     return f.channel is None or rules.matches(f.channel, item, item.local_path)
 
 
-def as_dict(media_item_id: int, item: media_items.MediaItem) -> dict[str, Any]:
+def as_dict(
+    media_item_id: int, item: media_items.MediaItem, cue_source: str
+) -> dict[str, Any]:
     return {
         "media_item_id": media_item_id,
         **item.summary_dict(),
@@ -58,6 +64,7 @@ def as_dict(media_item_id: int, item: media_items.MediaItem) -> dict[str, Any]:
         "genres": list(item.genres),
         "labels": list(item.labels),
         "categories": list(item.categories),
+        "cue_source": cue_source,
     }
 
 
@@ -70,11 +77,24 @@ def search(
             "SELECT plex_rating_key, media_item_id FROM anjtv_media_items"
         )
     )
-    found = [i for i in media_items.load_all(connection) if _keep(i, filters)]
+    cues = dict(
+        connection.execute("SELECT media_item_id, source FROM anjtv_cue_points")
+    )
+
+    def cue_source(item: media_items.MediaItem) -> str:
+        return str(cues.get(ids[item.rating_key], cue_store.NOT_SCANNED))
+
+    found = [
+        i
+        for i in media_items.load_all(connection)
+        if _keep(i, filters)
+        and (not filters.cue_sources or cue_source(i) in filters.cue_sources)
+    ]
     start = (page - 1) * page_size
     return {
         "media_items": [
-            as_dict(ids[i.rating_key], i) for i in found[start : start + page_size]
+            as_dict(ids[i.rating_key], i, cue_source(i))
+            for i in found[start : start + page_size]
         ],
         "page": page,
         "page_size": page_size,

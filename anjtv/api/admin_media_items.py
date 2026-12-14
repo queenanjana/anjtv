@@ -1,7 +1,8 @@
 """`GET /v1/admin/media-items` (admin key): search and filter synced media, paged (REQ-029).
 
-Filters: `query` (title or show), `show`, `year`, `collection`, `genre`, `category` and
-`channel_number` (the items that channel's rules select). `page` counts from 1; `page_size`
+Filters: `query` (title or show), `show`, `year`, `collection`, `genre`, `category`,
+`channel_number` (the items that channel's rules select) and `cue_source` (one or more of
+`chapters`, `black_silence`, `manual`, `none`, `not_scanned`, comma-separated; REQ-038). `page` counts from 1; `page_size`
 defaults to 50, at most 200.
 """
 
@@ -38,6 +39,18 @@ def _channel(connection: sqlite3.Connection, number: int) -> Channel:
     return channel
 
 
+def _cue_sources(raw: str | None) -> frozenset[str]:
+    wanted = frozenset(v.strip() for v in (raw or "").split(",") if v.strip())
+    unknown = sorted(wanted - set(media_search.CUE_SOURCES))
+    if unknown:
+        raise ProblemError(
+            422,
+            "Unknown cue source",
+            f"cue_source must be one of {', '.join(media_search.CUE_SOURCES)}; got {', '.join(unknown)}",
+        )
+    return wanted
+
+
 @router.get("/media-items")
 def list_media_items(
     query: str | None = None,
@@ -47,6 +60,7 @@ def list_media_items(
     genre: str | None = None,
     category: str | None = None,
     channel_number: int | None = None,
+    cue_source: str | None = None,
     page: int = Query(1, ge=1),
     page_size: int = Query(50, ge=1, le=200),
 ) -> dict[str, Any]:
@@ -62,5 +76,6 @@ def list_media_items(
             genre=genre or None,
             category=category or None,
             channel=channel,
+            cue_sources=_cue_sources(cue_source),
         )
         return media_search.search(connection, filters, page, page_size)
