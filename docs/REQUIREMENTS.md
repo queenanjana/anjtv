@@ -1,6 +1,6 @@
 # Requirements: anjtv
 
-- Last updated: 2026-12-14T18:01:00.000Z
+- Last updated: 2026-12-14T17:56:07.000Z
 
 What the application does now. Every functionality or behaviour change updates this file in the same change.
 See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
@@ -474,8 +474,8 @@ See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
 ## Changelog
 <!-- Newest first. ISO 8601 UTC. One line per change: what changed and why. -->
 - 2026-12-14T17:56:07.000Z: SPEC-006 approved by Anjana (chat); REQ-040, REQ-041 and REQ-042 stay Proposed until built.
-- 2026-12-14T18:00:00.000Z: SPEC-006 revised in review (Anjana): REQ-041 English only, from inside the file and/or from Plex (external streams recorded at sync in `anjtv_subtitle_streams` and fetched through the Plex API), no folder scan; off means no subtitles.
-- 2026-12-14T17:55:00.000Z: SPEC-006 written for review (Anjana): REQ-040 (English audio track first), REQ-041 (English subtitles, inside the file or beside it, served by `GET /v1/subtitles/{subtitle_id}`) and REQ-042 (Subtitles toggle in the Guide) proposed.
+- 2026-12-14T17:55:00.000Z: SPEC-006 revised in review (Anjana): REQ-041 English only, from inside the file and/or from Plex (external streams recorded at sync in `anjtv_subtitle_streams` and fetched through the Plex API), no folder scan; off means no subtitles.
+- 2026-12-14T17:50:00.000Z: SPEC-006 written for review (Anjana): REQ-040 (English audio track first), REQ-041 (English subtitles, inside the file or beside it, served by `GET /v1/subtitles/{subtitle_id}`) and REQ-042 (Subtitles toggle in the Guide) proposed.
 - 2026-12-14T17:35:00.000Z: No requirement change. SPEC-003 implementation plan written (`docs/plans/SPEC-003-plan.md`): three phases (cue scan and storage, break placement, console override and rescan).
 - 2026-12-14T17:30:00.000Z: REQ-019 tweak (direct update, Anjana): Guide grid boxes show the show title instead of the episode title; the details view is unchanged.
 - 2026-12-14T17:20:43.000Z: SPEC-003 approved by Anjana (chat); REQ-031, REQ-038 and REQ-039 stay Proposed until built.

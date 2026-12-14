@@ -2,8 +2,8 @@
 
 - Status: Approved
 - Author: Claude (for Anjana)
-- Created: 2026-12-14T17:55:00.000Z
-- Revised: 2026-12-14T18:00:00.000Z (Anjana: English only, in-file and/or Plex subtitles, no folder scan; off means none)
+- Created: 2026-12-14T17:50:00.000Z
+- Revised: 2026-12-14T17:55:00.000Z (Anjana: English only, in-file and/or Plex subtitles, no folder scan; off means none)
 - PR: #113
 - Approved by: 223433117+queenanjana@users.noreply.github.com (chat)
 - Approved at: 2026-12-14T17:56:07.000Z
