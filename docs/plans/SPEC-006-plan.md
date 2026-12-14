@@ -138,10 +138,10 @@
 | PHASE-01 | UC-001 | T02 | #117 | Done |
 | PHASE-01 | UC-002 | T01 | #117 | Done |
 | PHASE-01 | UC-002 | T02 | #117 | Done |
-| PHASE-02 | UC-003 | T01 | | Blocked |
-| PHASE-02 | UC-003 | T02 | | Blocked |
-| PHASE-02 | UC-003 | T03 | | Blocked |
-| PHASE-02 | UC-004 | T01 | | Blocked |
+| PHASE-02 | UC-003 | T01 | | Done |
+| PHASE-02 | UC-003 | T02 | | Not started |
+| PHASE-02 | UC-003 | T03 | | Not started |
+| PHASE-02 | UC-004 | T01 | | Not started |
 
 ## Risks and Open Questions
 - Media3 side-loaded subtitles need the device token on the request. The app's OkHttp client already adds it for `/v1/media`; the subtitle URL goes through the same data source factory.
@@ -153,3 +153,4 @@
 |---|---|---|---|---|---|
 | 2026-12-14 | `test_req041_off_shows_no_subtitles` and `test_req042_toggle_applies_to_every_channel` stay pending in phase 1 and are enabled by UC-004-T01 | both tune staging channel 97, which phase 2 adds; enabled in phase 1 they would fail for a missing channel. Their criteria (UC-002 #2, #6) are still covered in phase 1 by the unit tests and the other toggle tests | #117 | 223433117+queenanjana@users.noreply.github.com (chat, 2026-12-14T21:11:48.000Z) | SPEC-006-UC-002, SPEC-006-UC-004 |
 | 2026-12-14 | UC-003-T01's migration is `0092_subtitle_streams.sql`, not `0090_…` | SPEC-003-PHASE-01 (#112, merged and in production) took `0090_cue_points.sql` and `0091_settings.sql`; a second 0090 would clash. No behaviour change | #117 | Claude (file name only; flagged to Anjana) | SPEC-006-UC-003 |
+| 2026-12-14 | UC-003-T01: the Plex sync also fetches full metadata for every episode (batches of 100), not only for shows and movies | the spec assumed the sync already had each item's full metadata; it had it for movies and shows only, and Plex's episode lists carry no `Stream` entries. Roughly one extra Plex request per 100 episodes per sync | (phase 2 PR) | awaiting Anjana's approval | SPEC-006-UC-003 |
