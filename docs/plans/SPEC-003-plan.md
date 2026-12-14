@@ -5,8 +5,8 @@
 - Author: Claude (for Anjana)
 - Created: 2026-12-14T17:35:00.000Z
 - PR: #111
-- Approved by: 223433117+queenanjana@users.noreply.github.com (chat) for revision 1 and revision 2
-- Approved at: 2026-12-14T17:42:10.000Z (revision 1); 2026-12-14T20:50:27.000Z (revision 2)
+- Approved by: 223433117+queenanjana@users.noreply.github.com (chat) for revision 1, revision 2 and revision 3
+- Approved at: 2026-12-14T17:42:10.000Z (revision 1); 2026-12-14T20:50:27.000Z (revision 2); 2026-12-14T21:30:01.000Z (revision 3)
 
 ## Overview
 Three phases. Phase 1 finds and stores cue points and shows each item's cue source in the console, so the admin can see how many episodes have cue points before anything about playback changes. Phase 2 places breaks at the stored cue points. Phase 3 adds the per-item cue-point page with override and rescan. Phases 2 and 3 both need phase 1 and nothing from each other, so they may run in parallel (they touch different files: the build and FS42 fork in phase 2, the admin API and console in phase 3).
@@ -115,7 +115,7 @@ Phase 1 adds a table (a data model change), so its phase PR asks for Anjana's re
 ### SPEC-003-PHASE-02: Place breaks at cue points
 - Branch: `spec-003/phase-02-break-placement`
 - Depends on: SPEC-003-PHASE-01
-- User-visible result: schedules built after this phase put commercial breaks at each episode's cue points; episodes with none keep evenly spaced breaks.
+- User-visible result: schedules built after this phase put commercial breaks at each episode's cue points; episodes with none keep evenly spaced breaks. "Move breaks to cue points" on the Sync page does the same for the schedule already built (revision 3).
 - Delivers: REQ-031
 
 #### SPEC-003-UC-004: Breaks start at cue points
@@ -163,6 +163,24 @@ Phase 1 adds a table (a data model change), so its phase PR asks for Anjana's re
 | Task | Summary | Depends on |
 |---|---|---|
 | SPEC-003-UC-006-T01 | Unit test that an item with no cue row leaves FS42 with no points (even spacing); remove the pending marker from `test_break_placement.py`; REQUIREMENTS test links for REQ-031 | UC-004-T01, UC-005-T01 |
+
+#### SPEC-003-UC-012: Move breaks to cue points without a rebuild
+- As the admin, I want the schedule already built to use the cue points scanned so far, without changing which episode airs when.
+- Requirements: REQ-031 (revision 3)
+- Acceptance criteria:
+
+| # | Given | When | Then | Tests |
+|---|---|---|---|---|
+| 1 | a built schedule and an episode with stored cue points | the admin moves breaks | programs not yet started are cut at cue points; every program's start and end are unchanged; the run is in the history as `mode: cues` | `tests/acceptance/cue_points/test_move_breaks.py::test_req031_move_breaks_in_place`; `tests/unit/test_move_breaks.py` |
+| 2 | an episode with no cue points | the admin moves breaks | its breaks stay where they were | `tests/acceptance/cue_points/test_move_breaks.py::test_req031_no_cue_points_stay_as_they_are`; `tests/unit/test_move_breaks.py` |
+| 3 | the console's Sync page | the admin presses Move breaks to cue points | the move runs and shows in the history | `tests/acceptance/cue_points/test_move_breaks.py::test_req031_move_breaks_in_the_console`; `tests/unit/test_admin_console.py` |
+
+- Tasks:
+
+| Task | Summary | Depends on |
+|---|---|---|
+| SPEC-003-UC-012-T01 | `anjtv/channels/move_breaks.py` and `anjtv-build --move-breaks`: re-cut not-yet-started single-file blocks at cue points (same time rule; neighbouring breaks joined when there are fewer cue points), one transaction; unit tests | UC-005-T01 |
+| SPEC-003-UC-012-T02 | `POST /v1/admin/rebuilds` `"mode": "cues"`; Sync page button and history name; remove the pending marker from `test_move_breaks.py`; REQUIREMENTS links | T01 |
 
 ### SPEC-003-PHASE-03: View, override and rescan cue points
 - Branch: `spec-003/phase-03-cue-admin`
@@ -237,6 +255,7 @@ Phase 1 adds a table (a data model change), so its phase PR asks for Anjana's re
 | REQ-031 criterion 2 (extra cue points by time) | SPEC-003-UC-005 |
 | REQ-031 criterion 3 (fewer cue points, longer breaks) | SPEC-003-UC-004 |
 | REQ-031 criterion 4 (none: even spacing) | SPEC-003-UC-006 |
+| REQ-031 criterion 5 (move breaks in place, revision 3) | SPEC-003-UC-012 |
 | REQ-039 criterion 1 (view) | SPEC-003-UC-007 |
 | REQ-039 criterion 2 (save override) | SPEC-003-UC-008 |
 | REQ-039 criterion 3 (reject invalid times) | SPEC-003-UC-008 |
@@ -262,6 +281,8 @@ Phase 1 adds a table (a data model change), so its phase PR asks for Anjana's re
 | PHASE-02 | UC-004 | T01 | | Blocked |
 | PHASE-02 | UC-005 | T01 | | Blocked |
 | PHASE-02 | UC-006 | T01 | | Blocked |
+| PHASE-02 | UC-012 | T01 | | Blocked |
+| PHASE-02 | UC-012 | T02 | | Blocked |
 | PHASE-03 | UC-007 | T01 | | Blocked |
 | PHASE-03 | UC-007 | T02 | | Blocked |
 | PHASE-03 | UC-008 | T01 | | Blocked |
@@ -279,3 +300,4 @@ Phase 1 adds a table (a data model change), so its phase PR asks for Anjana's re
 | Date | Change | Reason | PR | Approved by | Use cases affected |
 |---|---|---|---|---|---|
 | 2026-12-14T20:30:00.000Z | PHASE-01 gains UC-010 (scheduled episodes first) and UC-011 (budget in the console, default 4 hours) | SPEC-003 revision 2: the production library is 34,682 items, not ~1,800 | #116 | 223433117+queenanjana@users.noreply.github.com (chat, 2026-12-14T20:50:27.000Z) | UC-010, UC-011 added; UC-002 default budget 240 |
+| 2026-12-14T21:40:00.000Z | PHASE-02 gains UC-012 (move breaks to cue points without a rebuild) | SPEC-003 revision 3 (Anjana) | #119 | 223433117+queenanjana@users.noreply.github.com (chat, 2026-12-14T21:30:01.000Z) | UC-012 added |

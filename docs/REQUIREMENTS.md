@@ -440,9 +440,10 @@ See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
   - WHEN a media item has more cue points than the slot has breaks THE SYSTEM SHALL use, for each break, the unused cue point closest in time to an even split of the episode (break k of n aims at k/(n+1) of its length).
   - WHEN a media item has fewer cue points than the slot has breaks THE SYSTEM SHALL use every cue point and fill the slot's spare time with longer breaks, not extra breaks.
   - WHEN a media item has no cue points (`none` or `not_scanned`) THE SYSTEM SHALL space its breaks evenly, as today.
+  - WHEN the admin starts "Move breaks to cue points" (console Sync page, or `POST /v1/admin/rebuilds` with `"mode": "cues"`) THE SYSTEM SHALL, for every scheduled program that hasn't started yet and whose media item has cue points, move its breaks to its cue points by the rules above, keeping the program's start and end time, which program airs, and the same commercials and filler (fewer cue points than breaks join breaks into longer ones); programs already on air and items without cue points stay as they are, and the run is recorded in the sync/rebuild history (kind `rebuild`, `mode` `cues`).
 - Specs: [SPEC-003](specs/SPEC-003-commercial-cue-points.md)
-- Tests: `tests/acceptance/cue_points/test_break_placement.py` (acceptance, pending)
-- Interfaces: `cli:anjtv-build` · `table:anjtv_cue_points` · `GET /v1/channels/{channel_number}/now-playing` · `GET /v1/guide`
+- Tests: `tests/acceptance/cue_points/test_break_placement.py`, `tests/acceptance/cue_points/test_move_breaks.py` (acceptance, pending)
+- Interfaces: `cli:anjtv-build` · `table:anjtv_cue_points` · `table:liquid_blocks` · `POST /v1/admin/rebuilds` · `screen:AdminSync` · `table:anjtv_sync_runs` · `GET /v1/channels/{channel_number}/now-playing` · `GET /v1/guide`
 
 ### REQ-038: Cue-point scan and storage
 - Status: Proposed
@@ -475,6 +476,8 @@ See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
 
 ## Changelog
 <!-- Newest first. ISO 8601 UTC. One line per change: what changed and why. -->
+- 2026-12-14T21:30:01.000Z: SPEC-003 revision 3 and its plan revision approved by 223433117+queenanjana@users.noreply.github.com (chat).
+- 2026-12-14T21:40:00.000Z: SPEC-003 revision 3 (Anjana): REQ-031 gains "Move breaks to cue points", which moves breaks in the schedule already built (programs not yet started) without a rebuild.
 - 2026-12-14T21:30:00.000Z SPEC-003-PHASE-01 (#112): revision 2 built: scheduled items scanned first, then newest; budget 240 min by default, set on the console's Sync page (`/v1/admin/cue-scan-settings`, `anjtv_settings`); `test_cue_order.py` and `test_cue_settings.py` enabled.
 - 2026-12-14T21:20:53.000Z: No requirement change. SPEC-006's migration renamed `0092_subtitle_streams.sql` (SPEC-003 #112 took 0090 and 0091); PR #117 merged with main after #112.
 - 2026-12-14T20:53:12.000Z: SPEC-006-PHASE-01 built (PR #117): the TV app prefers English audio (REQ-040), shows English subtitles inside the file when on and none when off (REQ-041 criteria 1, 6–8), and the Guide has the Subtitles switch, saved on the TV as `subtitles_enabled` (REQ-042). Tests lines updated; REQ-040 to REQ-042 stay Proposed until phase 2 is released.
