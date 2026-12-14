@@ -476,8 +476,10 @@ See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
 ## Changelog
 <!-- Newest first. ISO 8601 UTC. One line per change: what changed and why. -->
 - 2026-12-14T20:50:27.000Z: SPEC-003 plan revision 2 (UC-010, UC-011 in phase 1) approved by 223433117+queenanjana@users.noreply.github.com (chat).
+- 2026-12-14T20:37:04.000Z: No requirement change. SPEC-006 implementation plan approved by Anjana (chat).
 - 2026-12-14T20:36:44.000Z: SPEC-003 revision 2 approved by 223433117+queenanjana@users.noreply.github.com (chat).
 - 2026-12-14T20:30:00.000Z: SPEC-003 revision 2 (Anjana): REQ-038 scans scheduled episodes first, then newest items; default budget 4 hours, editable in the console (`/v1/admin/cue-scan-settings`, new `anjtv_settings` table). The production library is 34,682 items, not ~1,800.
+- 2026-12-14T18:25:00.000Z: No requirement change. SPEC-006 implementation plan written (`docs/plans/SPEC-006-plan.md`): two phases (English audio, in-file subtitles and the Guide toggle; then Plex subtitles).
 - 2026-12-14T18:00:00.000Z: REQ-033 to REQ-037 Implemented (SPEC-005, both phases released, PHASE-02 as `release-2026-12-14.1`); SPEC-005 Implemented, plan rows Released. REQ-003, REQ-004, REQ-016, REQ-021 and REQ-022 stay Proposed until SPEC-001 finishes.
 - 2026-12-14T17:56:07.000Z: SPEC-006 approved by Anjana (chat); REQ-040, REQ-041 and REQ-042 stay Proposed until built.
 - 2026-12-14T17:55:00.000Z: SPEC-006 revised in review (Anjana): REQ-041 English only, from inside the file and/or from Plex (external streams recorded at sync in `anjtv_subtitle_streams` and fetched through the Plex API), no folder scan; off means no subtitles.
