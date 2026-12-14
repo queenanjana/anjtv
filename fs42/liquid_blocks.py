@@ -56,53 +56,33 @@ class LiquidBlock:
 
     @staticmethod
     def clip_break_points(break_points, max_breaks, content_duration):
-        # ensure start ordering
+        """Merge content segments down to `max_breaks` segments (anjtv REQ-031).
+
+        The segments start at cue points. With n = max_breaks - 1 breaks, break k of n uses the
+        unused cue point nearest k/(n+1) of the content's length (ties go to the earlier one), so
+        breaks spread through the episode however the cue points are bunched. Order is kept and
+        no content is skipped; there are only fewer breaks.
+        """
         break_points = MediaProcessor.calc_black_segments(break_points, content_duration)
 
-        # Handle edge cases
         if max_breaks <= 0 or len(break_points) == 0:
             return []
 
         if len(break_points) <= max_breaks:
             return break_points
 
-        # Merge adjacent chapters to create evenly-distributed segments
-        # This ensures no content is skipped, just fewer commercial breaks
-        max_breaks = int(max_breaks)
+        num_breaks = int(max_breaks) - 1
+        candidates = [bp["chapter_start"] for bp in break_points[1:]]
+        chosen = []
+        for k in range(1, num_breaks + 1):
+            target = k * content_duration / (num_breaks + 1)
+            unused = [c for c in candidates if c not in chosen]
+            chosen.append(min(unused, key=lambda c: (abs(c - target), c)))
+        chosen.sort()
 
-        # Calculate which chapter boundaries to keep as break insertion points
-        # For max_breaks segments, we need (max_breaks - 1) commercial breaks
-        num_breaks = max_breaks - 1
-
-        # Select evenly-distributed break positions
-        step = (len(break_points) - 1) / num_breaks if num_breaks > 0 else 0
-        break_indices = []
-        for i in range(1, max_breaks):  # Start from 1, not 0 (skip the first chapter start)
-            index = round(i * step)
-            if index not in break_indices and index < len(break_points):
-                break_indices.append(index)
-
-        # Create merged segments by combining chapters between selected break points
-        merged_segments = []
-        segment_start_idx = 0
-
-        for break_idx in break_indices:
-            # Merge all chapters from segment_start_idx to break_idx into one segment
-            merged_segment = {
-                "chapter_start": break_points[segment_start_idx]["chapter_start"],
-                "chapter_end": break_points[break_idx]["chapter_start"],
-            }
-            merged_segments.append(merged_segment)
-            segment_start_idx = break_idx
-
-        # Add the final segment (from last break to end)
-        final_segment = {
-            "chapter_start": break_points[segment_start_idx]["chapter_start"],
-            "chapter_end": break_points[-1]["chapter_end"],
-        }
-        merged_segments.append(final_segment)
-
-        return merged_segments
+        starts = [break_points[0]["chapter_start"]] + chosen
+        ends = chosen + [break_points[-1]["chapter_end"]]
+        return [{"chapter_start": s, "chapter_end": e} for s, e in zip(starts, ends)]
 
     def make_plan(self, catalog):
         # first, collect any reels (commercials and bumps) we might need to buffer to the requested duration
@@ -190,7 +170,8 @@ class LiquidBlock:
                 # only clip break_points if we have reel blocks to work with
                 # if reel_blocks is empty (e.g., diff <= 2), we don't need chapter-based breaks
                 if len(self.reel_blocks) > 0:
-                    break_points = self.clip_break_points(break_points, len(self.reel_blocks), self.content_duration())
+                    # one more segment than breaks, so every break starts at a cue point (anjtv REQ-031)
+                    break_points = self.clip_break_points(break_points, len(self.reel_blocks) + 1, self.content_duration())
                 else:
                     # no reel blocks = no buffer time = no breaks needed, clear break_points
                     break_points = []
