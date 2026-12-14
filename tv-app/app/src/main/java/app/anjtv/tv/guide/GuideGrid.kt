@@ -10,6 +10,9 @@ import java.time.temporal.ChronoUnit
 /** One box in a Guide row: a program, or an empty slot where the channel has nothing listed. */
 data class GuideCell(val start: Instant, val end: Instant, val program: GuideProgram?) {
     operator fun contains(time: Instant) = !time.isBefore(start) && time.isBefore(end)
+
+    /** What the box shows (REQ-019): the show's name, or the program title when it has no show. */
+    val label: String get() = program?.showTitle?.takeIf { it.isNotBlank() } ?: program?.title ?: ""
 }
 
 /**

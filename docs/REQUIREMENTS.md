@@ -207,8 +207,9 @@ See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
 - Acceptance criteria:
   - WHEN the user opens the Guide (Guide/Menu button or OK on live TV) THE SYSTEM SHALL show a cable-box grid: channels as rows, 30-minute columns, 3 hours visible, current time marked, scrollable up to 24 hours ahead.
   - WHEN the user selects a program airing now THE SYSTEM SHALL tune that channel; WHEN it's a future program THE SYSTEM SHALL show its details.
+  - WHEN the Guide shows a program in the grid THE SYSTEM SHALL label its box with the show title, or the program title when it has no show; the episode title and summary stay in its details.
 - Specs: [SPEC-001](specs/SPEC-001-plex-channels-guide-google-tv.md)
-- Tests: `tests/acceptance/tv_app/test_guide.py` (acceptance, pending)
+- Tests: `tests/acceptance/tv_app/test_guide.py` (acceptance, pending); `tests/acceptance/tv_app/test_guide_labels.py` (acceptance); `GuideCellLabelTest.kt` (unit)
 - Interfaces: `screen:Guide` · `GET /v1/guide`
 
 ### REQ-020: No signal
@@ -436,6 +437,7 @@ See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
 
 ## Changelog
 <!-- Newest first. ISO 8601 UTC. One line per change: what changed and why. -->
+- 2026-12-14T17:30:00.000Z: REQ-019 tweak (direct update, Anjana): Guide grid boxes show the show title instead of the episode title; the details view is unchanged.
 - 2026-12-14T17:20:43.000Z: SPEC-003 approved by Anjana (chat); REQ-031, REQ-038 and REQ-039 stay Proposed until built.
 - 2026-12-14T17:15:00.000Z: SPEC-003 written for review (Anjana): REQ-031 (breaks at natural cue points) rewritten, REQ-038 (cue-point scan and storage in `anjtv_cue_points`) and REQ-039 (view, override with `admin_override`, and rescan in the console) proposed.
 - 2026-12-14T17:00:00.000Z: REQ-013 bug fix (direct update): the daily `anjtv-build --extend` run rebuilt FS42's catalogue under new IDs while keeping the schedule, so guide programs lost their Plex title, episode and summary. Kept blocks are now re-pointed to the renumbered catalogue entries by file path; criterion added.
