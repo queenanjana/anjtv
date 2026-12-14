@@ -1,6 +1,6 @@
 # SPEC-005: Invite people to anjtv by email
 
-- Status: Approved
+- Status: Implemented
 - Author: Claude (for Anjana)
 - Created: 2026-12-13T14:30:00.000Z
 - PR: #104 (first version) · revision 2: #108
