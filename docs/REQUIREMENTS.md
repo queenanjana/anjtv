@@ -146,10 +146,11 @@ See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
 - Status: Proposed
 - Acceptance criteria:
   - WHEN a client calls `GET /v1/guide?start_time=<ISO UTC>&hours=<1..24>` THE SYSTEM SHALL return, per channel, the programs overlapping that window with `title`, `show_title`, `season_number`, `episode_number`, `year`, `summary`, `start_time`, `end_time` (commercial breaks folded into the program).
+  - WHEN the daily schedule run keeps and extends the schedule (REQ-008) THE SYSTEM SHALL still return the Plex `title`, `show_title`, season, episode and `summary` for programs scheduled before that run.
   - WHEN `hours` is outside 1–24 or `start_time` lacks a zone marker THE SYSTEM SHALL respond 400 with problem details.
 - Specs: [SPEC-001](specs/SPEC-001-plex-channels-guide-google-tv.md)
-- Tests: `tests/acceptance/api/test_guide.py` (acceptance, pending)
-- Interfaces: `GET /v1/guide`
+- Tests: `tests/acceptance/api/test_guide.py` (acceptance, pending); `tests/acceptance/api/test_guide_extend.py` (acceptance), `tests/unit/test_content_ids.py` (unit)
+- Interfaces: `GET /v1/guide` · `cli:anjtv-build` · `table:liquid_blocks` · `table:catalog_entries`
 
 ### REQ-014: Now playing / tune
 - Status: Proposed
@@ -436,6 +437,7 @@ See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
 ## Changelog
 <!-- Newest first. ISO 8601 UTC. One line per change: what changed and why. -->
 - 2026-12-14T17:30:00.000Z: SPEC-003 written for review (Anjana): REQ-031 (breaks at natural cue points) rewritten, REQ-038 (cue-point scan and storage in `anjtv_cue_points`) and REQ-039 (view, override with `admin_override`, and rescan in the console) proposed.
+- 2026-12-14T17:00:00.000Z: REQ-013 bug fix (direct update): the daily `anjtv-build --extend` run rebuilt FS42's catalogue under new IDs while keeping the schedule, so guide programs lost their Plex title, episode and summary. Kept blocks are now re-pointed to the renumbered catalogue entries by file path; criterion added.
 - 2026-12-13T13:25:00.000Z: REQ-031 proposed in draft SPEC-003 (Anjana): commercial breaks at each episode's natural ad-break cue points; written down to revisit soon, not built.
 - 2026-12-13T21:00:00.000Z SPEC-005-PHASE-02 (#107): users, sign-in with email and code, new codes on request, devices by user and the TV account menu built; revision 2 acceptance tests enabled and linked (REQ-016, REQ-021, REQ-022, REQ-035, REQ-036, REQ-037). Staging shortens the code-request window (`ANJTV_CODE_REQUEST_WINDOW_MINUTES`, default 60) so the tests can follow each other.
 - 2026-12-13T20:45:00.000Z: SPEC-005 revised (Anjana): REQ-035 to REQ-037 proposed (users, new codes by email, the TV app's account menu); REQ-003, REQ-004, REQ-016, REQ-021, REQ-022, REQ-033 and REQ-034 changed: devices and codes belong to users, the TV signs in with email and code, the device list shows users with pages of 50 and a user search.
