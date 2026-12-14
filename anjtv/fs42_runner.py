@@ -19,6 +19,7 @@ import sys
 from pathlib import Path
 
 from anjtv import fs42_bridge
+from anjtv.channels import content_ids
 
 log = logging.getLogger(__name__)
 
@@ -78,6 +79,10 @@ def build_stations(numbers: set[int], days: int, reset: bool = True) -> dict[int
             ShowCatalog(station, rebuild_catalog=True, skip_chapter_scan=True)
             if reset:
                 LiquidManager().reset_schedule(station)
+            else:  # the rebuild renumbered the catalogue the kept schedule points at
+                content_ids.repoint_content(
+                    str(manager.server_conf["db_path"]), station["network_name"]
+                )
             # FS42 schedules in naive local time; the container runs in UTC.
             end = LiquidAPI.get_extents(station)[1]
             LiquidSchedule(station).add_days(
