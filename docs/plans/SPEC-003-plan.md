@@ -1,12 +1,12 @@
 # SPEC-003 Implementation Plan: Commercial breaks at each episode's natural cue points
 
 - Spec: [SPEC-003](../specs/SPEC-003-commercial-cue-points.md)
-- Status: Approved
+- Status: In Review
 - Author: Claude (for Anjana)
 - Created: 2026-12-14T17:35:00.000Z
 - PR: #111
-- Approved by: 223433117+queenanjana@users.noreply.github.com (chat)
-- Approved at: 2026-12-14T17:42:10.000Z
+- Approved by: 223433117+queenanjana@users.noreply.github.com (chat) for revision 1; revision 2 awaiting approval
+- Approved at: 2026-12-14T17:42:10.000Z (revision 1)
 
 ## Overview
 Three phases. Phase 1 finds and stores cue points and shows each item's cue source in the console, so the admin can see how many episodes have cue points before anything about playback changes. Phase 2 places breaks at the stored cue points. Phase 3 adds the per-item cue-point page with override and rescan. Phases 2 and 3 both need phase 1 and nothing from each other, so they may run in parallel (they touch different files: the build and FS42 fork in phase 2, the admin API and console in phase 3).
@@ -19,7 +19,7 @@ Phase 1 adds a table (a data model change), so its phase PR asks for Anjana's re
 - Branch: `spec-003/phase-01-cue-scan`
 - Depends on: none
 - User-visible result: after a sync, each episode is scanned in the background. The console's Content page shows each item's cue source (Chapters, Black + silence, None, Not scanned) and can filter to the ones with none, and `anjtv-cue-scan` can be run by hand. Breaks don't move yet.
-- Delivers: REQ-038; REQ-039 criterion 6 (content list column and filter)
+- Delivers: REQ-038 (with revision 2: scan order and the console budget); REQ-039 criterion 6 (content list column and filter)
 
 #### SPEC-003-UC-001: Find a file's cue points
 - As the admin, I want each episode's natural act breaks found from its chapters, or else from black frames with silence, so that breaks can be placed between scenes.
@@ -77,6 +77,40 @@ Phase 1 adds a table (a data model change), so its phase PR asks for Anjana's re
 | SPEC-003-UC-003-T01 | `GET /v1/admin/media-items`: `cue_source` per item (`not_scanned` with no row) and the `cue_source` filter in `media_search`; unit tests | UC-001-T01 |
 | SPEC-003-UC-003-T02 | Console Content page: "Cue points" column and filter; unit test | T01 |
 | SPEC-003-UC-003-T03 | Remove the pending marker from `tests/acceptance/cue_points/test_cue_scan.py`; REQUIREMENTS test links for REQ-038 | UC-001, UC-002, T01 |
+
+#### SPEC-003-UC-010: Scan scheduled episodes first
+- As the admin, I want what airs soon scanned before the 34,000-item backlog, so that breaks improve within days.
+- Requirements: REQ-038 (revision 2)
+- Acceptance criteria:
+
+| # | Given | When | Then | Tests |
+|---|---|---|---|---|
+| 1 | items needing a scan, some in the next 7 days of schedule | a changed-files run starts | scheduled items are scanned first, soonest airing first, then the rest newest first | `tests/acceptance/cue_points/test_cue_order.py::test_req038_scheduled_items_scanned_first`; `tests/unit/test_cue_scan_order.py` |
+
+- Tasks:
+
+| Task | Summary | Depends on |
+|---|---|---|
+| SPEC-003-UC-010-T01 | `anjtv/cues/order.py`: media items in FS42's stored blocks for the next 7 days (by real file path), soonest first, then the rest by `updated_at` newest first; `--all-changed` uses it; unit tests | UC-002-T01 |
+
+#### SPEC-003-UC-011: Set the scan budget in the console
+- As the admin, I want to change the nightly scan budget and watch the backlog shrink, without editing the env file.
+- Requirements: REQ-038 (revision 2)
+- Acceptance criteria:
+
+| # | Given | When | Then | Tests |
+|---|---|---|---|---|
+| 1 | the admin key | `PUT /v1/admin/cue-scan-settings` with 0-1440 | stored, used from the next run, reported by `GET` with counts by cue source | `tests/acceptance/cue_points/test_cue_settings.py::test_req038_budget_set_in_console` |
+| 2 | the admin key | a value outside 0-1440 or not a whole number | 422 problem details; nothing changes | `tests/acceptance/cue_points/test_cue_settings.py::test_req038_invalid_budget_rejected` |
+| 3 | the console's Sync page | the admin saves a budget | it shows the budget and counts and saves the new value | `tests/acceptance/cue_points/test_cue_settings.py::test_req038_console_shows_budget_and_counts` |
+
+- Tasks:
+
+| Task | Summary | Depends on |
+|---|---|---|
+| SPEC-003-UC-011-T01 | Migration `0091_settings.sql` (`anjtv_settings`); budget precedence console > env > 240 in `anjtv-cue-scan`; unit tests | UC-002-T01 |
+| SPEC-003-UC-011-T02 | `GET`/`PUT /v1/admin/cue-scan-settings` with counts by cue source; unit tests | T01 |
+| SPEC-003-UC-011-T03 | Sync page "Cue-point scan" section; remove the pending marker from `test_cue_settings.py`; REQUIREMENTS links | T02 |
 
 ### SPEC-003-PHASE-02: Place breaks at cue points
 - Branch: `spec-003/phase-02-break-placement`
@@ -195,8 +229,10 @@ Phase 1 adds a table (a data model change), so its phase PR asks for Anjana's re
 | REQ-038 criterion 3 (60 s rules) | SPEC-003-UC-001 |
 | REQ-038 criterion 4 (what is stored) | SPEC-003-UC-001 |
 | REQ-038 criterion 5 (background scan of new and changed files) | SPEC-003-UC-002 |
-| REQ-038 criterion 6 (time budget) | SPEC-003-UC-002 |
-| REQ-038 criterion 7 (`cue_source` in the list) | SPEC-003-UC-003 |
+| REQ-038 criterion 6 (scan order, revision 2) | SPEC-003-UC-010 |
+| REQ-038 criterion 7 (budget, 240 default) | SPEC-003-UC-002, SPEC-003-UC-011 |
+| REQ-038 criterion 8 (budget in the console) | SPEC-003-UC-011 |
+| REQ-038 criterion 9 (`cue_source` in the list) | SPEC-003-UC-003 |
 | REQ-031 criterion 1 (breaks at cue points) | SPEC-003-UC-004 |
 | REQ-031 criterion 2 (extra cue points by time) | SPEC-003-UC-005 |
 | REQ-031 criterion 3 (fewer cue points, longer breaks) | SPEC-003-UC-004 |
@@ -219,6 +255,10 @@ Phase 1 adds a table (a data model change), so its phase PR asks for Anjana's re
 | PHASE-01 | UC-003 | T01 | | Not started |
 | PHASE-01 | UC-003 | T02 | | Not started |
 | PHASE-01 | UC-003 | T03 | | Not started |
+| PHASE-01 | UC-010 | T01 | | Not started |
+| PHASE-01 | UC-011 | T01 | | Not started |
+| PHASE-01 | UC-011 | T02 | | Not started |
+| PHASE-01 | UC-011 | T03 | | Not started |
 | PHASE-02 | UC-004 | T01 | | Blocked |
 | PHASE-02 | UC-005 | T01 | | Blocked |
 | PHASE-02 | UC-006 | T01 | | Blocked |
@@ -238,3 +278,4 @@ Phase 1 adds a table (a data model change), so its phase PR asks for Anjana's re
 ## Change Log
 | Date | Change | Reason | PR | Approved by | Use cases affected |
 |---|---|---|---|---|---|
+| 2026-12-14T20:30:00.000Z | PHASE-01 gains UC-010 (scheduled episodes first) and UC-011 (budget in the console, default 4 hours) | SPEC-003 revision 2: the production library is 34,682 items, not ~1,800 | this PR | awaiting approval | UC-010, UC-011 added; UC-002 default budget 240 |
