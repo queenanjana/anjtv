@@ -1,6 +1,6 @@
 # Requirements: anjtv
 
-- Last updated: 2026-12-13T21:00:00.000Z
+- Last updated: 2026-12-14T17:55:00.000Z
 
 What the application does now. Every functionality or behaviour change updates this file in the same change.
 See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
@@ -387,6 +387,41 @@ See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
 - Tests: `tests/acceptance/tv_app/test_audio.py` (acceptance) · `tests/integration/tv_app/test_ffmpeg_audio.py` (integration) · `tv-app/.../live/LivePlayerAudioTest.kt`, `LivePlayerAudioStateTest.kt` (unit)
 - Interfaces: `screen:LiveTv` · `GET /v1/media/{media_id}`
 
+### REQ-040: English audio track first
+- Status: Proposed
+- Acceptance criteria:
+  - WHEN a channel plays a segment whose file has an English audio track (language `en` or `eng`) THE SYSTEM SHALL play that track, even when another track is marked as the default.
+  - WHEN the file has no English audio track THE SYSTEM SHALL play the track the file marks as default, or the first one, as before.
+  - WHEN a file has more than one English audio track THE SYSTEM SHALL prefer the one marked default, then the one the box can decode best (REQ-030 still applies).
+  - WHEN a segment plays THE SYSTEM SHALL record the selected audio track's language (or `und`) in the app's debug state.
+- Specs: [SPEC-006](specs/SPEC-006-english-audio-subtitles.md)
+- Tests: `tests/acceptance/tv_app/test_audio_language.py` (acceptance, pending)
+- Interfaces: `screen:LiveTv` · `GET /v1/media/{media_id}`
+
+### REQ-041: English subtitles
+- Status: Proposed
+- Acceptance criteria:
+  - WHEN subtitles are on and the playing file has an English subtitle track inside it (text or image) THE SYSTEM SHALL show it.
+  - WHEN subtitles are on and the file has no English subtitle track inside it but a subtitle file beside it (`<name>.en.srt`, `<name>.eng.srt`, `<name>.english.srt`, `.vtt`/`.ass`/`.ssa` alike, or an untagged `<name>.srt`) THE SYSTEM SHALL show that subtitle file, timed to the file, from the live position.
+  - WHEN a client calls `GET /v1/channels/{channel_number}/now-playing` THE SYSTEM SHALL list, for each segment, the subtitle files found beside its media file in `subtitles` (each with `language`, `format` and `url`), or an empty list.
+  - WHEN a client requests `GET /v1/subtitles/{subtitle_id}` with a device token THE SYSTEM SHALL return that subtitle file; WHEN the id isn't a known subtitle file THE SYSTEM SHALL respond 404 with problem details and never read paths outside the catalogue's media folders.
+  - WHEN subtitles are on and a segment has no English subtitles (a commercial, filler, or a show without them) THE SYSTEM SHALL show none and keep playing.
+  - WHEN subtitles are off THE SYSTEM SHALL show only English subtitle tracks that the file marks as forced (for foreign-language lines).
+  - WHEN a segment plays THE SYSTEM SHALL record whether subtitles are on and the language of the subtitle track showing (or `none`) in the app's debug state.
+- Specs: [SPEC-006](specs/SPEC-006-english-audio-subtitles.md)
+- Tests: `tests/acceptance/tv_app/test_subtitles.py`, `tests/acceptance/api/test_subtitles.py` (acceptance, pending)
+- Interfaces: `screen:LiveTv` · `GET /v1/channels/{channel_number}/now-playing` · `GET /v1/subtitles/{subtitle_id}` · `field:segment.subtitles`
+
+### REQ-042: Subtitles toggle in the Guide
+- Status: Proposed
+- Acceptance criteria:
+  - WHEN the Guide is open THE SYSTEM SHALL show a "Subtitles: Off" / "Subtitles: On" button next to "My anjtv"; Up from the first row then Right focuses it, and OK switches it.
+  - WHEN the toggle is switched THE SYSTEM SHALL apply it straight away to the channel playing behind the Guide and to every channel tuned after it.
+  - WHEN the app restarts THE SYSTEM SHALL keep the last toggle setting; a newly set-up TV starts with subtitles off.
+- Specs: [SPEC-006](specs/SPEC-006-english-audio-subtitles.md)
+- Tests: `tests/acceptance/tv_app/test_subtitles.py` (acceptance, pending)
+- Interfaces: `screen:Guide` · `screen:LiveTv`
+
 ### REQ-032: Refresh breaks without rebuilding
 - Status: Implemented
 - Acceptance criteria:
@@ -437,6 +472,7 @@ See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
 
 ## Changelog
 <!-- Newest first. ISO 8601 UTC. One line per change: what changed and why. -->
+- 2026-12-14T17:55:00.000Z: SPEC-006 written for review (Anjana): REQ-040 (English audio track first), REQ-041 (English subtitles, inside the file or beside it, served by `GET /v1/subtitles/{subtitle_id}`) and REQ-042 (Subtitles toggle in the Guide) proposed.
 - 2026-12-14T17:35:00.000Z: No requirement change. SPEC-003 implementation plan written (`docs/plans/SPEC-003-plan.md`): three phases (cue scan and storage, break placement, console override and rescan).
 - 2026-12-14T17:30:00.000Z: REQ-019 tweak (direct update, Anjana): Guide grid boxes show the show title instead of the episode title; the details view is unchanged.
 - 2026-12-14T17:20:43.000Z: SPEC-003 approved by Anjana (chat); REQ-031, REQ-038 and REQ-039 stay Proposed until built.
