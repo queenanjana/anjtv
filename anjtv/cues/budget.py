@@ -11,6 +11,7 @@ import logging
 import os
 import sqlite3
 from dataclasses import dataclass
+from typing import TypeGuard
 
 from anjtv.timeutil import utc_now, utc_stamp
 
@@ -51,7 +52,7 @@ def current(connection: sqlite3.Connection) -> Budget:
     return Budget(DEFAULT_MAX_MINUTES, "default")
 
 
-def valid(value: object) -> bool:
+def valid(value: object) -> TypeGuard[int]:
     """A whole number of minutes from 0 to 1440 (booleans don't count)."""
     return (
         isinstance(value, int)
