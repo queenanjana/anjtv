@@ -2,7 +2,7 @@
 
 `--media-item-id N` scans one item now; `--all-changed` scans
 every item (scheduled ones first, then newest) with no cue points yet or whose file changed, and stops after `--max-minutes`
-(default `ANJTV_CUE_SCAN_MAX_MINUTES`, 120). A run waits for any running scan unless `--if-idle`
+(default: the console's budget, else `ANJTV_CUE_SCAN_MAX_MINUTES`, else 240). A run waits for any running scan unless `--if-idle`
 (background runs) says to give up. Items with an admin override are never rescanned.
 """
 
@@ -22,9 +22,8 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from anjtv import cli_support, db
-from anjtv.cues import detect, order, store
+from anjtv.cues import budget, detect, order, store
 
-DEFAULT_MAX_MINUTES = 120
 EXIT_BUSY = 3
 
 log = logging.getLogger(__name__)
@@ -158,16 +157,11 @@ def scan_item(media_item_id: int, summary: Summary) -> bool:
 
 
 def _max_minutes(value: float | None) -> float:
+    """`--max-minutes` if given, else the console's budget, the env file's, or 240."""
     if value is not None:
         return value
-    raw = os.environ.get("ANJTV_CUE_SCAN_MAX_MINUTES") or str(DEFAULT_MAX_MINUTES)
-    try:
-        return float(raw)
-    except ValueError:
-        log.warning(
-            "ANJTV_CUE_SCAN_MAX_MINUTES is not a number; using %d", DEFAULT_MAX_MINUTES
-        )
-        return float(DEFAULT_MAX_MINUTES)
+    with db.connect() as connection:
+        return float(budget.current(connection).max_minutes)
 
 
 def _run(args: argparse.Namespace) -> int:
@@ -215,7 +209,7 @@ def main(argv: list[str] | None = None) -> int:
         "--max-minutes",
         type=float,
         metavar="M",
-        help="stop --all-changed after this long (default ANJTV_CUE_SCAN_MAX_MINUTES, 120)",
+        help="stop --all-changed after this long (default: the console budget, else ANJTV_CUE_SCAN_MAX_MINUTES, else 240)",
     )
     parser.add_argument(
         "--if-idle",

@@ -6,7 +6,7 @@ import os
 import pytest
 
 from anjtv import db
-from anjtv.cues import detect, order, scan, store
+from anjtv.cues import budget, detect, order, scan, store
 
 
 @pytest.fixture
@@ -90,11 +90,14 @@ def test_budget_stops_the_run_and_reports_whats_left(library, capsys):
 
 
 @pytest.mark.req("REQ-038")
-def test_budget_defaults_to_the_env_setting(monkeypatch):
+def test_budget_comes_from_console_then_env_then_240(library, monkeypatch):
     monkeypatch.delenv("ANJTV_CUE_SCAN_MAX_MINUTES", raising=False)
-    assert scan._max_minutes(None) == 120
+    assert scan._max_minutes(None) == 240
     monkeypatch.setenv("ANJTV_CUE_SCAN_MAX_MINUTES", "15")
     assert scan._max_minutes(None) == 15
+    with db.transaction() as connection:
+        budget.save(connection, 45)
+    assert scan._max_minutes(None) == 45
     assert scan._max_minutes(5) == 5
 
 
