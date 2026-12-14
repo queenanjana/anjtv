@@ -4,11 +4,12 @@
 - Author: Claude (for Anjana)
 - Created: 2026-12-13T13:25:00.000Z
 - Revised: 2026-12-14T17:15:00.000Z (design written; admin view, override and rescan added at Anjana's request)
-- PR: #91
-- Approved by: 223433117+queenanjana@users.noreply.github.com (chat)
-- Approved at: 2026-12-14T17:20:43.000Z
+- Revision 2: 2026-12-14T20:30:00.000Z (Anjana, after a test scan on production: the library is 34,682 items, not ~1,800; scan scheduled episodes first, 4-hour default budget, budget editable in the console)
+- PR: #91, revision 2: #116
+- Approved by: 223433117+queenanjana@users.noreply.github.com (chat) for revision 1 and revision 2
+- Approved at: 2026-12-14T17:20:43.000Z (revision 1); 2026-12-14T20:36:44.000Z (revision 2)
 - Requirements: adds REQ-031, REQ-038, REQ-039 · changes none · retires none
-- Interfaces: `cli:anjtv-build` · `cli:anjtv-sync` · `cli:anjtv-cue-scan` · `table:anjtv_cue_points` · `table:anjtv_media_items` · `file:/etc/anjtv/anjtv.env` · `GET /v1/admin/media-items` · `GET /v1/admin/media-items/{media_item_id}/cue-points` · `PUT /v1/admin/media-items/{media_item_id}/cue-points` · `POST /v1/admin/media-items/{media_item_id}/cue-scans` · `screen:AdminContent` · `screen:AdminCuePoints` · `GET /v1/channels/{channel_number}/now-playing` · `GET /v1/guide`
+- Interfaces: `cli:anjtv-build` · `cli:anjtv-sync` · `cli:anjtv-cue-scan` · `table:anjtv_cue_points` · `table:anjtv_media_items` · `file:/etc/anjtv/anjtv.env` · `table:anjtv_settings` · `GET /v1/admin/cue-scan-settings` · `PUT /v1/admin/cue-scan-settings` · `screen:AdminSync` · `GET /v1/admin/media-items` · `GET /v1/admin/media-items/{media_item_id}/cue-points` · `PUT /v1/admin/media-items/{media_item_id}/cue-points` · `POST /v1/admin/media-items/{media_item_id}/cue-scans` · `screen:AdminContent` · `screen:AdminCuePoints` · `GET /v1/channels/{channel_number}/now-playing` · `GET /v1/guide`
 - Supersedes: none
 
 ## Problem / Goal
@@ -44,7 +45,9 @@
 - WHEN a scan finds cue points THE SYSTEM SHALL drop any within 60 s of either end of the file and any that would leave a segment shorter than 60 s.
 - WHEN a scan finishes THE SYSTEM SHALL store, in `anjtv_cue_points`, the media item's cue times (milliseconds), their source (`chapters`, `black_silence` or `none`), the file's size and modified time, and when it was scanned.
 - WHEN `anjtv-sync` finishes THE SYSTEM SHALL scan, in the background, every media item that has no cue-point row or whose file's size or modified time has changed since its last scan, and SHALL NOT scan any other item again.
-- WHEN a scan run reaches its time budget (`ANJTV_CUE_SCAN_MAX_MINUTES`, default 120) THE SYSTEM SHALL stop after the current file and leave the rest for the next run.
+- WHEN a scan run picks files THE SYSTEM SHALL scan first the media items in the channels' built schedules for the next 7 days, soonest airing first, then every other item that needs a scan, most recently synced first.
+- WHEN a scan run reaches its time budget THE SYSTEM SHALL stop after the current file and leave the rest for the next run. The budget is the one the admin set in the console, else `ANJTV_CUE_SCAN_MAX_MINUTES`, else 240 minutes.
+- WHEN the admin views or sets the scan budget (console Sync page, or `GET`/`PUT /v1/admin/cue-scan-settings` with `max_minutes`, a whole number from 0 to 1440) THE SYSTEM SHALL store it, use it from the next run, and show how many items have each cue source; a value outside that range SHALL get 422 with `application/problem+json`.
 - WHEN the admin lists media items (`GET /v1/admin/media-items`) THE SYSTEM SHALL show each item's `cue_source` (`chapters`, `black_silence`, `manual`, `none` or `not_scanned`) and SHALL filter by it (`cue_source=…`), so the items whose breaks are spaced evenly can be listed.
 
 ### REQ-031: Commercial breaks at natural cue points
@@ -63,9 +66,14 @@
 
 ## Design
 ### Data
-- Migration `0090_cue_points.sql` adds:
+- Migration `0090_cue_points.sql` adds `anjtv_cue_points`; revision 2 adds `anjtv_settings` in `0091_settings.sql`:
 
   ```sql
+  CREATE TABLE anjtv_settings (                  -- console-editable settings (revision 2)
+      setting_key TEXT PRIMARY KEY,              -- cue_scan_max_minutes
+      value       TEXT NOT NULL,                 -- JSON
+      updated_at  TEXT NOT NULL
+  );
   CREATE TABLE anjtv_cue_points (
       media_item_id  INTEGER PRIMARY KEY REFERENCES anjtv_media_items(media_item_id) ON DELETE CASCADE,
       source         TEXT    NOT NULL,             -- chapters, black_silence, manual, none
@@ -90,7 +98,9 @@
 - Then the 60 s rules from REQ-038 (the same as FS42 applies to its own black-frame scan today).
 - A row with `admin_override = 1` is never rewritten by a scan; the scan only reads the file's size and modified time to report "file changed".
 - `anjtv-sync` (nightly, webhook and manual) starts `anjtv-cue-scan --all-changed` in the background when it finishes, after the build it already triggers, so a sync never waits on scanning.
-- `ANJTV_CUE_SCAN_MAX_MINUTES` (default 120) is a non-secret setting in the env file (REQ-026's file), documented in `.env.example`.
+- Order (revision 2): items in the next 7 days of built schedule (FS42's stored blocks, resolved to media items by file path), soonest airing first; then the other items that need a scan, newest `anjtv_media_items.updated_at` first, so new content (episodes or movies) goes ahead of the backlog.
+- Budget: `anjtv_settings.cue_scan_max_minutes` if the admin set one, else `ANJTV_CUE_SCAN_MAX_MINUTES` (env file, documented in `.env.example`), else 240. `--max-minutes` on the command line overrides all three for that run.
+- Movies are scanned like episodes. Their DVD chapters (scene selections) are usually several per hour, so REQ-031 picks the ones nearest an even split.
 
 ### Build
 - Before building catalogues, `anjtv-build` writes each scheduled media item's cue points into FS42's `chapter_points` table (as FS42's segment JSON), and deletes FS42's `chapter_points`/`break_points` rows for items with none. FS42 keeps `skip_chapter_scan=True`, so it never scans on its own.
@@ -104,13 +114,18 @@
 - `PUT /v1/admin/media-items/{media_item_id}/cue-points` with `{"cue_times_ms": [...]}` → `200` with the same body (source `manual`, `admin_override: true`); 422 problem for an invalid list.
 - `POST /v1/admin/media-items/{media_item_id}/cue-scans` → clears the override, scans now (one file, up to a few minutes), `200` with the new cue points; 409 problem while a background scan holds that file.
 
+### Scan settings API (revision 2)
+- `GET /v1/admin/cue-scan-settings` → `200` `{"max_minutes", "max_minutes_source" ("console", "env" or "default"), "cue_sources": {"chapters": n, "black_silence": n, "manual": n, "none": n, "not_scanned": n}}`.
+- `PUT /v1/admin/cue-scan-settings` with `{"max_minutes": 0-1440}` → `200` with the same body; 422 problem otherwise. `0` pauses background scans.
+
 ### Console
+- Sync page: a "Cue-point scan" section with the nightly budget (minutes, Save) and the count of items by cue source, so the admin can watch the backlog shrink.
 - Content page: a "Cue points" column (Chapters, Black + silence, Manual, None, Not scanned) and a "Cue points" filter, including "None or not scanned (even spacing)".
 - A media item's page (`screen:AdminCuePoints`): a bar showing the episode's length with a mark at each cue point, and the list of times as `H:MM:SS.mmm`, editable (add, remove, change). "Save as override" stores them. An "Admin override" badge, with "File changed since override" when it applies, and a "Remove override and rescan" button.
 - A note on the page: changes apply to schedules built from now on (the next extension, or a Rebuild for days already scheduled).
 
 ## Risks, Open Questions, Alternatives Considered
-- **Scan cost.** ~1,800 episodes on the 2-core LXC. A scaled-down decode is much faster than real time but still reads each whole file. The first full pass may take several nights within the 120-minute budget; later runs only scan new or replaced files. Phase 1 times it on sample episodes and reports the real figure before the first full run.
+- **Scan cost (measured 2026-12-14 on production).** The library is 34,682 items (about 18,000 hours); 10,878 have usable chapters (0.1 s each) and 23,794 need the black-and-silence scan. With the LXC at 4 cores that scan runs about 57 times faster than real time using about 3 cores and 60 MB, so the backlog is about 7 weeks at 4 hours a night. Scheduled episodes go first, so what airs is covered within days. The library will grow (more shows and movies); new items go ahead of the backlog.
 - **Accuracy.** Dark scenes are excluded by requiring silence too. Remaining mistakes are fixed with an admin override (REQ-039).
 - **Upstream code.** `clip_break_points` is in our FS42 fork; the change is small and keeps its inputs and outputs.
 - **Alternatives.** Keeping cue points only in FS42's tables (keyed by path, with no tie to Plex items and no override) was rejected: Anjana wants them in anjtv's tables, editable. Plex markers and comskip are out of scope (above).
@@ -130,6 +145,10 @@ Fixture: `tests/acceptance/cue_points/conftest.py` makes three 22-minute clips o
 | REQ-038 | `cue_points/test_cue_scan.py::test_req038_unchanged_file_not_rescanned` | changed-file detection |
 | REQ-038 | `cue_points/test_cue_scan.py::test_req038_replaced_file_rescanned` | |
 | REQ-038 | `cue_points/test_cue_scan.py::test_req038_scan_stops_at_time_budget` | budget handling |
+| REQ-038 | `cue_points/test_cue_order.py::test_req038_scheduled_items_scanned_first` | scan order |
+| REQ-038 | `cue_points/test_cue_settings.py::test_req038_budget_set_in_console` | settings precedence |
+| REQ-038 | `cue_points/test_cue_settings.py::test_req038_invalid_budget_rejected` | |
+| REQ-038 | `cue_points/test_cue_settings.py::test_req038_console_shows_budget_and_counts` | |
 | REQ-031 | `cue_points/test_break_placement.py::test_req031_breaks_start_at_cue_points` | cue export to FS42 tables |
 | REQ-031 | `cue_points/test_break_placement.py::test_req031_extra_cue_points_chosen_by_time` | `clip_break_points` by time |
 | REQ-031 | `cue_points/test_break_placement.py::test_req031_no_cue_points_spaced_evenly` | |
