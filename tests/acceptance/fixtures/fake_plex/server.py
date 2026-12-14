@@ -8,10 +8,16 @@ sync a known library without a Plex account. Standard library only; run it on th
 Seed format: {"libraries": [{"key", "title", "type": "show"|"movie", "items": [...]}]}. A show item
 has "episodes" and may have "episodes_from": {"glob", "plex_prefix", "local_prefix"}, which adds
 one episode per local file matching the glob (as Plex would see it, under plex_prefix).
+
+An episode may list "subtitles": [{"language": "eng", "codec": "srt", "file": local path}] (an
+external subtitle, served at /library/streams/{id}) or {..., "embedded": true} (inside the file,
+no key). Like Plex, only full metadata (/library/metadata/...) shows them as `Stream` entries, not
+the library lists (REQ-041; SPEC-006).
 """
 from __future__ import annotations
 
 import argparse
+import copy
 import glob
 import hmac
 import itertools
@@ -36,9 +42,12 @@ def _tags(values: list[str]) -> list[dict]:
 class Library:
     """A seed library flattened into Plex-shaped rows: shows, episodes and movies."""
 
-    def __init__(self, seed: dict, keys: itertools.count):
+    def __init__(self, seed: dict, keys: itertools.count, stream_files: dict[str, str],
+                 stream_ids: itertools.count):
         self.key, self.title, self.type = str(seed["key"]), seed["title"], seed["type"]
         self.rows: dict[int, list[dict]] = {TYPE_MOVIE: [], TYPE_SHOW: [], TYPE_EPISODE: []}
+        self.streams: dict[str, list[dict]] = {}  # by rating key, for full metadata only
+        self._stream_files, self._stream_ids = stream_files, stream_ids
         for item in seed.get("items", []):
             if self.type == "movie":
                 self.rows[TYPE_MOVIE].append(self._row(item, keys, file=item.get("file")))
@@ -74,16 +83,48 @@ class Library:
                 keys, file=episode.get("file"), grandparentRatingKey=row["ratingKey"],
                 grandparentTitle=show["title"], parentIndex=episode.get("season", 1),
                 index=episode.get("episode", 1)))
+            if episode.get("subtitles"):
+                self.streams[self.rows[TYPE_EPISODE][-1]["ratingKey"]] = [
+                    self._stream(s) for s in episode["subtitles"]]
+
+    def _stream(self, subtitle: dict) -> dict:
+        stream_id = str(next(self._stream_ids))  # own numbering, so rating keys don't shift
+        stream = {"id": int(stream_id), "streamType": 3, "codec": subtitle["codec"],
+                  "languageCode": subtitle["language"]}
+        if not subtitle.get("embedded"):
+            stream["key"] = f"/library/streams/{stream_id}"
+            self._stream_files[stream_id] = subtitle["file"]
+        return stream
 
 
 class FakePlex:
     def __init__(self, seed: dict):
         keys = itertools.count(1000)
-        self.libraries = [Library(lib, keys) for lib in seed["libraries"]]
+        self.stream_files: dict[str, str] = {}
+        stream_ids = itertools.count(9000)
+        self.libraries = [Library(lib, keys, self.stream_files, stream_ids) for lib in seed["libraries"]]
 
     def metadata(self, keys: set[str]) -> list[dict]:
-        return [row for lib in self.libraries for rows in lib.rows.values() for row in rows
-                if row["ratingKey"] in keys]
+        found = []
+        for lib in self.libraries:
+            for rows in lib.rows.values():
+                for row in rows:
+                    if row["ratingKey"] not in keys:
+                        continue
+                    streams = lib.streams.get(row["ratingKey"])
+                    if streams and row.get("Media"):
+                        row = copy.deepcopy(row)
+                        row["Media"][0]["Part"][0]["Stream"] = streams
+                    found.append(row)
+        return found
+
+    def stream(self, stream_id: str) -> bytes | None:
+        """An external subtitle's file, as Plex serves it; None if unknown or missing."""
+        path = self.stream_files.get(stream_id)
+        try:
+            return Path(path).read_bytes() if path else None
+        except OSError:
+            return None
 
     def route(self, path: str, query: dict[str, list[str]]) -> dict | None:
         if path == "/library/sections":
@@ -113,15 +154,23 @@ def make_handler(plex: FakePlex, token: str):
             given = self.headers.get("X-Plex-Token") or query.get("X-Plex-Token", [""])[0]
             if not hmac.compare_digest(given.encode(), token.encode()):
                 return self._send(401, {"error": "unauthorized"})
+            match = re.fullmatch(r"/library/streams/([0-9]+)", url.path)
+            if match:
+                data = plex.stream(match[1])
+                if data is None:
+                    return self._send(404, {"error": "not found"})
+                return self._send_bytes(200, data, "text/plain; charset=utf-8")
             body = plex.route(url.path, query)
             if body is None:
                 return self._send(404, {"error": "not found"})
             self._send(200, {"MediaContainer": body})
 
         def _send(self, status: int, body: dict) -> None:
-            data = json.dumps(body).encode()
+            self._send_bytes(status, json.dumps(body).encode(), "application/json")
+
+        def _send_bytes(self, status: int, data: bytes, content_type: str) -> None:
             self.send_response(status)
-            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Type", content_type)
             self.send_header("Content-Length", str(len(data)))
             self.end_headers()
             self.wfile.write(data)

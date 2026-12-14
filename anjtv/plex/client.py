@@ -1,7 +1,7 @@
 """Read-only Plex Media Server client over Plex's JSON API (REQ-005).
 
 Only the calls the sync needs: libraries, their shows/episodes/movies, and full metadata for
-tags (list responses cut genres short). Every response is checked against a schema before use,
+tags (list responses cut genres short) and subtitle streams (list responses have none, REQ-041). Every response is checked against a schema before use,
 the token goes in a header (never in a URL that could be logged), and every request has
 connect and read timeouts.
 """
@@ -14,6 +14,8 @@ from typing import Any
 
 import jsonschema
 import requests
+
+from anjtv.plex.subtitles import SubtitleStream, english_streams
 
 TIMEOUT = (5, 30)  # connect, read (seconds)
 PAGE_SIZE = 500
@@ -51,7 +53,13 @@ _METADATA = {
                         "type": "array",
                         "items": {
                             "type": "object",
-                            "properties": {"file": {"type": "string"}},
+                            "properties": {
+                                "file": {"type": "string"},
+                                "Stream": {
+                                    "type": "array",
+                                    "items": {"type": "object"},
+                                },
+                            },
                         },
                     }
                 },
@@ -119,6 +127,7 @@ class PlexItem:
     collections: tuple[str, ...] = ()
     labels: tuple[str, ...] = ()
     genres: tuple[str, ...] = ()
+    subtitles: tuple[SubtitleStream, ...] = ()  # English external ones (REQ-041)
 
 
 def _tags(metadata: dict[str, Any], name: str) -> tuple[str, ...]:
@@ -210,6 +219,19 @@ class PlexClient:
                 found[str(row["ratingKey"])] = row
         return found
 
+    def stream(self, stream_id: str) -> bytes:
+        """One subtitle file Plex serves at `/library/streams/{id}` (REQ-041), as it stores it."""
+        path = f"/library/streams/{stream_id}"
+        try:
+            response = self._session.get(
+                self._url + path, headers={"Accept": "*/*"}, timeout=self._timeout
+            )
+        except requests.RequestException as exc:
+            raise PlexError(f"cannot reach Plex ({type(exc).__name__})") from None
+        if response.status_code != 200:
+            raise PlexError(f"Plex answered {response.status_code} for {path}")
+        return response.content
+
     def libraries(self) -> list[Library]:
         return [
             Library(d["key"], d["title"], d["type"])
@@ -230,11 +252,17 @@ class PlexClient:
         shows = self._full(
             [str(s["ratingKey"]) for s in self._paged(path, {"type": TYPE_SHOW})]
         )
+        episodes = list(self._paged(path, {"type": TYPE_EPISODE}))
+        # Only full metadata lists each file's subtitle streams (REQ-041).
+        full_episodes = self._full([str(e["ratingKey"]) for e in episodes])
         return [
             self._item(
-                library, "episode", e, shows.get(str(e.get("grandparentRatingKey")))
+                library,
+                "episode",
+                full_episodes.get(str(e["ratingKey"]), e),
+                shows.get(str(e.get("grandparentRatingKey"))),
             )
-            for e in self._paged(path, {"type": TYPE_EPISODE})
+            for e in episodes
         ]
 
     @staticmethod
@@ -263,4 +291,5 @@ class PlexClient:
             collections=_merged(sources, "Collection"),
             labels=_merged(sources, "Label"),
             genres=_merged(sources, "Genre"),
+            subtitles=english_streams(row),
         )

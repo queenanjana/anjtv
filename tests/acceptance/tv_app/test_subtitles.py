@@ -7,9 +7,6 @@ Staging channels (SPEC-006 adds them to the staging seed):
 """
 import pytest
 
-# Channel 97 and its Plex subtitles come with SPEC-006-PHASE-02: the tests that tune it stay pending
-# until then.
-
 pytestmark = [pytest.mark.spec("SPEC-006")]
 
 EMBEDDED_CHANNEL = 96
@@ -42,7 +39,6 @@ def test_req041_embedded_english_subtitles_show(tv):
     assert tv.state().get("subtitle_language") == "en", tv.state()
 
 
-@pytest.mark.pending
 @pytest.mark.req("REQ-041", "REQ-042")
 def test_req041_plex_english_subtitles_show(tv):
     """[REQ-041][SPEC-006] With subtitles on, the English subtitle Plex lists for the item shows."""
@@ -62,7 +58,6 @@ def test_req041_no_english_subtitles_keeps_playing(tv):
     assert tv.is_playing()
 
 
-@pytest.mark.pending
 @pytest.mark.req("REQ-041")
 def test_req041_off_shows_no_subtitles(tv):
     """[REQ-041][SPEC-006] With subtitles off, no subtitles show."""
@@ -84,7 +79,6 @@ def test_req042_guide_toggle_turns_subtitles_on_and_off(tv):
     assert tv.state().get("subtitle_language") == "none", tv.state()
 
 
-@pytest.mark.pending
 @pytest.mark.req("REQ-042")
 def test_req042_toggle_applies_to_every_channel(tv):
     """[REQ-042][SPEC-006] Once on, subtitles stay on across channel changes."""

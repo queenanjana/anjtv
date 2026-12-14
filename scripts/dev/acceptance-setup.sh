@@ -1,7 +1,7 @@
 # Shared setup for the acceptance suite (REQ-001), sourced by scripts/dev/acceptance.sh and
 # scripts/test/acceptance.sh with `target` set (local|staging) and the repository root as the cwd.
 # Loads ~/.config/anjtv/acceptance-<target>.env (outside the repo; see docs/deployment.md), adds the
-# staging test channels (90-96, 98), pairs a test device and resyncs the emulator's clock.
+# staging test channels (90-98), pairs a test device and resyncs the emulator's clock.
 # shellcheck shell=bash
 [[ $target == staging ]] && target=local
 conf="$HOME/.config/anjtv/acceptance-$target.env"
@@ -45,6 +45,13 @@ if ! "${cli[@]}" grep -q '^number = 94$' "$lineup"; then
   "${cli[@]}" anjtv-build --import "$lineup"
   "${cli[@]}" anjtv-build
 fi
+srt() {  # one cue every 10 seconds for 5 minutes
+  local i
+  for ((i = 0; i < 30; i++)); do
+    printf '%d\n00:%02d:%02d,000 --> 00:%02d:%02d,000\n%s %d\n\n' \
+      $((i + 1)) $((i / 6)) $((i % 6 * 10)) $((i / 6)) $((i % 6 * 10 + 9)) "$1" $((i + 1))
+  done
+}
 # Staging channels 96 and 98 for the audio and subtitle language tests (REQ-040, REQ-041): 5-minute
 # clips with language-tagged AAC tracks and SRT subtitles inside. On 96 the French tracks carry the
 # default flag, so the app must pick English by language, not by the flag.
@@ -52,13 +59,6 @@ if ! "${cli[@]}" grep -q '^number = 96$' "$lineup"; then
   media="${ACCEPTANCE_DOLBY_DIR:-$ACCEPTANCE_MEDIA_DIR}"  # must be inside ANJTV_MEDIA_DIRS
   subs="$ACCEPTANCE_MEDIA_DIR/lang-subtitles"            # outside the channel folders
   "${cli[@]}" mkdir -p "$media/lang-two" "$media/lang-french" "$subs"
-  srt() {  # one cue every 10 seconds for 5 minutes
-    local i
-    for ((i = 0; i < 30; i++)); do
-      printf '%d\n00:%02d:%02d,000 --> 00:%02d:%02d,000\n%s %d\n\n' \
-        $((i + 1)) $((i / 6)) $((i % 6 * 10)) $((i / 6)) $((i % 6 * 10 + 9)) "$1" $((i + 1))
-    done
-  }
   srt "English subtitle" | "${cli[@]}" sh -c "cat > '$subs/en.srt'"
   srt "Sous-titre français" | "${cli[@]}" sh -c "cat > '$subs/fr.srt'"
   "${cli[@]}" ffmpeg -nostdin -loglevel error -y -f lavfi -i "testsrc=size=640x480:rate=24" \
@@ -78,6 +78,25 @@ if ! "${cli[@]}" grep -q '^number = 96$' "$lineup"; then
     "${cli[@]}" sh -c "cat >> '$lineup'"
   "${cli[@]}" anjtv-build --import "$lineup"
   "${cli[@]}" anjtv-build
+fi
+# Staging channel 97 for Plex subtitles (REQ-041): a 5-minute MP4 with English audio and no subtitle
+# track inside, which the fake Plex lists as "Acceptance Subtitles" with English and French SRT files
+# beside it (fixtures/fake_plex/seed.json; Plex sees /media under /data/media).
+plex_subs=/media/shows/subtitles
+plex_clip="$plex_subs/Acceptance Subtitles - S01E01 - Pilot.mp4"
+if ! "${cli[@]}" test -s "$plex_clip"; then
+  "${cli[@]}" mkdir -p "$plex_subs" "$plex_subs-srt"
+  srt "English Plex subtitle" | "${cli[@]}" sh -c "cat > '$plex_subs-srt/pilot.en.srt'"
+  srt "Sous-titre Plex" | "${cli[@]}" sh -c "cat > '$plex_subs-srt/pilot.fr.srt'"
+  "${cli[@]}" ffmpeg -nostdin -loglevel error -y -f lavfi -i "testsrc=size=640x480:rate=24" \
+    -f lavfi -i "sine=frequency=440:sample_rate=48000" -t 300 -c:v libx264 -preset ultrafast -crf 35 \
+    -c:a aac -b:a 128k -metadata:s:a:0 language=eng "$plex_clip"
+  "${cli[@]}" anjtv-sync >/dev/null
+fi
+if ! "${cli[@]}" grep -q '^number = 97$' "$lineup"; then
+  "${cli[@]}" sh -c "cat >> '$lineup'" < tests/acceptance/fixtures/staging-plex-subtitles-channel.toml
+  "${cli[@]}" anjtv-build --import "$lineup"
+  "${cli[@]}" anjtv-sync >/dev/null
 fi
 export ACCEPTANCE_MTLS_URL=${ACCEPTANCE_MTLS_URL:-https://127.0.0.1:4443}   # scripts/dev/local-mtls.sh
 export ACCEPTANCE_MAILBOX_DIR=${ACCEPTANCE_MAILBOX_DIR:-/var/lib/anjtv-fake-smtp/mail}  # scripts/dev/fake-smtp.sh

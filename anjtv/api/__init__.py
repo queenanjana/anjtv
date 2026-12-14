@@ -27,6 +27,7 @@ from anjtv.api import (
     now_playing,
     plex_webhooks,
     problems,
+    subtitles,
     sync_runs,
     users,
 )
@@ -40,6 +41,7 @@ ROUTERS: list[APIRouter] = [
     now_playing.router,
     devices.router,
     media.router,
+    subtitles.router,
     admin_console.router,
     guide.router,
     admin_categories.router,

@@ -23,7 +23,7 @@ from anjtv import build, cli_support, db, settings
 from anjtv.channels import catalog
 from anjtv.channels.schema import Channel, ConfigError, commercial_types
 from anjtv.cues import background
-from anjtv.plex import catalogue, media_items, rules, sync_runs
+from anjtv.plex import catalogue, media_items, rules, subtitles, sync_runs
 from anjtv.plex.client import PlexClient, PlexError, PlexItem
 
 REQUIRED = ("ANJTV_PLEX_URL", "ANJTV_PLEX_TOKEN")
@@ -154,6 +154,9 @@ def sync(client: PlexClient, excluded_titles: tuple[str, ...] = ()) -> dict[str,
     with db.connect() as connection:
         previous = media_items.load_all(connection)
         media_items.replace_all(connection, usable)
+        subtitles.replace_all(
+            connection, {i.rating_key: i.subtitles for i in plex_items}
+        )
         usable = media_items.load_all(
             connection
         )  # with their anjtv categories (REQ-028)

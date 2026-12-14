@@ -3,13 +3,14 @@
 FS42 keeps each channel's schedule as blocks (one program slot each) whose plan lists the files
 to play: program parts, commercials and bumps, each with a start offset into the file (`skip`)
 and a duration. A segment is one plan entry placed on the clock. FS42 stores naive local times;
-the container runs in UTC, and every time is returned as UTC text.
+the container runs in UTC, and every time is returned as UTC text. Each segment lists the
+English subtitles recorded for its file (REQ-041), from a lookup the caller passes in.
 """
 
 from __future__ import annotations
 
 import datetime as dt
-from collections.abc import Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
 from typing import Any
 
@@ -23,6 +24,12 @@ KINDS = {
     "bump": "bump",
 }  # anything else is part of the program
 
+SubtitleLookup = Callable[[str], list[dict[str, str]]]
+
+
+def _no_subtitles(path: str) -> list[dict[str, str]]:
+    return []
+
 
 @dataclass(frozen=True)
 class Segment:
@@ -33,7 +40,9 @@ class Segment:
     skip_s: float  # where in the file this segment starts
     block: Any
 
-    def as_dict(self, now: dt.datetime | None = None) -> dict[str, Any]:
+    def as_dict(
+        self, now: dt.datetime | None = None, subtitles: SubtitleLookup = _no_subtitles
+    ) -> dict[str, Any]:
         elapsed = (now - self.start).total_seconds() if now else 0.0
         return {
             "kind": self.kind,
@@ -43,6 +52,7 @@ class Segment:
             "segment_start_time": _stamp(self.start),
             "segment_end_time": _stamp(self.end),
             "program_title": self.block.title,
+            "subtitles": subtitles(self.path),
         }
 
 
@@ -76,14 +86,18 @@ def program(block: Any) -> dict[str, Any]:
     }
 
 
-def now_playing(blocks: list[Any], now: dt.datetime) -> dict[str, Any] | None:
+def now_playing(
+    blocks: list[Any], now: dt.datetime, subtitles: SubtitleLookup = _no_subtitles
+) -> dict[str, Any] | None:
     """The segment airing at `now` (naive local), its program and the next 10; None if nothing airs."""
     found = iter(segments(blocks))
     for segment in found:
         if segment.start <= now < segment.end:
-            upcoming = [s.as_dict() for _, s in zip(range(UPCOMING), found)]
+            upcoming = [
+                s.as_dict(subtitles=subtitles) for _, s in zip(range(UPCOMING), found)
+            ]
             return {
-                "segment": segment.as_dict(now),
+                "segment": segment.as_dict(now, subtitles),
                 "program": program(segment.block),
                 "upcoming": upcoming,
             }

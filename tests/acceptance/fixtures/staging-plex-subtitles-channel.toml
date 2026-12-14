@@ -1,0 +1,10 @@
+# Staging-only channel 97 for Plex subtitles (REQ-041; SPEC-006): the fake Plex show
+# "Acceptance Subtitles", whose clip has no subtitle track inside but which Plex lists with English
+# and French subtitles beside the file. scripts/dev/acceptance-setup.sh makes the clip and the SRT
+# files and adds this channel to the staging line-up when missing.
+
+[[channels]]
+number = 97
+name = "Acceptance Plex Subtitles"
+plex = { collection = "anjtv: Acceptance Subtitles" }
+commercials = false

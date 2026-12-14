@@ -13,12 +13,14 @@ private val json = Json { ignoreUnknownKeys = true }
 
 /**
  * Shared HTTP client: timeouts on every call, and the device token on every request (REQ-004).
- * With a [clock], every response also tells it the backend's time (REQ-017).
+ * With a [clock], every response also tells it the backend's time (REQ-017). Plex subtitles that
+ * fail to load come back empty ([SubtitleFallback], REQ-041).
  */
 fun httpClient(clock: ServerClock? = null, token: () -> String?): OkHttpClient =
     OkHttpClient.Builder()
         .connectTimeout(5, TimeUnit.SECONDS)
         .readTimeout(15, TimeUnit.SECONDS)
+        .addInterceptor(SubtitleFallback) // outermost, so it also sees network failures
         .addInterceptor(Interceptor { chain ->
             val request = chain.request()
             val bearer = token()

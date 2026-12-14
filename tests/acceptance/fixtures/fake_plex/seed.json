@@ -42,6 +42,23 @@
           "summary": "Generated clips with known cue points (REQ-031, REQ-038, REQ-039, SPEC-003).",
           "collections": ["anjtv: Acceptance Cue Points"],
           "episodes_from": {"glob": "/media/shows/cuepoints/*", "plex_prefix": "/data/media", "local_prefix": "/media"}
+        },
+        {
+          "title": "Acceptance Subtitles",
+          "year": 1997,
+          "summary": "A test show with English and French subtitles beside the file, made by scripts/dev/acceptance-setup.sh (REQ-041, SPEC-006).",
+          "collections": ["anjtv: Acceptance Subtitles"],
+          "episodes": [
+            {
+              "title": "Acceptance Subtitles Pilot", "season": 1, "episode": 1, "duration": 300000,
+              "file": "/data/media/shows/subtitles/Acceptance Subtitles - S01E01 - Pilot.mp4",
+              "subtitles": [
+                {"language": "eng", "codec": "srt", "file": "/media/shows/subtitles-srt/pilot.en.srt"},
+                {"language": "fre", "codec": "srt", "file": "/media/shows/subtitles-srt/pilot.fr.srt"},
+                {"language": "eng", "codec": "srt", "embedded": true}
+              ]
+            }
+          ]
         }
       ]
     },

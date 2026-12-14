@@ -122,7 +122,7 @@ The 502 path (Plex unreachable) is covered by unit tests with a mocked Plex clie
 
 Tier 2 review: compared REQ-004 (auth), REQ-005 (Plex sync), REQ-014 (now playing), REQ-015 (media streaming), REQ-017 (live tuning), REQ-019 (Guide), REQ-030 (audio codecs) and REQ-037 (account menu) with REQ-040 to REQ-042. REQ-005's sync keeps its behaviour and only records more; REQ-014's response only gains a field; REQ-030 is about codecs, not languages, and REQ-040 keeps its fallback; REQ-037's "Up from the first row focuses My anjtv" still holds because the new button is reached with Right from "My anjtv". No conflict.
 
-Post-implementation check: to fill in after implementation.
+Post-implementation check (2026-12-14T21:39:40.000Z): both phases built (PR #117, merged; PR #120). No regression test was changed or retired. The suites are manual and haven't been run yet, so actual failures can't be compared with the table above until Anjana runs them on staging; any failure not listed here means amending this spec.
 
 ## Rollout / Migration
 - Server: deploy as usual; migration `0092_subtitle_streams.sql` runs on start. The next Plex sync fills `anjtv_subtitle_streams` (or start one from the console). Older apps ignore the new `subtitles` field.
