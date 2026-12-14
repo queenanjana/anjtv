@@ -151,4 +151,4 @@
 ## Change Log
 | Date | Change | Reason | PR | Approved by | Use cases affected |
 |---|---|---|---|---|---|
-| 2026-12-14 | `test_req041_off_shows_no_subtitles` and `test_req042_toggle_applies_to_every_channel` stay pending in phase 1 and are enabled by UC-004-T01 | both tune staging channel 97, which phase 2 adds; enabled in phase 1 they would fail for a missing channel. Their criteria (UC-002 #2, #6) are still covered in phase 1 by the unit tests and the other toggle tests | #117 | Claude (small plan change in a phase being implemented, Anjana's standing exception) | SPEC-006-UC-002, SPEC-006-UC-004 |
+| 2026-12-14 | `test_req041_off_shows_no_subtitles` and `test_req042_toggle_applies_to_every_channel` stay pending in phase 1 and are enabled by UC-004-T01 | both tune staging channel 97, which phase 2 adds; enabled in phase 1 they would fail for a missing channel. Their criteria (UC-002 #2, #6) are still covered in phase 1 by the unit tests and the other toggle tests | #117 | 223433117+queenanjana@users.noreply.github.com (chat, 2026-12-14T21:11:48.000Z) | SPEC-006-UC-002, SPEC-006-UC-004 |
