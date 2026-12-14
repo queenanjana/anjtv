@@ -1,12 +1,12 @@
 # SPEC-003: Commercial breaks at each episode's natural cue points
 
-- Status: In Review
+- Status: Approved
 - Author: Claude (for Anjana)
 - Created: 2026-12-13T13:25:00.000Z
-- Revised: 2026-12-14T17:30:00.000Z (design written; admin view, override and rescan added at Anjana's request)
+- Revised: 2026-12-14T17:15:00.000Z (design written; admin view, override and rescan added at Anjana's request)
 - PR: #91
-- Approved by:
-- Approved at:
+- Approved by: 223433117+queenanjana@users.noreply.github.com (chat)
+- Approved at: 2026-12-14T17:20:43.000Z
 - Requirements: adds REQ-031, REQ-038, REQ-039 · changes none · retires none
 - Interfaces: `cli:anjtv-build` · `cli:anjtv-sync` · `cli:anjtv-cue-scan` · `table:anjtv_cue_points` · `table:anjtv_media_items` · `file:/etc/anjtv/anjtv.env` · `GET /v1/admin/media-items` · `GET /v1/admin/media-items/{media_item_id}/cue-points` · `PUT /v1/admin/media-items/{media_item_id}/cue-points` · `POST /v1/admin/media-items/{media_item_id}/cue-scans` · `screen:AdminContent` · `screen:AdminCuePoints` · `GET /v1/channels/{channel_number}/now-playing` · `GET /v1/guide`
 - Supersedes: none

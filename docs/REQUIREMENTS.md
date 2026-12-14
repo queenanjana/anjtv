@@ -436,7 +436,8 @@ See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
 
 ## Changelog
 <!-- Newest first. ISO 8601 UTC. One line per change: what changed and why. -->
-- 2026-12-14T17:30:00.000Z: SPEC-003 written for review (Anjana): REQ-031 (breaks at natural cue points) rewritten, REQ-038 (cue-point scan and storage in `anjtv_cue_points`) and REQ-039 (view, override with `admin_override`, and rescan in the console) proposed.
+- 2026-12-14T17:20:43.000Z: SPEC-003 approved by Anjana (chat); REQ-031, REQ-038 and REQ-039 stay Proposed until built.
+- 2026-12-14T17:15:00.000Z: SPEC-003 written for review (Anjana): REQ-031 (breaks at natural cue points) rewritten, REQ-038 (cue-point scan and storage in `anjtv_cue_points`) and REQ-039 (view, override with `admin_override`, and rescan in the console) proposed.
 - 2026-12-14T17:00:00.000Z: REQ-013 bug fix (direct update): the daily `anjtv-build --extend` run rebuilt FS42's catalogue under new IDs while keeping the schedule, so guide programs lost their Plex title, episode and summary. Kept blocks are now re-pointed to the renumbered catalogue entries by file path; criterion added.
 - 2026-12-13T13:25:00.000Z: REQ-031 proposed in draft SPEC-003 (Anjana): commercial breaks at each episode's natural ad-break cue points; written down to revisit soon, not built.
 - 2026-12-13T21:00:00.000Z SPEC-005-PHASE-02 (#107): users, sign-in with email and code, new codes on request, devices by user and the TV account menu built; revision 2 acceptance tests enabled and linked (REQ-016, REQ-021, REQ-022, REQ-035, REQ-036, REQ-037). Staging shortens the code-request window (`ANJTV_CODE_REQUEST_WINDOW_MINUTES`, default 60) so the tests can follow each other.
