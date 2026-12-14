@@ -140,7 +140,7 @@
 | PHASE-01 | UC-002 | T02 | #117 | Done |
 | PHASE-02 | UC-003 | T01 | #120 | Done |
 | PHASE-02 | UC-003 | T02 | #120 | Done |
-| PHASE-02 | UC-003 | T03 | #120 | Not started |
+| PHASE-02 | UC-003 | T03 | #120 | Done |
 | PHASE-02 | UC-004 | T01 | #120 | Not started |
 
 ## Risks and Open Questions

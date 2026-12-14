@@ -7,7 +7,7 @@ import requests
 
 import pytest
 
-pytestmark = [pytest.mark.spec("SPEC-006"), pytest.mark.pending]
+pytestmark = [pytest.mark.spec("SPEC-006")]
 
 PLEX_SUBS_CHANNEL = 97
 NO_SUBS_CHANNEL = 98
