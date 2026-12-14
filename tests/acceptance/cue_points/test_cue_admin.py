@@ -5,7 +5,7 @@ import pytest
 
 from tests.acceptance.cue_points.conftest import CHAPTER_CUES_S, SHOW, close_to
 
-pytestmark = [pytest.mark.spec("SPEC-003"), pytest.mark.pending]
+pytestmark = [pytest.mark.spec("SPEC-003")]
 
 OVERRIDE_MS = [300_000, 650_000, 1_000_000]
 FIELDS = {"media_item_id", "duration_ms", "source", "cue_times_ms", "admin_override", "scanned_at", "file_changed"}
@@ -37,7 +37,7 @@ def test_req039_override_saved(admin, cue_items, clear_overrides):
     assert body["source"] == "manual" and body["admin_override"] is True
     assert body["cue_times_ms"] == OVERRIDE_MS
     listed = admin("GET", "/v1/admin/media-items", params={"cue_source": "manual", "page_size": 200}).json()
-    assert item["media_item_id"] in {i["media_item_id"] for i in listed["items"]}
+    assert item["media_item_id"] in {i["media_item_id"] for i in listed["media_items"]}
 
 
 @pytest.mark.req("REQ-039")
@@ -99,12 +99,13 @@ def test_req039_console_shows_and_edits_cue_points(page, admin, cue_items, scan,
     page.get_by_role("button", name="Sign in").click()
     page.get_by_role("link", name="Content").click()
     page.get_by_label("Search").fill(SHOW)
-    row = page.get_by_role("row").filter(has_text=item["title"])
+    row = page.get_by_role("listitem").filter(has_text=item["title"])
     expect(row.get_by_text("Chapters")).to_be_visible()
+    page.get_by_text("Filters").click()
     page.get_by_label("Cue points").select_option(label="None or not scanned (even spacing)")
-    expect(page.get_by_role("row").filter(has_text=item["title"])).to_have_count(0)
-    page.get_by_label("Cue points").select_option(label="All")
-    page.get_by_role("row").filter(has_text=item["title"]).get_by_role("link", name="Cue points").click()
+    expect(page.get_by_role("listitem").filter(has_text=item["title"])).to_have_count(0)
+    page.get_by_label("Cue points").select_option(label="Any")
+    page.get_by_role("listitem").filter(has_text=item["title"]).get_by_role("link", name="Cue points").click()
     page.get_by_role("heading", name="Cue points").wait_for()
     page.get_by_label("Cue 1").fill("0:05:00.000")
     page.get_by_role("button", name="Save as override").click()

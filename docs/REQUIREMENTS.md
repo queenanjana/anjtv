@@ -471,11 +471,12 @@ See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
   - WHEN the admin chooses "Remove override and rescan" (`POST /v1/admin/media-items/{media_item_id}/cue-scans`) THE SYSTEM SHALL clear `admin_override`, scan the file again straight away, and return the new cue points.
   - WHEN the admin views the content list THE SYSTEM SHALL show each item's cue source and let the admin filter to items with no cue points.
 - Specs: [SPEC-003](specs/SPEC-003-commercial-cue-points.md)
-- Tests: `tests/acceptance/cue_points/test_cue_admin.py` (acceptance, pending)
+- Tests: `tests/acceptance/cue_points/test_cue_admin.py` (acceptance), `tests/unit/test_cue_points_api.py`, `tests/unit/test_admin_console.py` (unit)
 - Interfaces: `screen:AdminContent` · `screen:AdminCuePoints` · `GET /v1/admin/media-items/{media_item_id}/cue-points` · `PUT /v1/admin/media-items/{media_item_id}/cue-points` · `POST /v1/admin/media-items/{media_item_id}/cue-scans` · `table:anjtv_cue_points`
 
 ## Changelog
 <!-- Newest first. ISO 8601 UTC. One line per change: what changed and why. -->
+- 2026-12-14T23:40:00.000Z SPEC-003-PHASE-03: view, override and rescan cue points built (REQ-039): `GET`/`PUT /v1/admin/media-items/{media_item_id}/cue-points`, `POST …/cue-scans`, the console's Cue points page linked from each Content item; `test_cue_admin.py` enabled (corrected to the built console: Content items are a list, the filter sits under Filters, its first option is Any; the list key is `media_items`) and linked. Status stays Proposed until the phase is released.
 - 2026-12-14T21:55:00.000Z SPEC-003-PHASE-02: "Move breaks to cue points" built (REQ-031 revision 3): `anjtv-build --move-breaks`, `POST /v1/admin/rebuilds` `"mode": "cues"` and the Sync page button; `test_move_breaks.py` enabled and linked.
 - 2026-12-14T21:50:00.000Z: REQ-032 bug fix (direct update): `GET /v1/sync-runs/latest` (and a waited `POST /v1/admin/rebuilds`) now include the run's `summary`, so the history shows a run's mode as REQ-032 says; it was left out of the latest run.
 - 2026-12-14T21:45:00.000Z SPEC-003-PHASE-02: breaks placed at cue points (REQ-031): `anjtv-build` copies `anjtv_cue_points` into FS42's `chapter_points` before each build; the FS42 fork picks cue points by time and cuts a single break in at its cue point; `test_break_placement.py` enabled and linked. Status stays Proposed until the spec's last phase is released.

@@ -2,6 +2,11 @@
 
 Newest first. One entry per released phase.
 
+## SPEC-003-PHASE-03: View, override and rescan cue points (2026-12-14)
+- Each item on the Content page has a **Cue points** link. Its page shows the cue points on a timeline and as times (H:MM:SS.mmm), with the source, when it was last scanned, and badges for **Admin override** and **File changed since override** (or since scan).
+- The admin can edit, add or remove times and **Save as override**: they're stored as source Manual and later scans keep them, even if the file is replaced. Times must be strictly increasing and inside the file, or the save is refused (422).
+- **Remove override and rescan** (or **Rescan now** without an override) scans the file straight away and shows what it found; while the nightly scan is running it says to try later (409).
+- API: `GET`/`PUT /v1/admin/media-items/{media_item_id}/cue-points` and `POST /v1/admin/media-items/{media_item_id}/cue-scans`.
 ## SPEC-006-PHASE-02: English subtitles from Plex (2026-12-14)
 - With **Subtitles: On**, shows that have no English subtitles inside the file now show English subtitles from Plex: `.srt` files beside the media that Plex indexed, and subtitles Plex downloaded. A file's own English track still comes first; other languages never show.
 - The Plex sync records each item's English external subtitles (SRT, WebVTT, ASS/SSA) in the new `anjtv_subtitle_streams` table (migration `0092_subtitle_streams.sql`). To find them it now reads full metadata for every episode too, which adds about one Plex request per 100 episodes to each sync. Subtitles Plex adds later arrive with the next sync.
