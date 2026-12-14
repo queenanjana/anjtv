@@ -410,7 +410,7 @@ See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
   - WHEN subtitles are off THE SYSTEM SHALL show no subtitles.
   - WHEN a segment plays THE SYSTEM SHALL record whether subtitles are on and the language of the subtitle track showing (or `none`) in the app's debug state.
 - Specs: [SPEC-006](specs/SPEC-006-english-audio-subtitles.md)
-- Tests: `tests/acceptance/tv_app/test_subtitles.py` (acceptance; the Plex and channel 97 tests pending until SPEC-006-PHASE-02), `tests/acceptance/api/test_subtitles.py` (acceptance, pending); `tv-app/app/src/test/java/app/anjtv/tv/live/TrackPreferencesTest.kt` (unit)
+- Tests: `tests/acceptance/tv_app/test_subtitles.py`, `tests/acceptance/api/test_subtitles.py` (acceptance); `tests/integration/plex/test_subtitle_streams.py` (integration, real Plex); `tests/unit/test_subtitle_streams.py`, `tests/unit/test_subtitles_api.py`, `tv-app/app/src/test/java/app/anjtv/tv/live/TrackPreferencesTest.kt`, `tv-app/app/src/test/java/app/anjtv/tv/live/LivePlayerSubtitleItemTest.kt` (unit)
 - Interfaces: `screen:LiveTv` · `GET /v1/channels/{channel_number}/now-playing` · `GET /v1/subtitles/{subtitle_id}` · `field:segment.subtitles` · `table:anjtv_subtitle_streams` · `cli:anjtv-sync`
 
 ### REQ-042: Subtitles toggle in the Guide
@@ -476,6 +476,7 @@ See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
 
 ## Changelog
 <!-- Newest first. ISO 8601 UTC. One line per change: what changed and why. -->
+- 2026-12-14T21:39:40.000Z: SPEC-006-PHASE-02 built (PR #120): the Plex sync records English external subtitles (`anjtv_subtitle_streams`, migration `0092_subtitle_streams.sql`), now-playing lists them per segment in `subtitles`, `GET /v1/subtitles/{subtitle_id}` serves them, and the TV shows them when the file has no English track inside (REQ-041 criteria 2–5). Tests lines updated; REQ-040 to REQ-042 stay Proposed until phase 2 is released.
 - 2026-12-14T21:30:01.000Z: SPEC-003 revision 3 and its plan revision approved by 223433117+queenanjana@users.noreply.github.com (chat).
 - 2026-12-14T21:40:00.000Z: SPEC-003 revision 3 (Anjana): REQ-031 gains "Move breaks to cue points", which moves breaks in the schedule already built (programs not yet started) without a rebuild.
 - 2026-12-14T21:30:00.000Z SPEC-003-PHASE-01 (#112): revision 2 built: scheduled items scanned first, then newest; budget 240 min by default, set on the console's Sync page (`/v1/admin/cue-scan-settings`, `anjtv_settings`); `test_cue_order.py` and `test_cue_settings.py` enabled.

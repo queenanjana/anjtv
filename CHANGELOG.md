@@ -2,6 +2,14 @@
 
 Newest first. One entry per released phase.
 
+## SPEC-006-PHASE-02: English subtitles from Plex (2026-12-14)
+- With **Subtitles: On**, shows that have no English subtitles inside the file now show English subtitles from Plex: `.srt` files beside the media that Plex indexed, and subtitles Plex downloaded. A file's own English track still comes first; other languages never show.
+- The Plex sync records each item's English external subtitles (SRT, WebVTT, ASS/SSA) in the new `anjtv_subtitle_streams` table (migration `0092_subtitle_streams.sql`). To find them it now reads full metadata for every episode too, which adds about one Plex request per 100 episodes to each sync. Subtitles Plex adds later arrive with the next sync.
+- API: each now-playing segment gains `subtitles` (`language`, `format`, `url`); new `GET /v1/subtitles/{subtitle_id}` (device token) fetches the subtitle from Plex with the server's token: 404 problem details for unknown ids, 502 when Plex can't be reached. The TV keeps playing without subtitles when a fetch fails.
+- Deploy the server (the migration runs on start), then start a Plex sync from the console so the table fills; install the new APK on each box.
+- Staging: the fake Plex lists subtitle streams and serves them; channel 97 "Acceptance Plex Subtitles" plays the new fake Plex show "Acceptance Subtitles".
+- Unit, integration and acceptance tests are written, but per the manual-tests rule they weren't run.
+
 ## SPEC-006-PHASE-01: English audio, in-file subtitles and the Guide toggle (2026-12-14)
 - Shows whose file has an English audio track now play it, even when another language is marked as the default. Files without English keep playing their default track.
 - The Guide has a **Subtitles: Off / On** button right of **My anjtv** (Up from the first row, then Right; OK switches it). On shows English subtitles that are inside the file; other languages never show, even when marked default. Off shows none. It applies straight away and to every channel, and the TV remembers it; new TVs start with it off.
