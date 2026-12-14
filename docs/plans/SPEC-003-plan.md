@@ -280,8 +280,8 @@ Phase 1 adds a table (a data model change), so its phase PR asks for Anjana's re
 | PHASE-01 | UC-011 | T03 | #112 | Done |
 | PHASE-02 | UC-004 | T01 | | Done |
 | PHASE-02 | UC-005 | T01 | | Done |
-| PHASE-02 | UC-006 | T01 | | Blocked |
-| PHASE-02 | UC-012 | T01 | | Blocked |
+| PHASE-02 | UC-006 | T01 | | Done |
+| PHASE-02 | UC-012 | T01 | | In progress |
 | PHASE-02 | UC-012 | T02 | | Blocked |
 | PHASE-03 | UC-007 | T01 | | Blocked |
 | PHASE-03 | UC-007 | T02 | | Blocked |
@@ -300,4 +300,4 @@ Phase 1 adds a table (a data model change), so its phase PR asks for Anjana's re
 | Date | Change | Reason | PR | Approved by | Use cases affected |
 |---|---|---|---|---|---|
 | 2026-12-14T20:30:00.000Z | PHASE-01 gains UC-010 (scheduled episodes first) and UC-011 (budget in the console, default 4 hours) | SPEC-003 revision 2: the production library is 34,682 items, not ~1,800 | #116 | 223433117+queenanjana@users.noreply.github.com (chat, 2026-12-14T20:50:27.000Z) | UC-010, UC-011 added; UC-002 default budget 240 |
-| 2026-12-14T21:40:00.000Z | PHASE-02 gains UC-012 (move breaks to cue points without a rebuild) | SPEC-003 revision 3 (Anjana) | #119 | 223433117+queenanjana@users.noreply.github.com (chat, 2026-12-14T21:30:01.000Z) | UC-012 added |
+| 2026-12-14T21:29:00.000Z | PHASE-02 gains UC-012 (move breaks to cue points without a rebuild) | SPEC-003 revision 3 (Anjana) | #119 | 223433117+queenanjana@users.noreply.github.com (chat, 2026-12-14T21:30:01.000Z) | UC-012 added |
