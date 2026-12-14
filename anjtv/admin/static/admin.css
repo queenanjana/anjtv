@@ -33,3 +33,10 @@ fieldset { border: 1px solid #dde; margin: 0 0 1rem; padding: .5rem .75rem; min-
 .tag { display: inline-block; margin-left: .3rem; padding: 0 .4rem; border-radius: .6rem; background: #e3e6ff; font-size: .85em; }
 .filters details { margin-bottom: .5rem; }
 .pure-menu-horizontal { white-space: normal; }
+/* Cue points page (REQ-039) */
+.timeline { position: relative; height: 1.4rem; margin: .8rem 0; border-radius: .3rem; background: #dfe3ea; }
+.cue-mark { position: absolute; top: -.2rem; bottom: -.2rem; width: 3px; margin-left: -1px; background: #c0392b; }
+.tag.override { background: #ffe8b3; }
+.tag.warning { background: #ffd2cc; }
+.cues li { margin: .3rem 0; }
+.cue-link { margin-left: .5rem; }

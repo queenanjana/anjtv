@@ -175,3 +175,25 @@ def test_sync_page_moves_breaks_to_cue_points(client):
     client.post("/admin/session", json={"admin_key": KEY})
     script = client.get("/admin/static/sync.js").text
     assert '"Move breaks to cue points"' in script and '{ mode: "cues" }' in script
+
+
+@pytest.mark.req("REQ-039")
+def test_cue_points_page_edits_and_rescans(client):
+    client.post("/admin/session", json={"admin_key": KEY})
+    assert "/admin/static/cue-points.js" in client.get("/admin/cue-points").text
+    script = client.get("/admin/static/cue-points.js").text
+    for text in (
+        '"Cue points"',
+        '"Save as override"',
+        '"Remove override and rescan"',
+        '"Admin override"',
+        '"File changed since override"',
+        "/cue-points",
+        "/cue-scans",
+        "H:MM:SS.mmm",
+    ):
+        assert text in script
+    assert (
+        "/admin/cue-points?media_item_id="
+        in client.get("/admin/static/content.js").text
+    )
