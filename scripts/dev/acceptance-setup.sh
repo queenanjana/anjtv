@@ -1,7 +1,7 @@
 # Shared setup for the acceptance suite (REQ-001), sourced by scripts/dev/acceptance.sh and
 # scripts/test/acceptance.sh with `target` set (local|staging) and the repository root as the cwd.
 # Loads ~/.config/anjtv/acceptance-<target>.env (outside the repo; see docs/deployment.md), adds the
-# staging test channels (90-95), pairs a test device and resyncs the emulator's clock.
+# staging test channels (90-96, 98), pairs a test device and resyncs the emulator's clock.
 # shellcheck shell=bash
 [[ $target == staging ]] && target=local
 conf="$HOME/.config/anjtv/acceptance-$target.env"
@@ -41,6 +41,40 @@ if ! "${cli[@]}" grep -q '^number = 94$' "$lineup"; then
     -f lavfi -i "sine=frequency=660:sample_rate=48000" -t 300 -c:v mpeg4 -q:v 8 \
     -c:a eac3 -ac 2 -b:a 224k "$dolby/dolby-eac3/Acceptance E-AC3 - S01E01 - Tone.mkv"
   sed "s|@MEDIA_DIR@|$dolby|" tests/acceptance/fixtures/staging-dolby-channels.toml |
+    "${cli[@]}" sh -c "cat >> '$lineup'"
+  "${cli[@]}" anjtv-build --import "$lineup"
+  "${cli[@]}" anjtv-build
+fi
+# Staging channels 96 and 98 for the audio and subtitle language tests (REQ-040, REQ-041): 5-minute
+# clips with language-tagged AAC tracks and SRT subtitles inside. On 96 the French tracks carry the
+# default flag, so the app must pick English by language, not by the flag.
+if ! "${cli[@]}" grep -q '^number = 96$' "$lineup"; then
+  media="${ACCEPTANCE_DOLBY_DIR:-$ACCEPTANCE_MEDIA_DIR}"  # must be inside ANJTV_MEDIA_DIRS
+  subs="$ACCEPTANCE_MEDIA_DIR/lang-subtitles"            # outside the channel folders
+  "${cli[@]}" mkdir -p "$media/lang-two" "$media/lang-french" "$subs"
+  srt() {  # one cue every 10 seconds for 5 minutes
+    local i
+    for ((i = 0; i < 30; i++)); do
+      printf '%d\n00:%02d:%02d,000 --> 00:%02d:%02d,000\n%s %d\n\n' \
+        $((i + 1)) $((i / 6)) $((i % 6 * 10)) $((i / 6)) $((i % 6 * 10 + 9)) "$1" $((i + 1))
+    done
+  }
+  srt "English subtitle" | "${cli[@]}" sh -c "cat > '$subs/en.srt'"
+  srt "Sous-titre français" | "${cli[@]}" sh -c "cat > '$subs/fr.srt'"
+  "${cli[@]}" ffmpeg -nostdin -loglevel error -y -f lavfi -i "testsrc=size=640x480:rate=24" \
+    -f lavfi -i "sine=frequency=330:sample_rate=48000" -f lavfi -i "sine=frequency=550:sample_rate=48000" \
+    -i "$subs/en.srt" -i "$subs/fr.srt" -t 300 -map 0:v -map 1:a -map 2:a -map 3:s -map 4:s \
+    -c:v mpeg4 -q:v 8 -c:a aac -b:a 128k -c:s srt \
+    -metadata:s:a:0 language=fre -metadata:s:a:1 language=eng \
+    -metadata:s:s:0 language=eng -metadata:s:s:1 language=fre \
+    -disposition:a:0 default -disposition:a:1 0 -disposition:s:0 0 -disposition:s:1 default \
+    "$media/lang-two/Acceptance Two Languages - S01E01 - Bonjour.mkv"
+  "${cli[@]}" ffmpeg -nostdin -loglevel error -y -f lavfi -i "testsrc=size=640x480:rate=24" \
+    -f lavfi -i "sine=frequency=330:sample_rate=48000" -i "$subs/fr.srt" -t 300 -map 0:v -map 1:a -map 2:s \
+    -c:v mpeg4 -q:v 8 -c:a aac -b:a 128k -c:s srt \
+    -metadata:s:a:0 language=fre -metadata:s:s:0 language=fre -disposition:a:0 default -disposition:s:0 default \
+    "$media/lang-french/Acceptance French Only - S01E01 - Bonjour.mkv"
+  sed "s|@MEDIA_DIR@|$media|" tests/acceptance/fixtures/staging-language-channels.toml |
     "${cli[@]}" sh -c "cat >> '$lineup'"
   "${cli[@]}" anjtv-build --import "$lineup"
   "${cli[@]}" anjtv-build

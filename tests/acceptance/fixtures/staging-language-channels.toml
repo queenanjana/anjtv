@@ -1,0 +1,17 @@
+# Staging-only audio and subtitle language channels (REQ-040, REQ-041; SPEC-006).
+# scripts/dev/acceptance-setup.sh generates their clips with ffmpeg in ACCEPTANCE_MEDIA_DIR and adds
+# them to the staging line-up when missing, replacing @MEDIA_DIR@ with that folder.
+#   96: French audio marked default, English audio second, English and French subtitles inside
+#   98: French audio and French subtitles only
+
+[[channels]]
+number = 96
+name = "Acceptance Two Languages"
+folders = ["@MEDIA_DIR@/lang-two"]
+commercials = false
+
+[[channels]]
+number = 98
+name = "Acceptance French Only"
+folders = ["@MEDIA_DIR@/lang-french"]
+commercials = false

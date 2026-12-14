@@ -135,7 +135,7 @@
 | Phase | Use case | Task | Phase PR | State |
 |---|---|---|---|---|
 | PHASE-01 | UC-001 | T01 | #117 | Done |
-| PHASE-01 | UC-001 | T02 | #117 | Not started |
+| PHASE-01 | UC-001 | T02 | #117 | Done |
 | PHASE-01 | UC-002 | T01 | #117 | Not started |
 | PHASE-01 | UC-002 | T02 | #117 | Not started |
 | PHASE-02 | UC-003 | T01 | | Blocked |
