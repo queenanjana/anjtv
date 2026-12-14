@@ -1,12 +1,12 @@
 # SPEC-006: English audio and subtitles
 
-- Status: In Review
+- Status: Approved
 - Author: Claude (for Anjana)
 - Created: 2026-12-14T17:55:00.000Z
 - Revised: 2026-12-14T18:00:00.000Z (Anjana: English only, in-file and/or Plex subtitles, no folder scan; off means none)
 - PR: #113
-- Approved by:
-- Approved at:
+- Approved by: 223433117+queenanjana@users.noreply.github.com (chat)
+- Approved at: 2026-12-14T17:56:07.000Z
 - Requirements: adds REQ-040, REQ-041, REQ-042 · changes none · retires none
 - Interfaces: `screen:LiveTv` · `screen:Guide` · `GET /v1/channels/{channel_number}/now-playing` · `GET /v1/subtitles/{subtitle_id}` · `field:segment.subtitles` · `table:anjtv_subtitle_streams` · `cli:anjtv-sync`
 - Supersedes: none
