@@ -3,7 +3,7 @@
 - Status: In Review
 - Author: Claude (for Anjana)
 - Created: 2026-12-14T17:55:00.000Z
-- PR: #
+- PR: #113
 - Approved by:
 - Approved at:
 - Requirements: adds REQ-040, REQ-041, REQ-042 · changes none · retires none
