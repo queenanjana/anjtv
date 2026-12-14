@@ -10,7 +10,7 @@ for these steps; [local-dev-mac.md](dev/local-dev-mac.md) explains the Mac setup
 - Data: `/var/lib/anjtv/` holds `anjtv.db`, `confs/`, `runtime/`, `catalog/` and `backups/`.
 - Services: `anjtv.service` (backend on port 4242) and `anjtv-schedule.timer` (daily at 04:00 UTC,
   keeps schedules 7 days ahead), `anjtv-sync.timer` (Plex sync nightly at 03:30 UTC) and
-  `anjtv-fake-plex.service` (local container only).
+  `anjtv-fake-plex.service` and `anjtv-fake-smtp.service` (local container only).
 - Plex webhook (Plex Pass): in Plex Web > Settings > Webhooks add
   `http://<anjtv address>:4242/v1/plex/webhooks?key=<ANJTV_WEBHOOK_SECRET>`. New items reach the channels
   within about 2 minutes plus the sync time; the nightly sync catches anything missed.
@@ -28,6 +28,11 @@ for these steps; [local-dev-mac.md](dev/local-dev-mac.md) explains the Mac setup
    `ANJTV_PLEX_URL`, `ANJTV_PLEX_TOKEN` and `ANJTV_PLEX_PATH_MAP` at it while they are empty; put your real Plex
    values there instead and they win. To edit the file:
    `limactl shell anjtv-host sudo incus exec anjtv -- nano /etc/anjtv/anjtv.env`, then deploy again.
+   They also run a fake SMTP server for the invite tests (`anjtv-fake-smtp.service`,
+   `scripts/dev/fake-smtp.sh`): it trusts its own throwaway CA, points the `ANJTV_SMTP_*` settings at
+   `localhost:2525` while they are empty, sets `ANJTV_INVITE_LOCKOUT_MINUTES=1`,
+   `ANJTV_CODE_REQUEST_WINDOW_MINUTES=1` and `ANJTV_ADMIN_EMAIL=anjtv-admin@example.com` (when empty), and saves each email in
+   `/var/lib/anjtv-fake-smtp/mail/` (recipients at `@smtp-reject.example` are refused).
 4. Open `http://127.0.0.1:4242` and log in with `ANJTV_API_KEY` from the env file:
    `limactl shell anjtv-host sudo incus exec anjtv -- grep ANJTV_API_KEY /etc/anjtv/anjtv.env`.
 5. Reset: `limactl shell anjtv-host sudo incus snapshot restore anjtv clean`. Stop: `limactl stop anjtv-host`.
@@ -41,6 +46,8 @@ for these steps; [local-dev-mac.md](dev/local-dev-mac.md) explains the Mac setup
   ACCEPTANCE_CLI="limactl shell anjtv-host sudo incus exec anjtv -- runuser -u anjtv --"
   ACCEPTANCE_CONFIG_DIR=/var/tmp/anjtv-acceptance
   ACCEPTANCE_MEDIA_DIR=/var/tmp/anjtv-acceptance/media
+  # ACCEPTANCE_DOLBY_DIR=          # optional: where the Dolby test clips go (REQ-030); must be inside
+  #                               # ANJTV_MEDIA_DIRS. Default: ACCEPTANCE_MEDIA_DIR
   ACCEPTANCE_ADMIN_KEY=            # ANJTV_API_KEY from the container's env file
   ACCEPTANCE_WEBHOOK_SECRET=       # ANJTV_WEBHOOK_SECRET from the container's env file
   ```
@@ -51,7 +58,7 @@ for these steps; [local-dev-mac.md](dev/local-dev-mac.md) explains the Mac setup
   ([staging-channels.toml](../tests/acceptance/fixtures/staging-channels.toml)) to the line-up when they're missing.
 - Run: `make acceptance TARGET=local` (`TARGET=staging` is the same container for now). Pass pytest
   options through the script, e.g. `scripts/dev/acceptance.sh local -k REQ-002`.
-- Every phase: deploy its branch locally and get a green run before opening the phase PR.
+- Run by hand when wanted; no step requires a green run first (see Production, step 4).
 
 ## Production (Proxmox LXC)
 1. Once, as root on the Proxmox host: `scripts/proxmox/create-lxc.sh --id <ID> --media <host media folder>`.
@@ -60,8 +67,36 @@ for these steps; [local-dev-mac.md](dev/local-dev-mac.md) explains the Mac setup
    to the container's `root`.
 2. First deploy: `ANJTV_PROD_SSH=root@<container address> scripts/deploy.sh prod <tag>`. Then set
    `ANJTV_MEDIA_DIRS` (e.g. `/mnt/media`) and `ANJTV_COMMERCIALS_DIR` in `/etc/anjtv/anjtv.env` and deploy again.
-3. Release: tag the phase's merge commit on `main` (`v0.1.0` for PHASE-01, and so on), then
-   `scripts/deploy.sh prod v0.1.0`.
+3. Release: tag the commit on `main` (`release-YYYY-MM-DD.N`), then
+   `ANJTV_PROD_SSH=anjtv scripts/deploy.sh prod <tag>`. Production deploys run no tests and skip the
+   channel rebuild and Plex sync, so they take under a minute; the daily schedule timer, the nightly
+   sync and the admin console's Rebuild keep the channels current. Add `--build` to rebuild during
+   the deploy (about 15 minutes for ~1,800 episodes on a 2-core container).
+4. Tests: new work still adds unit, integration and acceptance tests, but nothing runs them
+   automatically: not commits, pushes, PRs, merges, CI or deploys. Anjana runs them by hand
+   (`scripts/test/*.sh`, or the `tests` and `tv-app` workflows' Run workflow button on GitHub).
+
+## Invites by email
+- The console's Invites page emails someone a 6-character code that signs in one TV (REQ-033, REQ-034).
+  Set these in `/etc/anjtv/anjtv.env`, then restart `anjtv` (`systemctl restart anjtv`):
+  ```
+  ANJTV_SMTP_HOST=smtp.gmail.com
+  ANJTV_SMTP_PORT=587                  # 587 STARTTLS (default) or 465 TLS; no plain SMTP
+  ANJTV_SMTP_USERNAME=you@gmail.com
+  ANJTV_SMTP_PASSWORD=                 # for Gmail, an app password (Google Account > Security > App passwords)
+  ANJTV_SMTP_FROM=anjtv <you@gmail.com>
+  ```
+- Until they are set, Send answers "Invite email not sent" and keeps the invite as "Email failed";
+  press Resend once they are in place.
+- `ANJTV_INVITE_LOCKOUT_MINUTES` (default 15) is how long an address is locked out after 5 wrong codes.
+- `ANJTV_CODE_REQUEST_WINDOW_MINUTES` (default 60) is the window for the new-code limits (3 codes per
+  email, 10 requests per address); leave it unset outside staging.
+- Set `ANJTV_ADMIN_EMAIL=<your own address>` before deploying users (REQ-035): at start-up anjtv
+  registers it as a user (user #1 on a new database) and gives it every TV that has no user yet,
+  such as TVs paired before users existed. A pairing approved without picking a user goes to it too.
+- Everyone invited becomes a user. A TV signs in with the email and its code; someone registered can
+  type just their email and choose "Send me a new code" (3 codes an hour per email). The console's
+  Users page lists users; the Devices page shows each TV's user, 50 a page, with "Search by user".
 
 ## Self-built boxes: client certificates (optional mTLS)
 - A Linux box can be made to need a client certificate as well as its device token (REQ-024). Set in

@@ -16,14 +16,18 @@ from anjtv.api import (
     admin_console,
     admin_media_items,
     channels,
+    code_requests,
     device_pairings,
     devices,
     guide,
+    invites,
+    me,
     media,
     now_playing,
     plex_webhooks,
     problems,
     sync_runs,
+    users,
 )
 
 # each module exposes `router`; add new ones here
@@ -41,6 +45,11 @@ ROUTERS: list[APIRouter] = [
     admin_channels.router,
     admin_media_items.router,
     admin_commercials.router,
+    invites.router,
+    invites.redemptions,
+    users.router,
+    code_requests.router,
+    me.router,
 ]
 
 # trailing slashes, so look-alikes such as /admin.html or /v1x stay behind FS42's auth

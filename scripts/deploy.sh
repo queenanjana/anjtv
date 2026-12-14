@@ -2,19 +2,23 @@
 # Deploy a git ref to an anjtv container, or roll back (REQ-001, REQ-025).
 #
 #   scripts/deploy.sh local|staging [GIT_REF]     local Lima/Incus container (staging = local for now)
-#   scripts/deploy.sh prod GIT_REF                production LXC over SSH; set ANJTV_PROD_SSH=root@<host>
+#   scripts/deploy.sh prod GIT_REF [--build]      production LXC over SSH; set ANJTV_PROD_SSH=root@<host>
 #   scripts/deploy.sh <target> --rollback         back to the previous release and its database backup
 #
 # Ships `git archive GIT_REF` (default HEAD) to /opt/anjtv/releases/<sha>, backs up the database,
 # runs scripts/install.sh, switches /opt/anjtv/current, rebuilds channels and restarts the service.
+# Production skips the rebuild and Plex sync unless --build is given, so a deploy takes about a
+# minute: the daily schedule timer and the admin console's Rebuild keep the channels current.
 set -euo pipefail
 
-TARGET=${1:-}; REF=${2:-HEAD}
+TARGET=${1:-}; REF=${2:-HEAD}; BUILD=0
+[[ ${3:-} == --build ]] && BUILD=1
 case "$TARGET" in
   staging) TARGET=local; REMOTE=(limactl shell anjtv-host sudo incus exec anjtv --) ;;
   local) REMOTE=(limactl shell anjtv-host sudo incus exec anjtv --) ;;
-  prod) REMOTE=(ssh -o BatchMode=yes "${ANJTV_PROD_SSH:?set ANJTV_PROD_SSH=root@<container host>}") ;;
-  *) sed -n '2,9p' "$0" >&2; exit 2 ;;
+  prod) [[ $REF == --build ]] && { sed -n '2,11p' "$0" >&2; exit 2; }
+    REMOTE=(ssh -o BatchMode=yes "${ANJTV_PROD_SSH:?set ANJTV_PROD_SSH=root@<container host>}") ;;
+  *) sed -n '2,11p' "$0" >&2; exit 2 ;;
 esac
 remote() { "${REMOTE[@]}" "$@"; }
 
@@ -48,9 +52,10 @@ echo "==> Deploying $REF ($SHA) to $TARGET"
 remote mkdir -p "$RELEASE"
 git archive --format=tar "$SHA" | remote tar -x -C "$RELEASE"
 
-remote bash -s -- "$RELEASE" "$SHA" "$TARGET" <<'DEPLOY'
+[[ $TARGET == local ]] && BUILD=1  # staging tests need freshly built channels
+remote bash -s -- "$RELEASE" "$SHA" "$TARGET" "$BUILD" <<'DEPLOY'
 set -euo pipefail
-release=$1; sha=$2; target=$3; db=/var/lib/anjtv/anjtv.db
+release=$1; sha=$2; target=$3; build=$4; db=/var/lib/anjtv/anjtv.db
 stamp() { date -u +%Y%m%d%H%M%S%3N; }
 bash "$release/scripts/install.sh" "$release"
 backup=""
@@ -65,11 +70,16 @@ if [[ -n $current && $current != "$release" ]]; then echo "$current" > /opt/anjt
 ln -sfn "$release" /opt/anjtv/current
 if [[ $target == local ]]; then
   bash "$release/scripts/dev/fake-plex.sh" "$release"
+  bash "$release/scripts/dev/fake-smtp.sh" "$release"
   bash "$release/scripts/dev/local-mtls.sh"
 fi
-echo "==> Building channels"
-anjtv-build || echo "deploy: anjtv-build failed; see above (the backend still starts)" >&2
-if grep -q '^ANJTV_PLEX_URL=.' /etc/anjtv/anjtv.env; then
+if [[ $build == 1 ]]; then
+  echo "==> Building channels"
+  anjtv-build || echo "deploy: anjtv-build failed; see above (the backend still starts)" >&2
+else
+  echo "==> Skipping the channel rebuild (pass --build, or use Rebuild in the admin console)"
+fi
+if [[ $build == 1 ]] && grep -q '^ANJTV_PLEX_URL=.' /etc/anjtv/anjtv.env; then
   echo "==> Syncing from Plex"
   anjtv-sync || echo "deploy: anjtv-sync failed; see above (the backend still starts)" >&2
 fi

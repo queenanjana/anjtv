@@ -1,13 +1,8 @@
 # Google TV app (REQ-016 to REQ-020): build the debug APK and run its unit tests and lint.
-# Trimmed to save Actions minutes, like tests.yml: PRs only, plus pushes to main; no duplicate
-# push runs on phase or task branches. A newer push to the same PR cancels the run in progress.
 name: tv-app
+# Manual only (Actions > tv-app > Run workflow): Anjana runs tests by hand; nothing runs on PRs or merges.
 on:
-  pull_request:
-    paths: ["tv-app/**", ".github/workflows/tv-app.yml"]
-  push:
-    branches: [main]
-    paths: ["tv-app/**", ".github/workflows/tv-app.yml"]
+  workflow_dispatch:
 permissions:
   contents: read
 concurrency:

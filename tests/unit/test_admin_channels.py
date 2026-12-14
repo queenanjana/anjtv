@@ -199,3 +199,54 @@ def test_rebuild_without_wait_answers_202(client, monkeypatch):
     )
     response = client.post("/v1/admin/rebuilds", json={"sync": True})
     assert response.status_code == 202 and started == [True]
+
+
+@pytest.mark.req("REQ-032")
+def test_breaks_refresh_runs_refresh_breaks_and_records_its_summary(
+    client, monkeypatch
+):
+    calls = []
+
+    def fake_run(command, **kwargs):
+        calls.append(command)
+        return subprocess.CompletedProcess(
+            command,
+            0,
+            '{"mode": "breaks", "entries_repointed": {"Sitcom Gold": 3}, "total": 3}',
+            "",
+        )
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+    monkeypatch.setattr(refresh, "reload_stations", lambda: None)
+    response = client.post("/v1/admin/rebuilds", json={"wait": True, "mode": "breaks"})
+    assert response.status_code == 200
+    run = response.json()
+    assert (run["kind"], run["status"]) == ("rebuild", "succeeded")
+    assert run["summary"]["mode"] == "breaks" and run["summary"]["total"] == 3
+    assert calls[0][-1] == "--refresh-breaks"
+
+
+@pytest.mark.req("REQ-032")
+def test_breaks_refresh_cannot_sync(client):
+    response = client.post("/v1/admin/rebuilds", json={"mode": "breaks", "sync": True})
+    assert response.status_code == 422
+    assert response.headers["content-type"].startswith("application/problem+json")
+
+
+@pytest.mark.req("REQ-032")
+def test_breaks_refresh_without_wait_answers_202(client, monkeypatch):
+    started = []
+    monkeypatch.setattr(
+        rebuilds, "start", lambda with_sync=False, mode="full": started.append(mode)
+    )
+    response = client.post("/v1/admin/rebuilds", json={"mode": "breaks"})
+    assert response.status_code == 202 and started == ["breaks"]
+    assert response.json()["mode"] == "breaks"
+
+
+@pytest.mark.req("REQ-032")
+def test_unknown_rebuild_mode_is_refused(client):
+    assert (
+        client.post("/v1/admin/rebuilds", json={"mode": "everything"}).status_code
+        == 422
+    )

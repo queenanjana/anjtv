@@ -56,7 +56,10 @@ fun GuideScreen(guide: GuideController, clock: () -> Instant) {
         }
     }
     Column(Modifier.fillMaxSize().background(NAVY).padding(horizontal = 48.dp, vertical = 24.dp).testTag(Screens.GUIDE)) {
-        Text("GUIDE", color = GOLD, fontSize = 32.sp, fontWeight = FontWeight.Bold)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("GUIDE", color = GOLD, fontSize = 32.sp, fontWeight = FontWeight.Bold)
+            AccountButton(guide.accountFocused, Modifier.padding(start = 32.dp))
+        }
         val grid = guide.grid
         if (grid == null) {
             Text(guide.message ?: "", color = Color.White, fontSize = 28.sp, modifier = Modifier.padding(top = 24.dp))
@@ -83,6 +86,15 @@ fun GuideScreen(guide: GuideController, clock: () -> Instant) {
     guide.details?.let { program ->
         val channel = grid?.focusedChannel?.let { "${it.number}  ${it.name}" } ?: ""
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { ProgramDetails(program, channel) }
+    }
+}
+
+/** "My anjtv" (REQ-037): Up from the first row focuses it, OK opens the account menu. */
+@Composable
+private fun AccountButton(focused: Boolean, modifier: Modifier) {
+    Box(modifier.background(if (focused) GOLD else ROW_BLUE).border(if (focused) 3.dp else 0.dp, Color.White)
+        .padding(horizontal = 16.dp, vertical = 6.dp).testTag("MyAnjtv")) {
+        Text("My anjtv", color = if (focused) Color.Black else Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
     }
 }
 

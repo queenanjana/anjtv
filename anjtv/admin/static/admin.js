@@ -37,8 +37,9 @@ function timeText(stamp) {
   return stamp ? new Date(stamp).toLocaleString() : "never";
 }
 
-// Devices (REQ-021, REQ-022): approve TVs waiting to pair, and revoke paired ones.
-pages.devices = async (root) => {
+// Devices (REQ-021, REQ-022): approve TVs waiting to pair (for a user, REQ-035), and list paired TVs
+// with their user, 50 a page, searchable by user; revoke.
+pages.devices = async (root, view = { user: "", page: 1 }) => {
   root.append(el("h1", {}, "Devices"));
   const pendingSection = el("section", { "aria-labelledby": "pending-heading" },
     el("h2", { id: "pending-heading" }, "Waiting to pair"));
@@ -46,9 +47,12 @@ pages.devices = async (root) => {
     el("h2", { id: "devices-heading" }, "Paired TVs"));
   root.append(pendingSection, devicesSection);
 
-  const [{ pairings }, { devices }] = await Promise.all([
-    api("GET", "/v1/device-pairings"), api("GET", "/v1/devices")]);
-  const refresh = () => { root.replaceChildren(); return pages.devices(root); };
+  const query = new URLSearchParams({ page: String(view.page) });
+  if (view.user) query.set("user", view.user);
+  const [{ pairings }, listing, { users }] = await Promise.all([
+    api("GET", "/v1/device-pairings"), api("GET", `/v1/devices?${query}`), api("GET", "/v1/users")]);
+  const { devices, total, page_size: pageSize } = listing;
+  const refresh = (next = view) => { root.replaceChildren(); return pages.devices(root, next); };
 
   if (!pairings.length) {
     pendingSection.append(el("p", { class: "muted" },
@@ -57,11 +61,16 @@ pages.devices = async (root) => {
   for (const pairing of pairings) {
     const name = el("input", { type: "text", required: "", maxlength: "80", value: "Living room TV",
       id: `name-${pairing.pairing_id}`, "aria-label": `Name for code ${pairing.pairing_code}` });
+    // the first user is the admin's own (ANJTV_ADMIN_EMAIL), so it is preselected
+    const owner = el("select", { "aria-label": `User for code ${pairing.pairing_code}` },
+      ...users.map((user) => el("option", { value: String(user.user_id) }, user.email)));
     const error = el("p", { class: "error", role: "alert", hidden: "" });
     const form = el("form", { class: "pure-form pairing", onsubmit: async (event) => {
       event.preventDefault();
+      const body = { device_name: name.value.trim() };
+      if (owner.value) body.user_id = Number(owner.value);
       try {
-        await api("POST", `/v1/device-pairings/${pairing.pairing_id}/approval`, { device_name: name.value.trim() });
+        await api("POST", `/v1/device-pairings/${pairing.pairing_id}/approval`, body);
         await refresh();
       } catch (problem) {
         error.textContent = problem.message;
@@ -70,24 +79,40 @@ pages.devices = async (root) => {
     } },
       el("p", {}, "Code ", el("strong", { class: "code" }, pairing.pairing_code),
         el("span", { class: "muted" }, ` · expires ${timeText(pairing.expires_at)}`)),
-      name, " ", el("button", { type: "submit", class: "pure-button pure-button-primary" }, "Approve"), error);
+      name, " ", users.length ? owner : "", " ",
+      el("button", { type: "submit", class: "pure-button pure-button-primary" }, "Approve"), error);
     pendingSection.append(form);
   }
 
-  if (!devices.length) devicesSection.append(el("p", { class: "muted" }, "No paired TVs yet."));
-  else {
-    const rows = devices.map((device) => el("tr", {},
-      el("td", {}, device.device_name),
-      el("td", {}, timeText(device.last_seen_at), el("br"), el("span", { class: "muted" }, device.last_seen_address || "")),
-      el("td", {}, el("button", { class: "pure-button", "aria-label": `Revoke ${device.device_name}`, onclick: async () => {
-        if (!confirm(`Revoke ${device.device_name}? It will need to pair again.`)) return;
-        await api("DELETE", `/v1/devices/${device.device_id}`);
-        await refresh();
-      } }, "Revoke"))));
-    devicesSection.append(el("table", { class: "pure-table" },
-      el("thead", {}, el("tr", {}, el("th", {}, "Name"), el("th", {}, "Last seen"), el("th", {}, ""))),
-      el("tbody", {}, ...rows)));
+  const search = el("input", { type: "search", id: "device-user-search", maxlength: "254", value: view.user,
+    placeholder: "part of an email" });
+  devicesSection.append(el("form", { class: "pure-form", role: "search", onsubmit: (event) => {
+    event.preventDefault();
+    return refresh({ user: search.value.trim(), page: 1 });
+  } }, el("label", { for: "device-user-search" }, "Search by user"), " ", search, " ",
+    el("button", { type: "submit", class: "pure-button" }, "Search")));
+
+  if (!devices.length) {
+    devicesSection.append(el("p", { class: "muted" }, view.user ? "No TVs for that user." : "No paired TVs yet."));
+    return;
   }
+  const rows = devices.map((device) => el("tr", {},
+    el("td", {}, device.device_name),
+    el("td", {}, device.user_email || el("span", { class: "muted" }, "none")),
+    el("td", {}, timeText(device.last_seen_at), el("br"), el("span", { class: "muted" }, device.last_seen_address || "")),
+    el("td", {}, el("button", { class: "pure-button", "aria-label": `Revoke ${device.device_name}`, onclick: async () => {
+      if (!confirm(`Revoke ${device.device_name}? It will need to pair again.`)) return;
+      await api("DELETE", `/v1/devices/${device.device_id}`);
+      await refresh();
+    } }, "Revoke"))));
+  const pageCount = Math.max(1, Math.ceil(total / pageSize));
+  const step = (page) => el("button", { type: "button", class: "pure-button",
+    ...(page < 1 || page > pageCount ? { disabled: "" } : {}),
+    onclick: () => refresh({ ...view, page }) }, page < view.page ? "Previous" : "Next");
+  devicesSection.append(el("table", { class: "pure-table" },
+    el("thead", {}, el("tr", {}, el("th", {}, "Name"), el("th", {}, "User"), el("th", {}, "Last seen"), el("th", {}, ""))),
+    el("tbody", {}, ...rows)),
+  el("p", { class: "pager" }, step(view.page - 1), ` Page ${view.page} of ${pageCount} · ${total} TVs `, step(view.page + 1)));
 };
 
 function setUpLogin(form) {

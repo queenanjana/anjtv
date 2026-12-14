@@ -27,6 +27,8 @@ STATIC_FILES = {
     "content.js",
     "categories.js",
     "sync.js",
+    "invites.js",
+    "users.js",
 }
 NO_CACHE = {"Cache-Control": "no-cache"}
 

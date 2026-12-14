@@ -53,6 +53,17 @@ if [[ ! -f $STATE/runtime/static_long.mp4 ]]; then
   runuser -u anjtv -- ffmpeg -nostdin -v error -stream_loop 11 -i "$STATE/runtime/static.mp4" -t 120 \
     -vf scale=360:-2 -c:v libx264 -preset veryfast -crf 38 -c:a aac -b:a 48k "$STATE/runtime/static_long.mp4"
 fi
+# Breaks show a "commercial placeholder" card until commercials are set up (REQ-011). It is
+# replaced when the release's copy changes (SPEC-004: as long as static.mp4, so a refreshed break
+# never runs past the end of its file), and the 2-minute version is made again from it.
+if ! cmp -s "$RELEASE/docs/commercial_placeholder.mp4" "$STATE/runtime/commercial_placeholder.mp4"; then
+  install -o anjtv -g anjtv -m 644 "$RELEASE/docs/commercial_placeholder.mp4" "$STATE/runtime/commercial_placeholder.mp4"
+  rm -f "$STATE/runtime/commercial_placeholder_long.mp4"
+fi
+if [[ ! -f $STATE/runtime/commercial_placeholder_long.mp4 ]]; then
+  runuser -u anjtv -- ffmpeg -nostdin -v error -stream_loop 11 -i "$STATE/runtime/commercial_placeholder.mp4" \
+    -t 120 -c:v libx264 -preset veryfast -crf 30 -c:a aac -b:a 48k "$STATE/runtime/commercial_placeholder_long.mp4"
+fi
 
 say "Release $RELEASE"
 # FS42 uses confs/, runtime/ and catalog/ relative to its working folder; all live in $STATE.

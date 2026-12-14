@@ -19,6 +19,13 @@ android {
         targetSdk = 36
         versionCode = 1
         versionName = "0.1.0"
+        // The anjtv server Setup fills in (REQ-016): gradle.properties, or -Panjtv.defaultBackendUrl=...
+        val defaultBackendUrl = providers.gradleProperty("anjtv.defaultBackendUrl").get()
+        buildConfigField("String", "DEFAULT_BACKEND_URL", "\"$defaultBackendUrl\"")
+        // Google TV / Android TV boxes are ARM; the FFmpeg audio decoder (REQ-030) ships for these only.
+        ndk {
+            abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+        }
     }
 
     buildTypes {
@@ -32,6 +39,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 
@@ -51,6 +59,10 @@ dependencies {
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.ui)
     implementation(libs.media3.okhttp)
+    // Media3's FFmpeg audio decoder (AC3, E-AC3, DTS) for boxes without their own; not on Maven,
+    // so built by scripts/build-ffmpeg-decoder.sh (SPEC-002, REQ-030). See libs/README.md.
+    implementation(files("../libs/media3-decoder-ffmpeg-${libs.versions.media3.get()}.aar"))
+    implementation(libs.media3.decoder)
     testImplementation(libs.junit)
     testImplementation(libs.okhttp.mockwebserver)
 }

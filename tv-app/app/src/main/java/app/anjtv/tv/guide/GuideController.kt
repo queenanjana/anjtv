@@ -30,6 +30,9 @@ class GuideController(
     /** The future program whose details show over the Guide, if any. */
     var details by mutableStateOf<GuideProgram?>(null)
         private set
+    /** "My anjtv" above the grid has the focus (REQ-037): Up from the first row reaches it. */
+    var accountFocused by mutableStateOf(false)
+        private set
 
     private var loadJob: Job? = null
 
@@ -58,6 +61,7 @@ class GuideController(
     fun close() {
         loadJob?.cancel()
         isOpen = false
+        focusAccount(false)
         grid = null
         details = null
         listOf("rows", "column_minutes", "visible_hours", "now_marker", "window_start", "window_end",
@@ -83,9 +87,23 @@ class GuideController(
         DebugState["screen"] = SCREEN
     }
 
-    fun moveRow(delta: Int) = grid?.let { show(it.moveRow(delta)) }
+    fun moveRow(delta: Int) {
+        val current = grid ?: return
+        when {
+            accountFocused -> if (delta > 0) focusAccount(false)
+            delta < 0 && current.focusRow == 0 -> focusAccount(true)
+            else -> show(current.moveRow(delta))
+        }
+    }
 
-    fun moveTime(delta: Int) = grid?.let { show(it.moveTime(delta)) }
+    fun moveTime(delta: Int) {
+        if (!accountFocused) grid?.let { show(it.moveTime(delta)) }
+    }
+
+    private fun focusAccount(on: Boolean) {
+        accountFocused = on
+        DebugState["guide_focus_account"] = if (on) "true" else null
+    }
 
     private fun show(next: GuideGrid) {
         grid = next

@@ -1,6 +1,6 @@
 # Requirements: anjtv
 
-- Last updated: 2026-12-07T18:30:00.000Z
+- Last updated: 2026-12-13T21:00:00.000Z
 
 What the application does now. Every functionality or behaviour change updates this file in the same change.
 See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
@@ -33,27 +33,27 @@ See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
 - Interfaces: `cli:anjtv-build` · `file:config/anjtv.toml` · `file:confs/*.json` · `table:anjtv_channels`
 
 ### REQ-003: Secrets stay out of the repo
-- Status: Proposed
+- Status: Proposed (change in [SPEC-005](specs/SPEC-005-email-invites.md): SMTP settings, admin email)
 - Acceptance criteria:
-  - WHEN the backend or its CLIs need a secret THE SYSTEM SHALL read it only from environment variables: `ANJTV_PLEX_URL`, `ANJTV_PLEX_TOKEN`, `ANJTV_API_KEY` (admin key) and `ANJTV_WEBHOOK_SECRET`. Non-secret deployment settings (REQ-025, REQ-026, REQ-023) live in the same file.
+  - WHEN the backend or its CLIs need a secret THE SYSTEM SHALL read it only from environment variables: `ANJTV_PLEX_URL`, `ANJTV_PLEX_TOKEN`, `ANJTV_API_KEY` (admin key), `ANJTV_WEBHOOK_SECRET` and `ANJTV_SMTP_PASSWORD`. Non-secret deployment settings (REQ-025, REQ-026, REQ-023, and the invite email settings `ANJTV_SMTP_HOST`, `ANJTV_SMTP_PORT`, `ANJTV_SMTP_USERNAME`, `ANJTV_SMTP_FROM` of REQ-033, and `ANJTV_ADMIN_EMAIL` of REQ-035) live in the same file.
   - WHEN running as a service THE SYSTEM SHALL load them from `/etc/anjtv/anjtv.env` (owner `root`, group `anjtv`, mode 640) via systemd `EnvironmentFile=`, running as the non-root `anjtv` user; WHEN a CLI runs THE SYSTEM SHALL load the same file by default, or another file given with `--env-file`, or none with `--no-env-file`.
   - WHEN a required variable is missing THE SYSTEM SHALL exit non-zero with a message naming the missing variable.
   - WHEN logging or returning errors THE SYSTEM SHALL never include any secret value.
   - WHEN the repo is checked out THE SYSTEM SHALL document every variable in `.env.example` with empty values, and SHALL keep no secret values in tracked files (including FS42's `confs/main_config.json`, whose `api_key` is overridden by `ANJTV_API_KEY`).
-- Specs: [SPEC-001](specs/SPEC-001-plex-channels-guide-google-tv.md)
+- Specs: [SPEC-001](specs/SPEC-001-plex-channels-guide-google-tv.md) · [SPEC-005](specs/SPEC-005-email-invites.md)
 - Tests: `tests/acceptance/platform/test_secrets.py` (acceptance, pending)
 - Interfaces: `file:/etc/anjtv/anjtv.env` · `file:.env.example` · `cli:anjtv-sync` · `cli:anjtv-build` · `cli:station_42`
 
 ### REQ-004: API authentication
-- Status: Proposed
+- Status: Proposed (change in [SPEC-005](specs/SPEC-005-email-invites.md): invite, user and account endpoints)
 - Acceptance criteria:
-  - WHEN a request to a client endpoint (`/v1/channels`, `/v1/guide`, `/v1/channels/…`, `/v1/media/…`) lacks a valid, unrevoked device token (`Authorization: Bearer`, REQ-021) THE SYSTEM SHALL respond 401 with `application/problem+json`.
-  - WHEN a request to an admin endpoint (`/v1/admin/…`, `/v1/devices`, `GET /v1/device-pairings`, `/v1/device-pairings/{pairing_id}/approval`, `/v1/sync-runs/…`) or the web console lacks the admin key (`ANJTV_API_KEY`) THE SYSTEM SHALL respond 401 with problem details; a device token SHALL NOT grant admin access.
+  - WHEN a request to a client endpoint (`/v1/channels`, `/v1/guide`, `/v1/channels/…`, `/v1/media/…`) lacks a valid, unrevoked device token (`Authorization: Bearer`, REQ-021) THE SYSTEM SHALL respond 401 with `application/problem+json`. The device's own sign-up endpoints (`POST /v1/device-pairings`, `GET /v1/device-pairings/{pairing_id}`, `POST /v1/invite-redemptions`, `POST /v1/code-requests`) need no token and are rate limited instead (REQ-021, REQ-034, REQ-036). The account endpoints (`/v1/me…`, REQ-037) need a device token and act only for that device's user.
+  - WHEN a request to an admin endpoint (`/v1/admin/…`, `/v1/devices`, `GET /v1/device-pairings`, `/v1/device-pairings/{pairing_id}/approval`, `/v1/invites/…`, `/v1/users/…`, `/v1/sync-runs/…`) or the web console lacks the admin key (`ANJTV_API_KEY`) THE SYSTEM SHALL respond 401 with problem details; a device token SHALL NOT grant admin access.
   - WHEN Plex calls the webhook THE SYSTEM SHALL accept the separate webhook secret (`ANJTV_WEBHOOK_SECRET`) in the URL query instead (Plex can't send custom headers).
   - WHEN storing device tokens THE SYSTEM SHALL keep only a hash of each token.
-- Specs: [SPEC-001](specs/SPEC-001-plex-channels-guide-google-tv.md)
-- Tests: `tests/acceptance/api/test_auth.py` (acceptance, pending)
-- Interfaces: `GET /v1/channels` · `GET /v1/guide` · `GET /v1/channels/{channel_number}/now-playing` · `GET /v1/media/{media_id}` · `POST /v1/plex/webhooks` · `GET /v1/devices` · `GET /v1/sync-runs/latest` · `table:anjtv_devices`
+- Specs: [SPEC-001](specs/SPEC-001-plex-channels-guide-google-tv.md) · [SPEC-005](specs/SPEC-005-email-invites.md)
+- Tests: `tests/acceptance/api/test_auth.py` (acceptance, pending), `tests/acceptance/access/test_invites.py::test_req033_admin_key_required` (acceptance), `tests/unit/test_invites_api.py` (unit)
+- Interfaces: `GET /v1/channels` · `GET /v1/guide` · `GET /v1/channels/{channel_number}/now-playing` · `GET /v1/media/{media_id}` · `POST /v1/plex/webhooks` · `GET /v1/devices` · `GET /v1/sync-runs/latest` · `table:anjtv_devices` · `GET /v1/invites` · `POST /v1/invites` · `POST /v1/invite-redemptions` · `GET /v1/users` · `POST /v1/users` · `POST /v1/code-requests` · `GET /v1/me`
 
 ## Plex sync
 
@@ -127,9 +127,10 @@ See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
 - Status: Proposed
 - Acceptance criteria:
   - WHEN a channel's commercial types contain no files (or `ANJTV_COMMERCIALS_DIR` is unset) THE SYSTEM SHALL still build a gapless schedule, filling breaks with bumps or the channel's filler, and log a warning per channel.
+  - WHEN a break is filled with filler THE SYSTEM SHALL show a "COMMERCIAL PLACEHOLDER" card (not static), so the viewer can see where commercials will play.
 - Specs: [SPEC-001](specs/SPEC-001-plex-channels-guide-google-tv.md)
 - Tests: `tests/acceptance/commercials/test_no_commercials.py` (acceptance), `tests/unit/test_commercials.py`, `tests/unit/test_report.py` (unit)
-- Interfaces: `cli:anjtv-build` · `file:/etc/anjtv/anjtv.env` · `GET /v1/guide`
+- Interfaces: `cli:anjtv-build` · `file:/etc/anjtv/anjtv.env` · `GET /v1/guide` · `file:runtime/commercial_placeholder.mp4`
 
 ## Backend API
 
@@ -171,14 +172,16 @@ See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
 ## Google TV app
 
 ### REQ-016: First-run setup and pairing
-- Status: Proposed
+- Status: Proposed (change in [SPEC-005](specs/SPEC-005-email-invites.md): default server address, email and invite code, new code requests)
 - Acceptance criteria:
-  - WHEN the app starts without a saved backend THE SYSTEM SHALL show a Setup screen to enter the backend address (LAN IP or tailnet name), then request pairing and show the pairing code on screen.
-  - WHEN the admin approves the code THE SYSTEM SHALL receive its device token, store it encrypted with an Android Keystore key, and tune live TV without further input.
+  - WHEN the app starts without a saved backend THE SYSTEM SHALL show a Setup screen with the backend address (LAN IP or tailnet name) filled in from the app's build-time default (`anjtv.defaultBackendUrl`, `http://192.168.4.71:4242` unless the build sets another), which the user can accept or change, then request pairing and show the pairing code on screen together with an invite sign-in: an email address and a code field (REQ-034).
+  - WHEN the admin approves the code, or the user enters an email address and invite code the backend accepts, THE SYSTEM SHALL receive its device token, store it encrypted with an Android Keystore key, and tune live TV without further input.
+  - WHEN the backend refuses the email and code THE SYSTEM SHALL show "That email and code don't match an invitation. Check them, or send yourself a new code." with a "Send me a new code" option, and let the user try again, showing how long to wait when it is rate limited.
+  - WHEN the user enters an email address with no code and chooses "Send me a new code" THE SYSTEM SHALL request one (REQ-036) and say "If that email is registered, a code is on its way".
   - WHEN the token is rejected (revoked) THE SYSTEM SHALL return to the Setup screen.
-- Specs: [SPEC-001](specs/SPEC-001-plex-channels-guide-google-tv.md)
-- Tests: `tests/acceptance/tv_app/test_setup.py` (acceptance, pending)
-- Interfaces: `screen:Setup` · `POST /v1/device-pairings` · `GET /v1/device-pairings/{pairing_id}`
+- Specs: [SPEC-001](specs/SPEC-001-plex-channels-guide-google-tv.md) · [SPEC-005](specs/SPEC-005-email-invites.md)
+- Tests: `tests/acceptance/tv_app/test_setup.py` (acceptance, pending), `tests/acceptance/tv_app/test_setup_invite.py` (acceptance), `tv-app/app/src/test/java/app/anjtv/tv/ui/SetupInputTest.kt`, `tv-app/.../data/ApiClientTest.kt` (unit)
+- Interfaces: `screen:Setup` · `POST /v1/device-pairings` · `GET /v1/device-pairings/{pairing_id}` · `POST /v1/invite-redemptions` · `POST /v1/code-requests` · `file:tv-app/gradle.properties`
 
 ### REQ-017: Live tuning
 - Status: Proposed
@@ -218,25 +221,26 @@ See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
 ## Client access control
 
 ### REQ-021: Device pairing
-- Status: Proposed
+- Status: Proposed (change in [SPEC-005](specs/SPEC-005-email-invites.md): approved TVs belong to a user)
 - Acceptance criteria:
   - WHEN a client calls `POST /v1/device-pairings` THE SYSTEM SHALL return a `pairing_id` and a 6-character `pairing_code` that expires after 10 minutes; at most 5 open pairings at once and 10 requests per minute per source address.
   - WHEN the admin calls `GET /v1/device-pairings` THE SYSTEM SHALL list open pairings with their codes and expiry.
-  - WHEN the admin approves a code in the web console (`screen:DevicesAdmin`, `POST /v1/device-pairings/{pairing_id}/approval` with a `device_name`) THE SYSTEM SHALL create the device and make its token available once via `GET /v1/device-pairings/{pairing_id}`.
+  - WHEN the admin approves a code in the web console (`screen:DevicesAdmin`, `POST /v1/device-pairings/{pairing_id}/approval` with a `device_name`) THE SYSTEM SHALL create the device and make its token available once via `GET /v1/device-pairings/{pairing_id}`; the approval may name a `user_id` (the console offers a user list), and without one the device belongs to the admin user (REQ-035).
   - WHEN a code is expired, unknown or already used THE SYSTEM SHALL refuse approval with problem details.
-- Specs: [SPEC-001](specs/SPEC-001-plex-channels-guide-google-tv.md)
-- Tests: `tests/acceptance/access/test_device_pairing.py` (acceptance, pending)
-- Interfaces: `POST /v1/device-pairings` · `GET /v1/device-pairings` · `GET /v1/device-pairings/{pairing_id}` · `POST /v1/device-pairings/{pairing_id}/approval` · `screen:DevicesAdmin` · `table:anjtv_device_pairings` · `table:anjtv_devices`
+- Specs: [SPEC-001](specs/SPEC-001-plex-channels-guide-google-tv.md) · [SPEC-005](specs/SPEC-005-email-invites.md)
+- Tests: `tests/acceptance/access/test_device_pairing.py` (acceptance, pending), `tests/acceptance/access/test_users.py::test_req021_approval_assigns_a_user` (acceptance), `tests/unit/test_users.py` (unit)
+- Interfaces: `POST /v1/device-pairings` · `GET /v1/device-pairings` · `GET /v1/device-pairings/{pairing_id}` · `POST /v1/device-pairings/{pairing_id}/approval` · `screen:DevicesAdmin` · `table:anjtv_device_pairings` · `table:anjtv_devices` · `table:anjtv_users`
 
 ### REQ-022: Device management
-- Status: Proposed
+- Status: Proposed (change in [SPEC-005](specs/SPEC-005-email-invites.md): user, pages of 50, search by user)
 - Acceptance criteria:
-  - WHEN the admin calls `GET /v1/devices` THE SYSTEM SHALL list each device's `device_id`, `device_name`, `created_at`, `last_seen_at` and `last_seen_address`.
+  - WHEN the admin calls `GET /v1/devices` THE SYSTEM SHALL list each device's `device_id`, `device_name`, `created_at`, `last_seen_at`, `last_seen_address`, `user_id` and `user_email`, newest first, at most 50 per page (`page`, from 1; the response gives `total`, `page` and `page_size`), and WHEN `user` is given THE SYSTEM SHALL list only devices whose user's email contains it (case-insensitive).
+  - WHEN the admin opens the console's Devices page (`screen:DevicesAdmin`) THE SYSTEM SHALL show each device's user email, 50 devices per page with next/previous, and a search box that filters by user.
   - WHEN a device makes an authenticated request THE SYSTEM SHALL update its `last_seen_at` (at most once a minute).
   - WHEN the admin calls `DELETE /v1/devices/{device_id}` THE SYSTEM SHALL revoke it, and that device's next request SHALL get 401.
-- Specs: [SPEC-001](specs/SPEC-001-plex-channels-guide-google-tv.md)
-- Tests: `tests/acceptance/access/test_device_management.py` (acceptance, pending)
-- Interfaces: `GET /v1/devices` · `DELETE /v1/devices/{device_id}` · `screen:DevicesAdmin` · `table:anjtv_devices`
+- Specs: [SPEC-001](specs/SPEC-001-plex-channels-guide-google-tv.md) · [SPEC-005](specs/SPEC-005-email-invites.md)
+- Tests: `tests/acceptance/access/test_device_management.py` (acceptance, pending), `tests/acceptance/access/test_device_list.py` (acceptance), `tests/unit/test_device_management.py`, `tests/unit/test_admin_console.py` (unit)
+- Interfaces: `GET /v1/devices` · `DELETE /v1/devices/{device_id}` · `screen:DevicesAdmin` · `table:anjtv_devices` · `table:anjtv_users`
 
 ### REQ-023: Network exposure
 - Status: Proposed
@@ -256,6 +260,61 @@ See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
 - Specs: [SPEC-001](specs/SPEC-001-plex-channels-guide-google-tv.md)
 - Tests: `tests/acceptance/access/test_mtls.py` (acceptance), `tests/unit/test_mtls.py`, `tests/unit/test_device_cert.py` (unit)
 - Interfaces: `file:/etc/anjtv/anjtv.env` · `cli:anjtv-device-cert`
+
+### REQ-033: Email invites
+- Status: Proposed
+- Acceptance criteria:
+  - WHEN the admin invites an email address (console `screen:AdminInvites`, or `POST /v1/invites` with `email`) THE SYSTEM SHALL register that address as a user if it isn't one (REQ-035), tie the invite to that user, and email that address a 6-character invite code (letters and digits without 0/O and 1/I) valid for 24 hours, with how to enter it in the TV app, and return the invite (`invite_id`, `user_id`, `email`, `status` `pending`, `created_at`, `expires_at`) without the code.
+  - WHEN the email address is malformed THE SYSTEM SHALL refuse with 422; WHEN that address already has a pending invite THE SYSTEM SHALL refuse with 409 (problem details).
+  - WHEN sending the email THE SYSTEM SHALL use the SMTP server in `ANJTV_SMTP_HOST`/`ANJTV_SMTP_PORT` over TLS (STARTTLS, or implicit TLS on port 465) with certificate verification, signing in with `ANJTV_SMTP_USERNAME`/`ANJTV_SMTP_PASSWORD` and sending from `ANJTV_SMTP_FROM`; WHEN SMTP isn't configured or the send fails THE SYSTEM SHALL respond 502 with problem details that name the cause but no secret, and keep the invite with status `send_failed` so it can be resent.
+  - WHEN the admin lists invites (`GET /v1/invites`) THE SYSTEM SHALL show each one's `user_id`, `email`, `source` (`invite` or `request`, REQ-036), `status` (`pending`, `send_failed`, `redeemed`, `expired`, `cancelled`, `replaced`), `created_at`, `expires_at`, and for a redeemed invite `redeemed_at`, `redeemed_address` and the `device_id` it created.
+  - WHEN the admin resends an invite that isn't redeemed (`POST /v1/invites/{invite_id}/resends`) THE SYSTEM SHALL email a new code with a new 24-hour expiry and the old code SHALL stop working; WHEN the admin cancels one (`DELETE /v1/invites/{invite_id}`) THE SYSTEM SHALL stop its code working and keep the record as `cancelled`; WHEN the invite is already redeemed THE SYSTEM SHALL refuse both with 409.
+  - WHEN storing invite codes THE SYSTEM SHALL keep only a hash of each code.
+- Specs: [SPEC-005](specs/SPEC-005-email-invites.md)
+- Tests: `tests/acceptance/access/test_invites.py` (acceptance), `tests/unit/test_invites.py`, `tests/unit/test_invites_api.py`, `tests/unit/test_mailer.py` (unit)
+- Interfaces: `POST /v1/invites` · `GET /v1/invites` · `POST /v1/invites/{invite_id}/resends` · `DELETE /v1/invites/{invite_id}` · `screen:AdminInvites` · `table:anjtv_invites` · `file:/etc/anjtv/anjtv.env` · `file:.env.example`
+
+### REQ-034: Invite redemption
+- Status: Proposed (changed in review: email with the code, devices belong to users)
+- Acceptance criteria:
+  - WHEN a client sends an `email` and a pending, unexpired `invite_code` of that email's user to `POST /v1/invite-redemptions` (email case ignored; code case, spaces and dashes ignored) THE SYSTEM SHALL create a device belonging to that user, named after the email (or the `device_name` sent), return its `device_id` and `device_token` once, and mark the code `redeemed` with `redeemed_at`, `redeemed_address` and `device_id`.
+  - WHEN the email isn't a registered user, or the code is unknown, another user's, expired, cancelled, replaced, or already redeemed, THE SYSTEM SHALL refuse it with the same 400 problem details in every case (title "Email and code don't match"), so the response doesn't say which; a redeemed code SHALL never be accepted again.
+  - WHEN one source address has made 5 failed redemptions within 15 minutes THE SYSTEM SHALL refuse its redemptions with 429 and `Retry-After` until 15 minutes after its last failure; WHEN 30 redemptions from all addresses have failed within 15 minutes THE SYSTEM SHALL refuse every redemption with 429 for 15 minutes.
+  - WHEN the admin lists devices (`GET /v1/devices`) THE SYSTEM SHALL show a device created from a code with its user's `user_id` and `user_email` (REQ-022); WHEN that device is revoked its token SHALL stop working and its code SHALL stay `redeemed`.
+- Specs: [SPEC-005](specs/SPEC-005-email-invites.md)
+- Tests: `tests/acceptance/access/test_invite_redemption.py` (acceptance), `tests/unit/test_invites.py`, `tests/unit/test_invites_api.py` (unit)
+- Interfaces: `POST /v1/invite-redemptions` · `GET /v1/devices` · `DELETE /v1/devices/{device_id}` · `table:anjtv_invites` · `table:anjtv_devices` · `table:anjtv_users` · `screen:DevicesAdmin`
+
+### REQ-035: Users
+- Status: Proposed
+- Acceptance criteria:
+  - WHEN an email address is invited (REQ-033) or added by the admin (console `screen:AdminUsers`, or `POST /v1/users` with `email`) and no user has it (case-insensitive) THE SYSTEM SHALL register a user with the next `user_id` from a sequence and that `email`; `POST /v1/users` with an existing email SHALL return 409 and a malformed one 422.
+  - WHEN the backend starts with `ANJTV_ADMIN_EMAIL` set THE SYSTEM SHALL register that address as a user if it isn't one (user #1 on a new database), and SHALL give every device that has no user (paired before users existed) to that user.
+  - WHEN the admin lists users (`GET /v1/users`) THE SYSTEM SHALL show each user's `user_id`, `email`, `created_at` and number of active devices.
+- Specs: [SPEC-005](specs/SPEC-005-email-invites.md)
+- Tests: `tests/acceptance/access/test_users.py` (acceptance), `tests/unit/test_users.py`, `tests/unit/test_admin_console.py` (unit)
+- Interfaces: `GET /v1/users` · `POST /v1/users` · `screen:AdminUsers` · `table:anjtv_users` · `table:anjtv_devices` · `file:/etc/anjtv/anjtv.env` · `file:.env.example`
+
+### REQ-036: New codes by email
+- Status: Proposed
+- Acceptance criteria:
+  - WHEN a client sends an `email` to `POST /v1/code-requests` (no token) THE SYSTEM SHALL answer 202 with the same body whether or not the email is a registered user, and for a registered user SHALL email a new 6-character code valid for 24 hours (REQ-033's email, alphabet and hashing), marking that user's earlier unused codes `replaced`.
+  - WHEN the same email has been sent 3 codes by request in the last hour THE SYSTEM SHALL send no more for that hour, answering the same 202; WHEN one source address has made 10 code requests in the last hour THE SYSTEM SHALL refuse its requests with 429 and `Retry-After`.
+  - WHEN a signed-in TV calls `POST /v1/me/code-requests` THE SYSTEM SHALL email a new code to that device's user under the same per-email limit, answering 202 with the address it was sent to, or 429 with `Retry-After` when the limit is reached.
+- Specs: [SPEC-005](specs/SPEC-005-email-invites.md)
+- Tests: `tests/acceptance/access/test_code_requests.py` (acceptance), `tests/unit/test_code_requests.py`, `tests/unit/test_me_api.py` (unit)
+- Interfaces: `POST /v1/code-requests` · `POST /v1/me/code-requests` · `table:anjtv_invites` · `table:anjtv_users`
+
+### REQ-037: Account menu in the TV app
+- Status: Proposed
+- Acceptance criteria:
+  - WHEN a signed-in TV calls `GET /v1/me` THE SYSTEM SHALL return its user's `user_id` and `email`; WHEN it calls `GET /v1/me/devices` THE SYSTEM SHALL list that user's active devices (`device_id`, `device_name`, `created_at`, `last_seen_at`, `is_this_device`); WHEN it calls `DELETE /v1/me/devices/{device_id}` for one of them THE SYSTEM SHALL revoke it, and for any other device SHALL answer 404.
+  - WHEN the viewer opens "My anjtv" (from the top of the Guide) THE SYSTEM SHALL show an Account section with the user's email and a Devices section listing the user's TVs with "Unpair" on each and "Send me a code for another TV".
+  - WHEN the viewer unpairs a TV THE SYSTEM SHALL remove it from the list; WHEN it is the TV in use THE SYSTEM SHALL return it to the Setup screen.
+  - WHEN the viewer chooses "Send me a code for another TV" THE SYSTEM SHALL request one (REQ-036) and show "A code is on its way to <email>", or how long to wait when the limit is reached.
+- Specs: [SPEC-005](specs/SPEC-005-email-invites.md)
+- Tests: `tests/acceptance/access/test_my_account.py`, `tests/acceptance/tv_app/test_account_menu.py` (acceptance), `tests/unit/test_me_api.py`, `tv-app/.../account/AccountControllerTest.kt`, `tv-app/.../data/ApiClientTest.kt` (unit)
+- Interfaces: `GET /v1/me` · `GET /v1/me/devices` · `DELETE /v1/me/devices/{device_id}` · `POST /v1/me/code-requests` · `screen:AccountMenu` · `screen:Guide` · `table:anjtv_devices`
 
 ## Storage and media locations
 
@@ -314,21 +373,84 @@ See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
 - Tests: `tests/acceptance/admin_console/test_admin_console.py` (acceptance), `tests/unit/test_admin_console.py`, `tests/unit/test_admin_channels.py`, `tests/unit/test_media_items_api.py`, `tests/unit/test_admin_commercials_sync.py` (unit)
 - Interfaces: `screen:AdminConsole` · `screen:AdminChannels` · `screen:AdminContent` · `screen:DevicesAdmin` · `GET /v1/admin/channels` · `POST /v1/admin/channels` · `PATCH /v1/admin/channels/{channel_number}` · `DELETE /v1/admin/channels/{channel_number}` · `GET /v1/admin/media-items` · `POST /v1/admin/category-assignments` · `GET /v1/admin/commercial-types` · `POST /v1/admin/rebuilds` · `GET /v1/sync-runs` · `GET /v1/sync-runs/latest` · `table:anjtv_sync_runs` · `screen:AdminCategories` · `screen:AdminCommercials` · `screen:AdminSync` · `GET /v1/devices` · `DELETE /v1/devices/{device_id}`
 
+## Playback
+
+### REQ-030: Sound for every audio codec in the catalogue
+- Status: Implemented
+- Acceptance criteria:
+  - WHEN a channel plays a segment whose file has an AC3, E-AC3, DTS, AAC or MP3 audio track THE SYSTEM SHALL play that audio, on boxes with or without a Dolby/DTS decoder of their own.
+  - WHEN the box has its own decoder or audio passthrough for the track THE SYSTEM SHALL use it in preference to the software decoder.
+  - WHEN a segment's audio track can't be decoded at all THE SYSTEM SHALL keep playing the video and record the unsupported audio format in the app's debug state, instead of failing silently.
+- Specs: [SPEC-002](specs/SPEC-002-dolby-audio-fallback.md)
+- Tests: `tests/acceptance/tv_app/test_audio.py` (acceptance) · `tests/integration/tv_app/test_ffmpeg_audio.py` (integration) · `tv-app/.../live/LivePlayerAudioTest.kt`, `LivePlayerAudioStateTest.kt` (unit)
+- Interfaces: `screen:LiveTv` · `GET /v1/media/{media_id}`
+
+### REQ-032: Refresh breaks without rebuilding
+- Status: Implemented
+- Acceptance criteria:
+  - WHEN the admin starts "Refresh breaks" (console, or `POST /v1/admin/rebuilds` with `"mode": "breaks"`) THE SYSTEM SHALL replace every scheduled filler clip (the channel's old filler and slot-leftover static) with the current filler, keeping each entry's start, offset and duration.
+  - WHEN breaks are refreshed THE SYSTEM SHALL leave every program, its start and end time, and every break's start and end time unchanged.
+  - WHEN a refresh runs THE SYSTEM SHALL record it in the sync/rebuild history (kind `rebuild`, `mode` `breaks`) and finish in under a minute for the current line-up.
+- Specs: [SPEC-004](specs/SPEC-004-refresh-breaks.md)
+- Tests: `tests/acceptance/commercials/test_refresh_breaks.py` (acceptance), `tests/unit/test_break_refresh.py`, `tests/unit/test_placeholder_clip.py`, `tests/unit/test_admin_channels.py`, `tests/unit/test_admin_console.py`, `tests/unit/test_build.py` (unit)
+- Interfaces: `POST /v1/admin/rebuilds` · `screen:AdminSync` · `GET /v1/sync-runs/latest` · `table:anjtv_sync_runs` · `GET /v1/guide` · `GET /v1/channels/{channel_number}/now-playing` · `GET /v1/media/{media_id}` · `file:runtime/commercial_placeholder.mp4`
+
 ### REQ-031: Commercial breaks at natural cue points
 - Status: Proposed
 - Acceptance criteria:
-  - WHEN an episode is scheduled THE SYSTEM SHALL place its commercial breaks at that episode's natural ad-break cue points, not at arbitrary positions.
-  - WHEN a video's cue points have not been found yet THE SYSTEM SHALL find them before (or while) it is first scheduled, and reuse them on later builds.
-  - WHEN no cue points can be found for a video THE SYSTEM SHALL fall back to the current break placement and report which videos fell back.
-- Specs: [SPEC-003](specs/SPEC-003-commercial-cue-points.md) (Draft, to be revisited)
-- Tests: none yet
-- Interfaces: `cli:anjtv-build` · `table:anjtv_media_items` · `file:confs/*.json` · `GET /v1/channels/{channel_number}/now-playing` · `GET /v1/guide`
+  - WHEN a schedule is built for a media item with cue points THE SYSTEM SHALL start every commercial break at one of its cue points, and SHALL NOT break the episode anywhere else.
+  - WHEN a media item has more cue points than the slot has breaks THE SYSTEM SHALL use, for each break, the unused cue point closest in time to an even split of the episode (break k of n aims at k/(n+1) of its length).
+  - WHEN a media item has fewer cue points than the slot has breaks THE SYSTEM SHALL use every cue point and fill the slot's spare time with longer breaks, not extra breaks.
+  - WHEN a media item has no cue points (`none` or `not_scanned`) THE SYSTEM SHALL space its breaks evenly, as today.
+- Specs: [SPEC-003](specs/SPEC-003-commercial-cue-points.md)
+- Tests: `tests/acceptance/cue_points/test_break_placement.py` (acceptance, pending)
+- Interfaces: `cli:anjtv-build` · `table:anjtv_cue_points` · `GET /v1/channels/{channel_number}/now-playing` · `GET /v1/guide`
+
+### REQ-038: Cue-point scan and storage
+- Status: Proposed
+- Acceptance criteria:
+  - WHEN a media item is scanned THE SYSTEM SHALL use the file's chapter markers as its cue points when it has at least one chapter boundary more than 60 s from either end, and SHALL otherwise use the moments where black frames and silence occur together (each at least 0.3 s).
+  - WHEN a black stretch has sound, or a silence has picture, THE SYSTEM SHALL NOT treat it as a cue point.
+  - WHEN a scan finds cue points THE SYSTEM SHALL drop any within 60 s of either end of the file and any that would leave a segment shorter than 60 s.
+  - WHEN a scan finishes THE SYSTEM SHALL store, in `anjtv_cue_points`, the media item's cue times (milliseconds), their source (`chapters`, `black_silence` or `none`), the file's size and modified time, and when it was scanned.
+  - WHEN `anjtv-sync` finishes THE SYSTEM SHALL scan, in the background, every media item that has no cue-point row or whose file's size or modified time has changed since its last scan, and SHALL NOT scan any other item again.
+  - WHEN a scan run reaches its time budget (`ANJTV_CUE_SCAN_MAX_MINUTES`, default 120) THE SYSTEM SHALL stop after the current file and leave the rest for the next run.
+  - WHEN the admin lists media items (`GET /v1/admin/media-items`) THE SYSTEM SHALL show each item's `cue_source` (`chapters`, `black_silence`, `manual`, `none` or `not_scanned`) and SHALL filter by it (`cue_source=…`), so the items whose breaks are spaced evenly can be listed.
+- Specs: [SPEC-003](specs/SPEC-003-commercial-cue-points.md)
+- Tests: `tests/acceptance/cue_points/test_cue_scan.py` (acceptance, pending)
+- Interfaces: `cli:anjtv-cue-scan` · `cli:anjtv-sync` · `table:anjtv_cue_points` · `table:anjtv_media_items` · `file:/etc/anjtv/anjtv.env` · `GET /v1/admin/media-items`
+
+### REQ-039: View, override and rescan cue points in the console
+- Status: Proposed
+- Acceptance criteria:
+  - WHEN the admin opens a media item's cue points (console, or `GET /v1/admin/media-items/{media_item_id}/cue-points`) THE SYSTEM SHALL show its cue times, their source, whether they are an admin override, when it was scanned, and whether the file has changed since then.
+  - WHEN the admin saves cue times (`PUT /v1/admin/media-items/{media_item_id}/cue-points` with `cue_times_ms`) THE SYSTEM SHALL store them with source `manual` and `admin_override` set, and use them for schedules built from then on.
+  - WHEN cue times are saved that are not strictly increasing or not inside the file (greater than 0 and less than its duration) THE SYSTEM SHALL reject them with 422 and `application/problem+json`, and keep the stored ones.
+  - WHEN a media item has `admin_override` set THE SYSTEM SHALL keep its cue times on every later scan, even after its file is replaced, and SHALL show that the file has changed since the override.
+  - WHEN the admin chooses "Remove override and rescan" (`POST /v1/admin/media-items/{media_item_id}/cue-scans`) THE SYSTEM SHALL clear `admin_override`, scan the file again straight away, and return the new cue points.
+  - WHEN the admin views the content list THE SYSTEM SHALL show each item's cue source and let the admin filter to items with no cue points.
+- Specs: [SPEC-003](specs/SPEC-003-commercial-cue-points.md)
+- Tests: `tests/acceptance/cue_points/test_cue_admin.py` (acceptance, pending)
+- Interfaces: `screen:AdminContent` · `screen:AdminCuePoints` · `GET /v1/admin/media-items/{media_item_id}/cue-points` · `PUT /v1/admin/media-items/{media_item_id}/cue-points` · `POST /v1/admin/media-items/{media_item_id}/cue-scans` · `table:anjtv_cue_points`
 
 ## Changelog
 <!-- Newest first. ISO 8601 UTC. One line per change: what changed and why. -->
+- 2026-12-14T17:30:00.000Z: SPEC-003 written for review (Anjana): REQ-031 (breaks at natural cue points) rewritten, REQ-038 (cue-point scan and storage in `anjtv_cue_points`) and REQ-039 (view, override with `admin_override`, and rescan in the console) proposed.
 - 2026-12-13T13:25:00.000Z: REQ-031 proposed in draft SPEC-003 (Anjana): commercial breaks at each episode's natural ad-break cue points; written down to revisit soon, not built.
+- 2026-12-13T21:00:00.000Z SPEC-005-PHASE-02 (#107): users, sign-in with email and code, new codes on request, devices by user and the TV account menu built; revision 2 acceptance tests enabled and linked (REQ-016, REQ-021, REQ-022, REQ-035, REQ-036, REQ-037). Staging shortens the code-request window (`ANJTV_CODE_REQUEST_WINDOW_MINUTES`, default 60) so the tests can follow each other.
+- 2026-12-13T20:45:00.000Z: SPEC-005 revised (Anjana): REQ-035 to REQ-037 proposed (users, new codes by email, the TV app's account menu); REQ-003, REQ-004, REQ-016, REQ-021, REQ-022, REQ-033 and REQ-034 changed: devices and codes belong to users, the TV signs in with email and code, the device list shows users with pages of 50 and a user search.
+- 2026-12-13T14:45:00.000Z: REQ-033 and REQ-034 proposed and REQ-003, REQ-004, REQ-016 changed in SPEC-005 (Anjana): the admin invites people by email; the emailed one-time code signs a TV in; the app's server address defaults to a build-time setting.
+- 2026-12-13T14:20:00.000Z: REQ-032 Implemented (SPEC-004-PHASE-01, released as `release-2026-12-13.6`): Refresh breaks.
+- 2026-12-13T14:15:00.000Z: No requirement change. `uv.lock` committed and `pip-audit` added as a dev dependency (`[dependency-groups] dev`), so the phase-end check can audit dependencies and check the lockfile: tooling only.
+- 2026-12-13T14:10:00.000Z: REQ-030 Implemented (SPEC-002): Dolby audio fallback released in release-2026-12-13.5; SPEC-002 Implemented, plan rows Released.
+- 2026-12-13T14:00:00.000Z: REQ-032 proposed in SPEC-004 (Anjana): "Refresh breaks" swaps the filler in already-scheduled breaks (static to the placeholder card) without rebuilding or moving any program.
+- 2026-12-13T13:50:00.000Z: Bug fix (REQ-011, REQ-015): breaks scheduled before the placeholder card name the old `filler/static.mp4` link, which `anjtv-build` now replaces; the media endpoint keeps serving that path from `runtime/static.mp4`, so an `--extend` run without a full rebuild can't turn them into No Signal.
+- 2026-12-13T13:20:00.000Z: REQ-011 tweaked (Anjana): breaks with no commercials show a "COMMERCIAL PLACEHOLDER" card (`docs/commercial_placeholder.mp4`, installed to `runtime/` with a 2-minute version) instead of static, so it is clear where commercials will play; the filler folder holds only the current clip.
+- 2026-12-13T13:15:00.000Z: No requirement change. `.claude/requirements-gate.json` (project override, kept across dev-standards re-installs) names Anjana's GitHub noreply address as the chat approver again; the re-install in #81 had restored the personal email that #61 removed, so the gate rejected approvals recorded under the noreply address (git user.email).
 - 2026-12-13T13:05:00.000Z: Bug fix restoring REQ-017, REQ-018 and REQ-020 under fast channel flipping: each CH+/CH− press now steps from the last channel asked for (presses made while a tune was loading were lost); a superseded tune's late replies are dropped instead of queuing the old channel's clips or program on the new one; a cancelled tune no longer counts as a failure (it could flash or leave the No Signal screen).
+- 2026-12-13T12:47:28.000Z: REQ-030 proposed (SPEC-002): sound on boxes without a Dolby decoder, through an FFmpeg audio decoder used only when the box has none.
 - 2026-12-13T12:27:14.000Z: No requirement change. `.dev-standards.yml` sets `manual_tests: [unit, integration, acceptance]` (dev-standards REQ-060): tests are still written for new work, but no hook, CI job, merge or deploy runs them. Re-installed dev-standards, so the pre-push hook runs lint only and a re-install keeps it that way.
+- 2026-12-13T12:10:00.000Z: No requirement change. Production deploys (`scripts/deploy.sh prod`) skip the channel rebuild and Plex sync unless `--build` is given, and run no tests; the `tests` and `tv-app` CI workflows run only by hand (Anjana: new work still adds unit, integration and acceptance tests, but nothing runs them automatically); test logs are written while tests run; the TV app test driver waits for a tune to finish. Tooling only.
 - 2026-12-08T09:00:00.000Z: No requirement change. `scripts/test/acceptance.sh` now loads the acceptance settings and seeds staging through the shared `scripts/dev/acceptance-setup.sh`, like `scripts/dev/acceptance.sh`: tooling only.
 - 2026-12-08T08:06:00.000Z: No requirement change. Lint cleanup of anjtv's own code (formatting, ruff fixes, type annotations) and `lint_exclude` for upstream FieldStation42 code.
 - 2026-12-08T08:05:00.000Z: No requirement change. dev-standards `local` workflow installed (`.dev-standards.yml`, `scripts/test/`, `staging-up.sh`, `docs/dev-environment.md`) and lint configuration in `pyproject.toml`: tooling only.

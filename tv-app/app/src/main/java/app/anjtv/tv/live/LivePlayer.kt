@@ -1,13 +1,18 @@
 package app.anjtv.tv.live
 
 import android.content.Context
+import android.util.Log
 import androidx.annotation.OptIn
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.HttpDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
+import androidx.media3.decoder.ffmpeg.FfmpegLibrary
+import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import app.anjtv.tv.DebugState
@@ -26,12 +31,18 @@ class LivePlayer(
     private val onRunningLow: () -> Unit,
     private val onFailure: (unauthorized: Boolean) -> Unit,
 ) {
-    val player: ExoPlayer = ExoPlayer.Builder(context)
+    // The FFmpeg extension decodes AC3, E-AC3 and DTS when the box can't (REQ-030). Mode ON puts it
+    // after the box's own decoders, so boxes that decode or pass through Dolby keep doing that.
+    val player: ExoPlayer = ExoPlayer.Builder(
+        context,
+        DefaultRenderersFactory(context).setExtensionRendererMode(EXTENSION_RENDERER_MODE),
+    )
         .setMediaSourceFactory(DefaultMediaSourceFactory(OkHttpDataSource.Factory(client)))
         .build()
     private val clips = mutableMapOf<String, Clip>()
 
     init {
+        DebugState["ffmpeg_audio_decoders"] = ffmpegAudioDecoders()
         player.addListener(object : Player.Listener {
             override fun onMediaItemTransition(item: MediaItem?, reason: Int) {
                 item?.let { clips[it.mediaId] }?.let { onSegment(it.segment) }
@@ -48,6 +59,13 @@ class LivePlayer(
             // A handoff between queued clips rebuffers briefly; the channel is still playing (REQ-017).
             override fun onEvents(player: Player, events: Player.Events) {
                 DebugState["playing"] = isPlaying(player.playWhenReady, player.playbackState).toString()
+            }
+
+            override fun onTracksChanged(tracks: Tracks) {
+                val audio = AudioState.of(AudioState.candidates(tracks))
+                DebugState["audio_format"] = audio.format
+                DebugState["audio_supported"] = audio.supported.toString()
+                if (!audio.supported) Log.w(TAG, "no decoder for audio ${audio.format}; playing video only")
             }
 
             override fun onPlayerError(error: PlaybackException) {
@@ -94,7 +112,20 @@ class LivePlayer(
     }
 
     companion object {
+        private const val TAG = "LivePlayer"
         private const val LOW_WATER = 3
+        const val EXTENSION_RENDERER_MODE = DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON
+
+        /** Software audio decoders this build carries, by FFmpeg name (`ac3,eac3,dca`), for REQ-030. */
+        private val FFMPEG_AUDIO = linkedMapOf(
+            MimeTypes.AUDIO_AC3 to "ac3",
+            MimeTypes.AUDIO_E_AC3 to "eac3",
+            MimeTypes.AUDIO_DTS to "dca",
+        )
+
+        fun ffmpegAudioDecoders(): String =
+            if (!FfmpegLibrary.isAvailable()) AudioState.NONE
+            else FFMPEG_AUDIO.filterKeys(FfmpegLibrary::supportsFormat).values.joinToString(",")
 
         /** Playing, or rebuffering with play still on; stopped, ended and failed players are not. */
         fun isPlaying(playWhenReady: Boolean, state: Int): Boolean =

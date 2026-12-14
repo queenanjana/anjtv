@@ -19,9 +19,15 @@ pages.commercials = async (root) => {
       el("td", {}, type.channel_numbers.join(", ") || "none"))))));
 };
 
+function runName(run) {
+  if (run.kind !== "rebuild") return "Sync";
+  return (run.summary || {}).mode === "breaks" ? "Refresh breaks" : "Rebuild";
+}
+
 function runSummary(run) {
   const summary = run.summary || {};
   if (summary.error) return summary.error;
+  if (summary.mode === "breaks") return `breaks refreshed: ${summary.total} filler clips swapped`;
   const channels = summary.channels || [];
   const onAir = channels.filter((c) => c.is_on_air).length;
   const parts = channels.length ? [`${onAir} of ${channels.length} channels on air`] : [];
@@ -51,13 +57,17 @@ pages.sync = async (root) => {
     return button;
   };
   root.append(el("h1", {}, "Sync runs"),
-    el("p", { class: "actions" }, start("Sync from Plex now", { sync: true }), start("Rebuild now", {})),
+    el("p", { class: "actions" }, start("Sync from Plex now", { sync: true }), start("Rebuild now", {}),
+      start("Refresh breaks", { mode: "breaks" })),
+    el("p", { class: "muted" },
+      "Refresh breaks keeps today's schedule and only swaps the filler in its breaks (static becomes the " +
+      "commercial placeholder); no show moves. Rebuild now makes the whole schedule again."),
     state,
     runs.length ? el("table", { class: "pure-table" },
       el("thead", {}, el("tr", {}, el("th", {}, "Started"), el("th", {}, "What"), el("th", {}, "Result"))),
       el("tbody", {}, ...runs.map((run) => el("tr", {},
         el("td", {}, timeText(run.started_at)),
-        el("td", {}, `${run.kind === "rebuild" ? "Rebuild" : "Sync"} (${run.trigger})`),
+        el("td", {}, `${runName(run)} (${run.trigger})`),
         el("td", {}, run.status, el("br"), el("span", { class: "muted" }, runSummary(run)))))))
       : el("p", { class: "muted" }, "No sync or rebuild has run yet."));
 };

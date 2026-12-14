@@ -1,0 +1,10 @@
+{
+  "approvers": {
+    "chat": ["223433117+queenanjana@users.noreply.github.com"],
+    "github": ["queenanjana"]
+  },
+  "plan_skip_approvers": {
+    "chat": ["223433117+queenanjana@users.noreply.github.com"],
+    "github": ["queenanjana"]
+  }
+}

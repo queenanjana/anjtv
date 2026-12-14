@@ -143,8 +143,10 @@ def approve(
     pairing_id: str,
     device_name: str,
     now: datetime | None = None,
+    user_id: int | None = None,
 ) -> str:
-    """Create the device for a pending pairing; return its device_id. The TV then has LIFETIME to collect it."""
+    """Create the device for a pending pairing, belonging to `user_id`; return its device_id.
+    The TV then has LIFETIME to collect it."""
     now = now or utc_now()
     _expire(connection, now)
     pairing = get(connection, pairing_id)
@@ -156,8 +158,9 @@ def approve(
         )
     device_id = str(uuid.uuid4())
     connection.execute(
-        "INSERT INTO anjtv_devices (device_id, name, token_hash, created_at) VALUES (?, ?, ?, ?)",
-        (device_id, device_name, UNCLAIMED + pairing_id, utc_stamp(now)),
+        "INSERT INTO anjtv_devices (device_id, name, token_hash, created_at, user_id) "
+        "VALUES (?, ?, ?, ?, ?)",
+        (device_id, device_name, UNCLAIMED + pairing_id, utc_stamp(now), user_id),
     )
     connection.execute(
         "UPDATE anjtv_device_pairings SET status = 'approved', approved_at = ?, device_id = ?, "

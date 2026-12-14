@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from anjtv.channels import commercials, stations
+from anjtv.channels import catalog, commercials, stations
 from anjtv.channels.schema import Channel
 
 req = pytest.mark.req
@@ -171,3 +171,37 @@ def test_station_without_commercials_uses_filler(tmp_path):
     assert conf["commercial_free"] is True and "commercial_dir" not in conf
     assert conf["bump_dir"].endswith("filler")
     assert conf["be_right_back_media"] in stations.GAP_FILL_VIDEOS
+
+
+@req("REQ-011")
+def test_breaks_show_the_commercial_placeholder(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "runtime").mkdir()
+    for name in (
+        "static.mp4",
+        "static_long.mp4",
+        "commercial_placeholder.mp4",
+        "commercial_placeholder_long.mp4",
+    ):
+        (tmp_path / "runtime" / name).write_bytes(b"video")
+    filler = catalog.ensure_filler(tmp_path / "catalog", 2)
+    assert [p.name for p in filler.iterdir()] == ["commercial_placeholder.mp4"]
+    conf = stations.station_conf(Channel(2, "Two"), tmp_path / "catalog")[
+        "station_conf"
+    ]
+    assert conf["be_right_back_media"] == "runtime/commercial_placeholder_long.mp4"
+
+
+@req("REQ-011")
+def test_placeholder_replaces_an_older_static_filler(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "runtime").mkdir()
+    (tmp_path / "runtime" / "static.mp4").write_bytes(b"video")
+    filler = catalog.ensure_filler(tmp_path / "catalog", 2)
+    assert [p.name for p in filler.iterdir()] == [
+        "static.mp4"
+    ]  # host without the placeholder yet
+    (tmp_path / "runtime" / "commercial_placeholder.mp4").write_bytes(b"video")
+    catalog.ensure_filler(tmp_path / "catalog", 2)
+    # FS42 picks bumps at random, so the old static must not stay beside the placeholder
+    assert [p.name for p in filler.iterdir()] == ["commercial_placeholder.mp4"]

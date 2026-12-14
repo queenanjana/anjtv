@@ -1,0 +1,15 @@
+# Staging-only Dolby audio channels (REQ-030; SPEC-002). scripts/dev/acceptance-setup.sh generates
+# their clips with ffmpeg in ACCEPTANCE_MEDIA_DIR and adds them to the staging line-up when missing,
+# replacing @MEDIA_DIR@ with that folder.
+
+[[channels]]
+number = 94
+name = "Acceptance AC3"
+folders = ["@MEDIA_DIR@/dolby-ac3"]
+commercials = false
+
+[[channels]]
+number = 95
+name = "Acceptance E-AC3"
+folders = ["@MEDIA_DIR@/dolby-eac3"]
+commercials = false

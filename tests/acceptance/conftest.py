@@ -8,6 +8,7 @@ Everything environment-specific comes from env vars; nothing is hardcoded:
   ACCEPTANCE_CLI             command prefix that reaches the backend host, e.g. "incus exec anjtv --"
   ACCEPTANCE_CONFIG_DIR      scratch folder on the backend host for test configs
   ACCEPTANCE_MEDIA_DIR       scratch media folder on the backend host (test commercials etc.)
+  ACCEPTANCE_DOLBY_DIR       folder for the Dolby test clips, inside ANJTV_MEDIA_DIRS (default ACCEPTANCE_MEDIA_DIR)
   ACCEPTANCE_ANDROID_SERIAL  adb serial of the Google TV device/emulator under test
   ACCEPTANCE_TV_BACKEND_URL  backend address as the TV reaches it (default ACCEPTANCE_BASE_URL)
 """
@@ -32,7 +33,9 @@ def pytest_configure(config):
 def pytest_collection_modifyitems(config, items):
     for item in items:
         if item.get_closest_marker("pending"):
-            item.add_marker(pytest.mark.skip(reason=PENDING_REASON))
+            spec = item.get_closest_marker("spec")
+            reason = f"{spec.args[0]} not implemented" if spec and spec.args else PENDING_REASON
+            item.add_marker(pytest.mark.skip(reason=reason))
 
 
 def _env(name):
