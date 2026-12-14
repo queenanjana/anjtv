@@ -2,6 +2,15 @@
 
 Newest first. One entry per released phase.
 
+## SPEC-003-PHASE-01: Find and store cue points (2026-12-14)
+- After every Plex sync, anjtv scans new and changed episodes in the background for their natural ad breaks: chapter markers first, otherwise moments that are both black and silent (a dark scene with sound doesn't count). Results go in the new `anjtv_cue_points` table (migration `0090_cue_points.sql`), one row per media item, with an `admin_override` column for phase 3.
+- Each run takes episodes on the next 7 days of schedule first (soonest airing first), then the rest, newest first, so new shows and movies go ahead of the backlog.
+- Each run stops at its budget and picks up where it left off next time: 4 hours by default, set on the console's Sync page (0 pauses scans), which also shows how many items have each kind of cue point. Migration `0091_settings.sql` adds `anjtv_settings` for it; `ANJTV_CUE_SCAN_MAX_MINUTES` still works when the console hasn't set one. With about 23,800 episodes lacking chapters, the first full pass takes about 7 weeks on the 4-core box.
+- `anjtv-cue-scan --all-changed` scans more by hand; `anjtv-cue-scan --media-item-id N` scans one item now. The nightly sync starts the new `anjtv-cue-scan.service`.
+- Console: the Content page shows each item's cue points (Chapters, Black + silence, None, Not scanned) and has a **Cue points** filter, including "None or not scanned (even spacing)". API: `GET /v1/admin/media-items` gains `cue_source` and a `cue_source` filter; `GET`/`PUT /v1/admin/cue-scan-settings` read and set the budget.
+- Breaks don't move yet; that is phase 2.
+- Unit tests were run by hand for the files this phase touched; the unit, integration and acceptance suites weren't run (manual-tests rule).
+
 ## SPEC-005-PHASE-02: Users, sign-in with email and code, and the TV account menu (2026-12-13)
 - On first run, Setup fills in the anjtv server, `http://192.168.4.71:4242`; press OK to accept it, or change it. The address comes from `anjtv.defaultBackendUrl` in `tv-app/gradle.properties` (or `-Panjtv.defaultBackendUrl=...` at build time), so a new production address is a one-line change and a new APK.
 - Everyone invited is now a **user** with a number and an email. Set `ANJTV_ADMIN_EMAIL` in `/etc/anjtv/anjtv.env` to your own address before deploying: it becomes a user (user #1 on a new database) and owns every TV paired before users existed.

@@ -1,5 +1,6 @@
 // Commercials and Sync pages (REQ-029): commercial types with file counts (read-only; files live on
-// disk), and recent Plex syncs and rebuilds, with buttons to start either.
+// disk), and recent Plex syncs and rebuilds, with buttons to start either. The Sync page also sets
+// the background cue-point scan's budget and shows the backlog by cue source (REQ-038).
 "use strict";
 
 pages.commercials = async (root) => {
@@ -36,10 +37,47 @@ function runSummary(run) {
   return parts.join(", ");
 }
 
+const CUE_COUNT_LABELS = [["chapters", "Chapters"], ["black_silence", "Black + silence"],
+  ["manual", "Manual"], ["none", "None"], ["not_scanned", "Not scanned"]];
+const BUDGET_SOURCES = { console: "set here", env: "from the env file", default: "the default" };
+
+function cueScanSection(settings) {
+  const message = el("p", { role: "status", class: "muted" });
+  const input = el("input", { type: "number", id: "cue-budget", min: "0", max: "1440", step: "1",
+    required: "", value: String(settings.max_minutes) });
+  const counts = (data) => el("table", { class: "pure-table" },
+    el("thead", {}, el("tr", {}, el("th", {}, "Cue points"), el("th", {}, "Items"))),
+    el("tbody", {}, ...CUE_COUNT_LABELS.map(([key, label]) => el("tr", {},
+      el("td", {}, label), el("td", {}, String(data.cue_sources[key]))))));
+  let table = counts(settings);
+  const source = el("span", { class: "muted" }, ` (${BUDGET_SOURCES[settings.max_minutes_source]})`);
+  const form = el("form", { class: "pure-form", onsubmit: async (event) => {
+    event.preventDefault();
+    try {
+      const saved = await api("PUT", "/v1/admin/cue-scan-settings", { max_minutes: Number(input.value) });
+      source.textContent = ` (${BUDGET_SOURCES[saved.max_minutes_source]})`;
+      const fresh = counts(saved);
+      table.replaceWith(fresh);
+      table = fresh;
+      message.textContent = "Saved. The next scan uses it.";
+    } catch (problem) {
+      message.textContent = problem.message;
+    }
+  } },
+  el("label", { for: "cue-budget" }, "Nightly budget (minutes)"), " ", input, source, " ",
+  el("button", { type: "submit", class: "pure-button" }, "Save budget"));
+  return el("section", {}, el("h2", {}, "Cue-point scan"),
+    el("p", { class: "muted" },
+      "After each sync, new and changed files are scanned for natural break points, episodes on " +
+      "the next 7 days of schedule first. Each run stops at this budget and continues next time; 0 pauses it."),
+    form, message, table);
+}
+
 pages.sync = async (root) => {
   root.replaceChildren();
-  const [{ sync_runs: runs }, latest] = await Promise.all([
-    api("GET", "/v1/sync-runs"), api("GET", "/v1/sync-runs/latest")]);
+  const [{ sync_runs: runs }, latest, cueSettings] = await Promise.all([
+    api("GET", "/v1/sync-runs"), api("GET", "/v1/sync-runs/latest"),
+    api("GET", "/v1/admin/cue-scan-settings")]);
   const state = el("p", { role: "status", class: "muted" },
     `Next nightly sync: ${timeText(latest.next_scheduled_at)}. Runs so far: ${latest.run_count}.`);
   const start = (label, body) => {
@@ -69,5 +107,6 @@ pages.sync = async (root) => {
         el("td", {}, timeText(run.started_at)),
         el("td", {}, `${runName(run)} (${run.trigger})`),
         el("td", {}, run.status, el("br"), el("span", { class: "muted" }, runSummary(run)))))))
-      : el("p", { class: "muted" }, "No sync or rebuild has run yet."));
+      : el("p", { class: "muted" }, "No sync or rebuild has run yet."),
+    cueScanSection(cueSettings));
 };

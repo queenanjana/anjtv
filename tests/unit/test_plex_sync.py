@@ -8,6 +8,7 @@ import pytest
 
 from anjtv import db, fs42_runner
 from anjtv.channels import catalog
+from anjtv.cues import background
 from anjtv.plex import media_items, sync
 from tests.acceptance.fixtures.fake_plex import server as fake
 
@@ -40,7 +41,10 @@ def env(tmp_path, monkeypatch):
     for name in ("a.mp4", "b.mp4"):
         (media / "sitcoms" / name).write_text("x")
     seed = json.loads(Path("tests/acceptance/fixtures/fake_plex/seed.json").read_text())
-    for show in seed["libraries"][0]["items"]:
+    shows = seed["libraries"][0]["items"]
+    # the cue-point clips are generated on the backend host for acceptance runs only
+    shows[:] = [s for s in shows if s["title"] != "Acceptance Cue Points"]
+    for show in shows:
         if "episodes_from" in show:
             show["episodes_from"].update(
                 glob=f"{media}/sitcoms/*", local_prefix=str(media)
@@ -65,6 +69,7 @@ def env(tmp_path, monkeypatch):
     monkeypatch.setattr(
         fs42_runner, "build_stations", lambda numbers, days, reset=True: {}
     )
+    monkeypatch.setattr(background, "start_cue_scan", lambda trigger: None)
     yield tmp_path
     httpd.shutdown()
 
@@ -192,3 +197,23 @@ def test_build_alone_keeps_plex_items_from_the_last_sync(env, capsys):
     statuses = {s["channel_number"]: s for s in json.loads(capsys.readouterr().out)}
     assert statuses[90]["file_count"] == 2 and statuses[90]["is_on_air"]
     assert (catalog.channel_dir(env / "catalog", 90) / "content").is_dir()
+
+
+@pytest.fixture
+def cue_scans(env, monkeypatch):
+    started: list[str] = []
+    monkeypatch.setattr(background, "start_cue_scan", started.append)
+    return started
+
+
+@pytest.mark.req("REQ-038")
+def test_sync_starts_a_background_cue_scan(cue_scans, capsys):
+    assert run(capsys)[0] == 0
+    assert cue_scans == ["manual"]
+
+
+@pytest.mark.req("REQ-038")
+def test_failed_sync_starts_no_cue_scan(cue_scans, capsys, monkeypatch):
+    monkeypatch.setenv("ANJTV_PLEX_TOKEN", "wrong-token")
+    assert run(capsys)[0] != 0
+    assert cue_scans == []

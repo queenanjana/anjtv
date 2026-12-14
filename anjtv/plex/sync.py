@@ -22,6 +22,7 @@ from typing import Any
 from anjtv import build, cli_support, db, settings
 from anjtv.channels import catalog
 from anjtv.channels.schema import Channel, ConfigError, commercial_types
+from anjtv.cues import background
 from anjtv.plex import catalogue, media_items, rules, sync_runs
 from anjtv.plex.client import PlexClient, PlexError, PlexItem
 
@@ -256,6 +257,7 @@ def _run(args: argparse.Namespace) -> int:
                     ]
                 },
             )
+    background.start_cue_scan(args.trigger)
     _print(summary, args.json)
     return 0
 

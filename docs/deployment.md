@@ -91,6 +91,9 @@ for these steps; [local-dev-mac.md](dev/local-dev-mac.md) explains the Mac setup
 - `ANJTV_INVITE_LOCKOUT_MINUTES` (default 15) is how long an address is locked out after 5 wrong codes.
 - `ANJTV_CODE_REQUEST_WINDOW_MINUTES` (default 60) is the window for the new-code limits (3 codes per
   email, 10 requests per address); leave it unset outside staging.
+- `ANJTV_CUE_SCAN_MAX_MINUTES` (default 240) caps each background cue-point scan (REQ-038); a budget
+  saved on the console's Sync page wins over it. Every sync starts one for new or changed files,
+  scheduled episodes first; the first pass over the whole library takes several weeks. Run `anjtv-cue-scan --all-changed` by hand to scan more at once.
 - Set `ANJTV_ADMIN_EMAIL=<your own address>` before deploying users (REQ-035): at start-up anjtv
   registers it as a user (user #1 on a new database) and gives it every TV that has no user yet,
   such as TVs paired before users existed. A pairing approved without picking a user goes to it too.

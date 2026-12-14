@@ -3,7 +3,7 @@ import os
 
 import pytest
 
-pytestmark = [pytest.mark.spec("SPEC-003"), pytest.mark.pending]
+pytestmark = [pytest.mark.spec("SPEC-003")]
 
 SETTINGS = "/v1/admin/cue-scan-settings"
 SOURCES = {"chapters", "black_silence", "manual", "none", "not_scanned"}
