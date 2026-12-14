@@ -148,3 +148,14 @@ def test_users_page_and_menu_link(client):
     script = client.get("/admin/static/users.js").text
     assert "pages.users" in script and '"Add user"' in script
     assert '"Asked for on a TV"' in client.get("/admin/static/invites.js").text
+
+
+@pytest.mark.req("REQ-039", "REQ-038")
+def test_content_page_shows_and_filters_cue_sources(client):
+    client.post("/admin/session", json={"admin_key": KEY})
+    script = client.get("/admin/static/content.js").text
+    assert '"Cue points"' in script and "cue_source" in script
+    assert '"None or not scanned (even spacing)"' in script
+    assert '"none,not_scanned"' in script
+    for label in ('"Chapters"', '"Black + silence"', '"Manual"', '"Not scanned"'):
+        assert label in script
