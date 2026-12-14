@@ -219,6 +219,19 @@ class PlexClient:
                 found[str(row["ratingKey"])] = row
         return found
 
+    def stream(self, stream_id: str) -> bytes:
+        """One subtitle file Plex serves at `/library/streams/{id}` (REQ-041), as it stores it."""
+        path = f"/library/streams/{stream_id}"
+        try:
+            response = self._session.get(
+                self._url + path, headers={"Accept": "*/*"}, timeout=self._timeout
+            )
+        except requests.RequestException as exc:
+            raise PlexError(f"cannot reach Plex ({type(exc).__name__})") from None
+        if response.status_code != 200:
+            raise PlexError(f"Plex answered {response.status_code} for {path}")
+        return response.content
+
     def libraries(self) -> list[Library]:
         return [
             Library(d["key"], d["title"], d["type"])
