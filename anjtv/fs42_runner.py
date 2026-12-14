@@ -18,8 +18,9 @@ import subprocess
 import sys
 from pathlib import Path
 
-from anjtv import fs42_bridge
+from anjtv import db, fs42_bridge
 from anjtv.channels import content_ids
+from anjtv.cues import fs42_export
 
 log = logging.getLogger(__name__)
 
@@ -71,6 +72,8 @@ def build_stations(numbers: set[int], days: int, reset: bool = True) -> dict[int
     manager = StationManager()
     manager.reload()
     errors: dict[int, str] = {}
+    # FS42 places breaks at these (REQ-031); it never scans files itself (skip_chapter_scan).
+    fs42_export.export(str(manager.server_conf["db_path"]))
     for station in manager.stations:
         number = station["channel_number"]
         if number not in numbers:
@@ -136,7 +139,11 @@ def build_sandbox(
         capture_output=True,
         text=True,
         check=False,
-        env={**os.environ, "ANJTV_DB_PATH": str(db_path)},
+        env={
+            **os.environ,
+            "ANJTV_DB_PATH": str(db_path),
+            fs42_export.SOURCE_DB_ENV: str(db.db_path()),
+        },
     )
     if result.returncode != 0 or not errors_path.is_file():
         log.error("schedule build for the report failed:\n%s", result.stderr[-2000:])
