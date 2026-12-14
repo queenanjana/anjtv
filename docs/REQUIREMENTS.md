@@ -476,6 +476,7 @@ See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
 
 ## Changelog
 <!-- Newest first. ISO 8601 UTC. One line per change: what changed and why. -->
+- 2026-12-14T21:30:01.000Z: SPEC-003 revision 3 and its plan revision approved by 223433117+queenanjana@users.noreply.github.com (chat).
 - 2026-12-14T21:40:00.000Z: SPEC-003 revision 3 (Anjana): REQ-031 gains "Move breaks to cue points", which moves breaks in the schedule already built (programs not yet started) without a rebuild.
 - 2026-12-14T21:30:00.000Z SPEC-003-PHASE-01 (#112): revision 2 built: scheduled items scanned first, then newest; budget 240 min by default, set on the console's Sync page (`/v1/admin/cue-scan-settings`, `anjtv_settings`); `test_cue_order.py` and `test_cue_settings.py` enabled.
 - 2026-12-14T21:20:53.000Z: No requirement change. SPEC-006's migration renamed `0092_subtitle_streams.sql` (SPEC-003 #112 took 0090 and 0091); PR #117 merged with main after #112.
