@@ -1,0 +1,16 @@
+# Background cue-point scan of new and changed files (REQ-038). Started after the nightly sync
+# (anjtv-sync.service); webhook and console syncs start the scan themselves.
+[Unit]
+Description=anjtv: cue-point scan of new and changed files
+After=anjtv-sync.service
+
+[Service]
+Type=oneshot
+User=anjtv
+Group=anjtv
+Nice=10
+IOSchedulingClass=idle
+EnvironmentFile=/etc/anjtv/anjtv.env
+WorkingDirectory=/opt/anjtv/current
+ExecStart=/opt/anjtv/current/.venv/bin/anjtv-cue-scan --no-env-file --all-changed --if-idle
+SuccessExitStatus=3

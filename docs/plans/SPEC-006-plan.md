@@ -95,7 +95,7 @@
 
 | Task | Summary | Depends on |
 |---|---|---|
-| SPEC-006-UC-003-T01 | Migration `0090_subtitle_streams.sql` (table `anjtv_subtitle_streams`). `anjtv/plex/subtitles.py`: pick English external text streams (`streamType` 3 with a `key`, language `eng`/`en`, codec srt/vtt/ass/ssa) from full metadata; the sync replaces each item's rows. Unit test `tests/unit/test_subtitle_streams.py`. | none |
+| SPEC-006-UC-003-T01 | Migration `0092_subtitle_streams.sql` (table `anjtv_subtitle_streams`). `anjtv/plex/subtitles.py`: pick English external text streams (`streamType` 3 with a `key`, language `eng`/`en`, codec srt/vtt/ass/ssa) from full metadata; the sync replaces each item's rows. Unit test `tests/unit/test_subtitle_streams.py`. | none |
 | SPEC-006-UC-003-T02 | Plex client `fetch_stream(stream_id)` (timeouts, token header). `anjtv/api/subtitles.py`: `GET /v1/subtitles/{subtitle_id}` with device auth, 404/502 problem details, content types and cache header. `now_playing` adds `subtitles` per segment by `local_path`. Unit tests `tests/unit/test_subtitles_api.py`. | T01 |
 | SPEC-006-UC-003-T03 | Staging: the fake Plex (`tests/acceptance/fixtures/fake_plex`) lists streams and serves `/library/streams/{id}`; seed adds show "Acceptance Subtitles" (the ch 97 MP4 plus an English SRT stream) and channel 97. Remove the pending marker from `tests/acceptance/api/test_subtitles.py`. Integration test `tests/integration/plex/test_subtitle_streams.py` against the real Plex. | T02 |
 
@@ -152,3 +152,4 @@
 | Date | Change | Reason | PR | Approved by | Use cases affected |
 |---|---|---|---|---|---|
 | 2026-12-14 | `test_req041_off_shows_no_subtitles` and `test_req042_toggle_applies_to_every_channel` stay pending in phase 1 and are enabled by UC-004-T01 | both tune staging channel 97, which phase 2 adds; enabled in phase 1 they would fail for a missing channel. Their criteria (UC-002 #2, #6) are still covered in phase 1 by the unit tests and the other toggle tests | #117 | 223433117+queenanjana@users.noreply.github.com (chat, 2026-12-14T21:11:48.000Z) | SPEC-006-UC-002, SPEC-006-UC-004 |
+| 2026-12-14 | UC-003-T01's migration is `0092_subtitle_streams.sql`, not `0090_…` | SPEC-003-PHASE-01 (#112, merged and in production) took `0090_cue_points.sql` and `0091_settings.sql`; a second 0090 would clash. No behaviour change | #117 | Claude (file name only; flagged to Anjana) | SPEC-006-UC-003 |
