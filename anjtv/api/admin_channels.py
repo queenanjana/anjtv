@@ -143,17 +143,17 @@ def delete_channel(channel_number: int) -> Response:
 @router.post("/rebuilds")
 def start_rebuild(body: RebuildRequest | None = None) -> Any:
     request = body or RebuildRequest()
-    if request.mode == "breaks" and request.sync:
+    if request.mode in ("breaks", "cues") and request.sync:
         return problem(
             422,
             "Invalid rebuild",
-            "a breaks refresh keeps the schedule, so it can't also sync from Plex",
+            f"mode {request.mode} keeps the schedule, so it can't also sync from Plex",
         )
     if request.wait:
         rebuilds.run(with_sync=request.sync, mode=request.mode)
         return rebuilds.latest()
-    if request.mode == "breaks":
-        rebuilds.start(mode="breaks")
+    if request.mode in ("breaks", "cues"):
+        rebuilds.start(mode=request.mode)
     else:
         rebuilds.start(with_sync=request.sync)
     return JSONResponse(

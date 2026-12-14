@@ -60,12 +60,18 @@ def recent(connection: sqlite3.Connection, limit: int) -> list[dict[str, Any]]:
 def latest(
     connection: sqlite3.Connection, now: datetime | None = None
 ) -> dict[str, Any]:
-    """The last run (all None before the first), the total run count and the next nightly run."""
+    """The last run with its summary (all None before the first), the total run count and the
+    next nightly run."""
     row = connection.execute(
-        f"SELECT {RUN_COLUMNS} FROM anjtv_sync_runs ORDER BY sync_run_id DESC LIMIT 1"
+        f"SELECT {RUN_COLUMNS}, summary FROM anjtv_sync_runs ORDER BY sync_run_id DESC LIMIT 1"
     ).fetchone()
     count = connection.execute("SELECT COUNT(*) FROM anjtv_sync_runs").fetchone()[0]
-    last = dict(row) if row else dict.fromkeys(RUN_COLUMNS.split(", "))
+    last: dict[str, Any] = dict.fromkeys([*RUN_COLUMNS.split(", "), "summary"])
+    if row:
+        last = {
+            **dict(row),
+            "summary": json.loads(row["summary"]) if row["summary"] else None,
+        }
     return {
         **last,
         "run_count": count,

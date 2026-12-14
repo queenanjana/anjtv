@@ -11,7 +11,7 @@ import pytest
 
 from tests.acceptance.cue_points.conftest import BLACK_SILENCE_CUES_S, TOLERANCE_MS, close_to
 
-pytestmark = [pytest.mark.spec("SPEC-003"), pytest.mark.pending]
+pytestmark = [pytest.mark.spec("SPEC-003")]
 
 
 def _guide(api, number):
