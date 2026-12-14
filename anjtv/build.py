@@ -25,6 +25,7 @@ from anjtv.channels import (
     break_refresh,
     catalog,
     commercials,
+    move_breaks,
     report,
     stations,
     store,
@@ -254,6 +255,14 @@ def _run(args: argparse.Namespace) -> int:
             else f"refreshed {summary['total']} break entries"
         )
         return 0
+    if args.move_breaks:  # REQ-031: keep the schedule, move its breaks to cue points
+        summary = move_breaks.run(db.db_path(), db.db_path())
+        print(
+            json.dumps(summary, indent=2)
+            if args.json
+            else f"moved breaks in {summary['total']} programs"
+        )
+        return 0
     run_fs42 = args.out.resolve() == LIVE_CONFS.resolve()
     plex_items = [] if args.config else stored_plex_items()
     statuses = build(
@@ -309,6 +318,12 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="keep the schedule and only re-point the filler in its breaks to the current clips "
         "(static to the commercial placeholder); no program moves",
+    )
+    parser.add_argument(
+        "--move-breaks",
+        action="store_true",
+        help="keep the schedule and move the breaks of programs not yet started to their "
+        "cue points; no program moves",
     )
     parser.add_argument(
         "--list-channels", action="store_true", help="list the line-up and exit"

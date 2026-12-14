@@ -5,7 +5,7 @@
 - Created: 2026-12-13T13:25:00.000Z
 - Revised: 2026-12-14T17:15:00.000Z (design written; admin view, override and rescan added at Anjana's request)
 - Revision 2: 2026-12-14T20:30:00.000Z (Anjana, after a test scan on production: the library is 34,682 items, not ~1,800; scan scheduled episodes first, 4-hour default budget, budget editable in the console)
-- Revision 3: 2026-12-14T21:40:00.000Z (Anjana: move breaks to cue points in the schedule already built, without a rebuild)
+- Revision 3: 2026-12-14T21:29:00.000Z (Anjana: move breaks to cue points in the schedule already built, without a rebuild)
 - PR: #91, revision 2: #116, revision 3: #119
 - Approved by: 223433117+queenanjana@users.noreply.github.com (chat) for revision 1, revision 2 and revision 3
 - Approved at: 2026-12-14T17:20:43.000Z (revision 1); 2026-12-14T20:36:44.000Z (revision 2); 2026-12-14T21:30:01.000Z (revision 3)

@@ -14,7 +14,7 @@ from tests.acceptance.cue_points.conftest import (
     close_to,
 )
 
-pytestmark = [pytest.mark.spec("SPEC-003"), pytest.mark.pending]
+pytestmark = [pytest.mark.spec("SPEC-003")]
 
 
 def _cut_points_ms(api, number):

@@ -22,13 +22,16 @@ pages.commercials = async (root) => {
 
 function runName(run) {
   if (run.kind !== "rebuild") return "Sync";
-  return (run.summary || {}).mode === "breaks" ? "Refresh breaks" : "Rebuild";
+  const mode = (run.summary || {}).mode;
+  if (mode === "breaks") return "Refresh breaks";
+  return mode === "cues" ? "Move breaks to cue points" : "Rebuild";
 }
 
 function runSummary(run) {
   const summary = run.summary || {};
   if (summary.error) return summary.error;
   if (summary.mode === "breaks") return `breaks refreshed: ${summary.total} filler clips swapped`;
+  if (summary.mode === "cues") return `breaks moved to cue points in ${summary.total} programs`;
   const channels = summary.channels || [];
   const onAir = channels.filter((c) => c.is_on_air).length;
   const parts = channels.length ? [`${onAir} of ${channels.length} channels on air`] : [];
@@ -96,10 +99,12 @@ pages.sync = async (root) => {
   };
   root.append(el("h1", {}, "Sync runs"),
     el("p", { class: "actions" }, start("Sync from Plex now", { sync: true }), start("Rebuild now", {}),
-      start("Refresh breaks", { mode: "breaks" })),
+      start("Refresh breaks", { mode: "breaks" }), start("Move breaks to cue points", { mode: "cues" })),
     el("p", { class: "muted" },
       "Refresh breaks keeps today's schedule and only swaps the filler in its breaks (static becomes the " +
-      "commercial placeholder); no show moves. Rebuild now makes the whole schedule again."),
+      "commercial placeholder); no show moves. Move breaks to cue points keeps the schedule too and moves " +
+      "the breaks of programs not yet started to the cue points scanned so far. Rebuild now makes the " +
+      "whole schedule again."),
     state,
     runs.length ? el("table", { class: "pure-table" },
       el("thead", {}, el("tr", {}, el("th", {}, "Started"), el("th", {}, "What"), el("th", {}, "Result"))),

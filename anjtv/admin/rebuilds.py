@@ -3,7 +3,8 @@
 A rebuild runs `anjtv-build` for the live line-up in its own process, recorded in
 `anjtv_sync_runs` as kind `rebuild`; with `sync`, it runs `anjtv-sync` instead, which records
 itself and rebuilds too. Mode `breaks` (REQ-032) runs `anjtv-build --refresh-breaks` instead: the
-schedule stays and only the filler in its breaks is re-pointed. Runs wait for any other sync or
+schedule stays and only the filler in its breaks is re-pointed. Mode `cues` (REQ-031) runs
+`anjtv-build --move-breaks`: the schedule stays and breaks move to cue points. Runs wait for any other sync or
 rebuild, then the backend reloads its stations so clients see the result.
 """
 
@@ -20,13 +21,13 @@ from anjtv import db
 from anjtv.plex import refresh, sync, sync_runs
 
 BUILD_TIMEOUT_SECONDS = 3600
-Mode = Literal["full", "breaks"]
+Mode = Literal["full", "breaks", "cues"]
 
 log = logging.getLogger(__name__)
 
 
 def _summary(stdout: str, mode: Mode) -> dict[str, Any]:
-    if mode == "breaks":  # anjtv-build --refresh-breaks prints its own summary
+    if mode in ("breaks", "cues"):  # these anjtv-build modes print their own summary
         result: dict[str, Any] = json.loads(stdout or "{}")
         return result
     statuses = json.loads(stdout or "[]")
@@ -47,6 +48,8 @@ def _rebuild(trigger: str, mode: Mode = "full") -> None:
     command = [sys.executable, "-m", "anjtv.build", "--no-env-file", "--json"]
     if mode == "breaks":
         command.append("--refresh-breaks")
+    elif mode == "cues":
+        command.append("--move-breaks")
     try:
         result = subprocess.run(
             command,

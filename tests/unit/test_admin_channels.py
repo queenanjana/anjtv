@@ -250,3 +250,42 @@ def test_unknown_rebuild_mode_is_refused(client):
         client.post("/v1/admin/rebuilds", json={"mode": "everything"}).status_code
         == 422
     )
+
+
+@pytest.mark.req("REQ-031")
+def test_cues_mode_runs_move_breaks_and_records_its_summary(client, monkeypatch):
+    calls = []
+
+    def fake_run(command, **kwargs):
+        calls.append(command)
+        return subprocess.CompletedProcess(
+            command,
+            0,
+            '{"mode": "cues", "programs_moved": {"Star Trek": 5}, "total": 5}',
+            "",
+        )
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+    monkeypatch.setattr(refresh, "reload_stations", lambda: None)
+    response = client.post("/v1/admin/rebuilds", json={"wait": True, "mode": "cues"})
+    assert response.status_code == 200
+    run = response.json()
+    assert (run["kind"], run["status"]) == ("rebuild", "succeeded")
+    assert run["summary"]["mode"] == "cues" and run["summary"]["total"] == 5
+    assert calls[0][-1] == "--move-breaks"
+
+
+@pytest.mark.req("REQ-031")
+def test_cues_mode_cannot_sync_and_starts_in_the_background(client, monkeypatch):
+    assert (
+        client.post(
+            "/v1/admin/rebuilds", json={"mode": "cues", "sync": True}
+        ).status_code
+        == 422
+    )
+    started = []
+    monkeypatch.setattr(
+        rebuilds, "start", lambda with_sync=False, mode="full": started.append(mode)
+    )
+    response = client.post("/v1/admin/rebuilds", json={"mode": "cues"})
+    assert response.status_code == 202 and started == ["cues"]

@@ -5,7 +5,7 @@ import json
 import pytest
 
 from anjtv import build
-from anjtv.channels import break_refresh, catalog, stations
+from anjtv.channels import break_refresh, catalog, move_breaks, stations
 from anjtv.channels.schema import Channel
 
 req = pytest.mark.req
@@ -211,3 +211,18 @@ def test_refresh_breaks_keeps_the_schedule(media, tmp_path, monkeypatch, capsys)
     assert build.main(["--no-env-file", "--refresh-breaks", "--json"]) == 0
     assert json.loads(capsys.readouterr().out)["mode"] == "breaks"
     assert calls == [([2, 4], "catalog")]
+
+
+@req("REQ-031")
+def test_move_breaks_keeps_the_schedule(media, tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(build, "SEED_CONFIGS", (_config(tmp_path, media),))
+    monkeypatch.setattr(
+        move_breaks,
+        "run",
+        lambda db_path, source: {"mode": "cues", "programs_moved": {}, "total": 0},
+    )
+    monkeypatch.setattr(
+        build, "build", lambda *a, **k: pytest.fail("moving breaks must not rebuild")
+    )
+    assert build.main(["--no-env-file", "--move-breaks", "--json"]) == 0
+    assert json.loads(capsys.readouterr().out)["mode"] == "cues"
