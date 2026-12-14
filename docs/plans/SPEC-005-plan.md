@@ -224,27 +224,27 @@ Two phases. Revision 2 (users) adds to PHASE-02, which stays one PR (#107) at An
 ## Status
 | Phase | Use case | Task | Phase PR | State |
 |---|---|---|---|---|
-| PHASE-01 | UC-001 | T01 | #106 | Done |
-| PHASE-01 | UC-001 | T02 | #106 | Done |
-| PHASE-01 | UC-001 | T03 | #106 | Done |
-| PHASE-01 | UC-002 | T01 | #106 | Done |
-| PHASE-01 | UC-002 | T02 | #106 | Done |
-| PHASE-01 | UC-003 | T01 | #106 | Done |
-| PHASE-01 | UC-003 | T02 | #106 | Done |
-| PHASE-02 | UC-004 | T01 | #107 | Done |
-| PHASE-02 | UC-004 | T02 | #107 | Done |
-| PHASE-02 | UC-004 | T03 | #107 | Done |
-| PHASE-02 | UC-004 | T04 | #107 | Done |
-| PHASE-02 | UC-005 | T01 | #107 | Done |
-| PHASE-02 | UC-005 | T02 | #107 | Done |
-| PHASE-02 | UC-005 | T03 | #107 | Done |
-| PHASE-02 | UC-006 | T01 | #107 | Done |
-| PHASE-02 | UC-006 | T02 | #107 | Done |
-| PHASE-02 | UC-007 | T01 | #107 | Done |
-| PHASE-02 | UC-007 | T02 | #107 | Done |
-| PHASE-02 | UC-008 | T01 | #107 | Done |
-| PHASE-02 | UC-009 | T01 | #107 | Done |
-| PHASE-02 | UC-009 | T02 | #107 | Done |
+| PHASE-01 | UC-001 | T01 | #106 | Released |
+| PHASE-01 | UC-001 | T02 | #106 | Released |
+| PHASE-01 | UC-001 | T03 | #106 | Released |
+| PHASE-01 | UC-002 | T01 | #106 | Released |
+| PHASE-01 | UC-002 | T02 | #106 | Released |
+| PHASE-01 | UC-003 | T01 | #106 | Released |
+| PHASE-01 | UC-003 | T02 | #106 | Released |
+| PHASE-02 | UC-004 | T01 | #107 | Released |
+| PHASE-02 | UC-004 | T02 | #107 | Released |
+| PHASE-02 | UC-004 | T03 | #107 | Released |
+| PHASE-02 | UC-004 | T04 | #107 | Released |
+| PHASE-02 | UC-005 | T01 | #107 | Released |
+| PHASE-02 | UC-005 | T02 | #107 | Released |
+| PHASE-02 | UC-005 | T03 | #107 | Released |
+| PHASE-02 | UC-006 | T01 | #107 | Released |
+| PHASE-02 | UC-006 | T02 | #107 | Released |
+| PHASE-02 | UC-007 | T01 | #107 | Released |
+| PHASE-02 | UC-007 | T02 | #107 | Released |
+| PHASE-02 | UC-008 | T01 | #107 | Released |
+| PHASE-02 | UC-009 | T01 | #107 | Released |
+| PHASE-02 | UC-009 | T02 | #107 | Released |
 
 ## Risks and Open Questions
 - Tests are written but not run automatically (Anjana's manual-tests rule); she runs the suites by hand. The fake SMTP for staging is part of UC-003-T02.
