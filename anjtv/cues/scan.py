@@ -1,8 +1,9 @@
 """anjtv-cue-scan: find and store media items' ad-break cue points (REQ-038).
 
-`--media-item-id N` scans one item now (waiting for any running scan); `--all-changed` scans
+`--media-item-id N` scans one item now; `--all-changed` scans
 every item with no cue points yet or whose file changed, and stops after `--max-minutes`
-(default `ANJTV_CUE_SCAN_MAX_MINUTES`, 120). Items with an admin override are never rescanned.
+(default `ANJTV_CUE_SCAN_MAX_MINUTES`, 120). A run waits for any running scan unless `--if-idle`
+(background runs) says to give up. Items with an admin override are never rescanned.
 """
 
 from __future__ import annotations
@@ -163,7 +164,7 @@ def _run(args: argparse.Namespace) -> int:
         os.nice(10)  # stay out of the way of playback and the API
     db.migrate()
     summary = Summary()
-    with scan_lock(wait=args.media_item_id is not None) as held:
+    with scan_lock(wait=not args.if_idle) as held:
         if not held:
             print("anjtv-cue-scan: another scan is running", file=sys.stderr)
             return EXIT_BUSY
@@ -204,6 +205,11 @@ def main(argv: list[str] | None = None) -> int:
         type=float,
         metavar="M",
         help="stop --all-changed after this long (default ANJTV_CUE_SCAN_MAX_MINUTES, 120)",
+    )
+    parser.add_argument(
+        "--if-idle",
+        action="store_true",
+        help="exit at once (status 3) if another scan is running, instead of waiting",
     )
     parser.add_argument("--json", action="store_true", help="print the summary as JSON")
     return cli_support.run(parser, _run, argv)

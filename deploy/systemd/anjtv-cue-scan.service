@@ -12,5 +12,5 @@ Nice=10
 IOSchedulingClass=idle
 EnvironmentFile=/etc/anjtv/anjtv.env
 WorkingDirectory=/opt/anjtv/current
-ExecStart=/opt/anjtv/current/.venv/bin/anjtv-cue-scan --no-env-file --all-changed
+ExecStart=/opt/anjtv/current/.venv/bin/anjtv-cue-scan --no-env-file --all-changed --if-idle
 SuccessExitStatus=3

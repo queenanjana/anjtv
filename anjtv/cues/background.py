@@ -26,6 +26,7 @@ def start_cue_scan(trigger: str) -> subprocess.Popen[bytes] | None:
         "anjtv.cues.scan",
         "--no-env-file",
         "--all-changed",
+        "--if-idle",
     ]
     try:
         with open(log_path, "ab") as log_file:

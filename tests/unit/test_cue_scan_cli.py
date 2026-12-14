@@ -123,3 +123,11 @@ def test_unreadable_file_is_reported_not_fatal(library, capsys, monkeypatch):
     code, summary = _run(capsys, "--media-item-id", "1")
     assert code == 0 and summary["failed"][0]["media_item_id"] == 1
     assert _row(1) is None
+
+
+@pytest.mark.req("REQ-038")
+def test_if_idle_gives_up_while_another_scan_runs(library, capsys):
+    with scan.scan_lock(wait=True):
+        assert (
+            scan.main(["--no-env-file", "--all-changed", "--if-idle"]) == scan.EXIT_BUSY
+        )
