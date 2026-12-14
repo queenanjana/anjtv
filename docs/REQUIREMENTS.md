@@ -1,6 +1,6 @@
 # Requirements: anjtv
 
-- Last updated: 2026-12-13T21:00:00.000Z
+- Last updated: 2026-12-14T18:00:00.000Z
 
 What the application does now. Every functionality or behaviour change updates this file in the same change.
 See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
@@ -33,7 +33,7 @@ See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
 - Interfaces: `cli:anjtv-build` · `file:config/anjtv.toml` · `file:confs/*.json` · `table:anjtv_channels`
 
 ### REQ-003: Secrets stay out of the repo
-- Status: Proposed (change in [SPEC-005](specs/SPEC-005-email-invites.md): SMTP settings, admin email)
+- Status: Proposed (SPEC-001 not finished; SPEC-005's change released in `release-2026-12-14.1`)
 - Acceptance criteria:
   - WHEN the backend or its CLIs need a secret THE SYSTEM SHALL read it only from environment variables: `ANJTV_PLEX_URL`, `ANJTV_PLEX_TOKEN`, `ANJTV_API_KEY` (admin key), `ANJTV_WEBHOOK_SECRET` and `ANJTV_SMTP_PASSWORD`. Non-secret deployment settings (REQ-025, REQ-026, REQ-023, and the invite email settings `ANJTV_SMTP_HOST`, `ANJTV_SMTP_PORT`, `ANJTV_SMTP_USERNAME`, `ANJTV_SMTP_FROM` of REQ-033, and `ANJTV_ADMIN_EMAIL` of REQ-035) live in the same file.
   - WHEN running as a service THE SYSTEM SHALL load them from `/etc/anjtv/anjtv.env` (owner `root`, group `anjtv`, mode 640) via systemd `EnvironmentFile=`, running as the non-root `anjtv` user; WHEN a CLI runs THE SYSTEM SHALL load the same file by default, or another file given with `--env-file`, or none with `--no-env-file`.
@@ -45,7 +45,7 @@ See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
 - Interfaces: `file:/etc/anjtv/anjtv.env` · `file:.env.example` · `cli:anjtv-sync` · `cli:anjtv-build` · `cli:station_42`
 
 ### REQ-004: API authentication
-- Status: Proposed (change in [SPEC-005](specs/SPEC-005-email-invites.md): invite, user and account endpoints)
+- Status: Proposed (SPEC-001 not finished; SPEC-005's change released in `release-2026-12-14.1`)
 - Acceptance criteria:
   - WHEN a request to a client endpoint (`/v1/channels`, `/v1/guide`, `/v1/channels/…`, `/v1/media/…`) lacks a valid, unrevoked device token (`Authorization: Bearer`, REQ-021) THE SYSTEM SHALL respond 401 with `application/problem+json`. The device's own sign-up endpoints (`POST /v1/device-pairings`, `GET /v1/device-pairings/{pairing_id}`, `POST /v1/invite-redemptions`, `POST /v1/code-requests`) need no token and are rate limited instead (REQ-021, REQ-034, REQ-036). The account endpoints (`/v1/me…`, REQ-037) need a device token and act only for that device's user.
   - WHEN a request to an admin endpoint (`/v1/admin/…`, `/v1/devices`, `GET /v1/device-pairings`, `/v1/device-pairings/{pairing_id}/approval`, `/v1/invites/…`, `/v1/users/…`, `/v1/sync-runs/…`) or the web console lacks the admin key (`ANJTV_API_KEY`) THE SYSTEM SHALL respond 401 with problem details; a device token SHALL NOT grant admin access.
@@ -173,7 +173,7 @@ See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
 ## Google TV app
 
 ### REQ-016: First-run setup and pairing
-- Status: Proposed (change in [SPEC-005](specs/SPEC-005-email-invites.md): default server address, email and invite code, new code requests)
+- Status: Proposed (SPEC-001 not finished; SPEC-005's change released in `release-2026-12-14.1`)
 - Acceptance criteria:
   - WHEN the app starts without a saved backend THE SYSTEM SHALL show a Setup screen with the backend address (LAN IP or tailnet name) filled in from the app's build-time default (`anjtv.defaultBackendUrl`, `http://192.168.4.71:4242` unless the build sets another), which the user can accept or change, then request pairing and show the pairing code on screen together with an invite sign-in: an email address and a code field (REQ-034).
   - WHEN the admin approves the code, or the user enters an email address and invite code the backend accepts, THE SYSTEM SHALL receive its device token, store it encrypted with an Android Keystore key, and tune live TV without further input.
@@ -223,7 +223,7 @@ See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
 ## Client access control
 
 ### REQ-021: Device pairing
-- Status: Proposed (change in [SPEC-005](specs/SPEC-005-email-invites.md): approved TVs belong to a user)
+- Status: Proposed (SPEC-001 not finished; SPEC-005's change released in `release-2026-12-14.1`)
 - Acceptance criteria:
   - WHEN a client calls `POST /v1/device-pairings` THE SYSTEM SHALL return a `pairing_id` and a 6-character `pairing_code` that expires after 10 minutes; at most 5 open pairings at once and 10 requests per minute per source address.
   - WHEN the admin calls `GET /v1/device-pairings` THE SYSTEM SHALL list open pairings with their codes and expiry.
@@ -234,7 +234,7 @@ See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
 - Interfaces: `POST /v1/device-pairings` · `GET /v1/device-pairings` · `GET /v1/device-pairings/{pairing_id}` · `POST /v1/device-pairings/{pairing_id}/approval` · `screen:DevicesAdmin` · `table:anjtv_device_pairings` · `table:anjtv_devices` · `table:anjtv_users`
 
 ### REQ-022: Device management
-- Status: Proposed (change in [SPEC-005](specs/SPEC-005-email-invites.md): user, pages of 50, search by user)
+- Status: Proposed (SPEC-001 not finished; SPEC-005's change released in `release-2026-12-14.1`)
 - Acceptance criteria:
   - WHEN the admin calls `GET /v1/devices` THE SYSTEM SHALL list each device's `device_id`, `device_name`, `created_at`, `last_seen_at`, `last_seen_address`, `user_id` and `user_email`, newest first, at most 50 per page (`page`, from 1; the response gives `total`, `page` and `page_size`), and WHEN `user` is given THE SYSTEM SHALL list only devices whose user's email contains it (case-insensitive).
   - WHEN the admin opens the console's Devices page (`screen:DevicesAdmin`) THE SYSTEM SHALL show each device's user email, 50 devices per page with next/previous, and a search box that filters by user.
@@ -264,7 +264,7 @@ See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
 - Interfaces: `file:/etc/anjtv/anjtv.env` · `cli:anjtv-device-cert`
 
 ### REQ-033: Email invites
-- Status: Proposed
+- Status: Implemented
 - Acceptance criteria:
   - WHEN the admin invites an email address (console `screen:AdminInvites`, or `POST /v1/invites` with `email`) THE SYSTEM SHALL register that address as a user if it isn't one (REQ-035), tie the invite to that user, and email that address a 6-character invite code (letters and digits without 0/O and 1/I) valid for 24 hours, with how to enter it in the TV app, and return the invite (`invite_id`, `user_id`, `email`, `status` `pending`, `created_at`, `expires_at`) without the code.
   - WHEN the email address is malformed THE SYSTEM SHALL refuse with 422; WHEN that address already has a pending invite THE SYSTEM SHALL refuse with 409 (problem details).
@@ -277,7 +277,7 @@ See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
 - Interfaces: `POST /v1/invites` · `GET /v1/invites` · `POST /v1/invites/{invite_id}/resends` · `DELETE /v1/invites/{invite_id}` · `screen:AdminInvites` · `table:anjtv_invites` · `file:/etc/anjtv/anjtv.env` · `file:.env.example`
 
 ### REQ-034: Invite redemption
-- Status: Proposed (changed in review: email with the code, devices belong to users)
+- Status: Implemented
 - Acceptance criteria:
   - WHEN a client sends an `email` and a pending, unexpired `invite_code` of that email's user to `POST /v1/invite-redemptions` (email case ignored; code case, spaces and dashes ignored) THE SYSTEM SHALL create a device belonging to that user, named after the email (or the `device_name` sent), return its `device_id` and `device_token` once, and mark the code `redeemed` with `redeemed_at`, `redeemed_address` and `device_id`.
   - WHEN the email isn't a registered user, or the code is unknown, another user's, expired, cancelled, replaced, or already redeemed, THE SYSTEM SHALL refuse it with the same 400 problem details in every case (title "Email and code don't match"), so the response doesn't say which; a redeemed code SHALL never be accepted again.
@@ -288,7 +288,7 @@ See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
 - Interfaces: `POST /v1/invite-redemptions` · `GET /v1/devices` · `DELETE /v1/devices/{device_id}` · `table:anjtv_invites` · `table:anjtv_devices` · `table:anjtv_users` · `screen:DevicesAdmin`
 
 ### REQ-035: Users
-- Status: Proposed
+- Status: Implemented
 - Acceptance criteria:
   - WHEN an email address is invited (REQ-033) or added by the admin (console `screen:AdminUsers`, or `POST /v1/users` with `email`) and no user has it (case-insensitive) THE SYSTEM SHALL register a user with the next `user_id` from a sequence and that `email`; `POST /v1/users` with an existing email SHALL return 409 and a malformed one 422.
   - WHEN the backend starts with `ANJTV_ADMIN_EMAIL` set THE SYSTEM SHALL register that address as a user if it isn't one (user #1 on a new database), and SHALL give every device that has no user (paired before users existed) to that user.
@@ -298,7 +298,7 @@ See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
 - Interfaces: `GET /v1/users` · `POST /v1/users` · `screen:AdminUsers` · `table:anjtv_users` · `table:anjtv_devices` · `file:/etc/anjtv/anjtv.env` · `file:.env.example`
 
 ### REQ-036: New codes by email
-- Status: Proposed
+- Status: Implemented
 - Acceptance criteria:
   - WHEN a client sends an `email` to `POST /v1/code-requests` (no token) THE SYSTEM SHALL answer 202 with the same body whether or not the email is a registered user, and for a registered user SHALL email a new 6-character code valid for 24 hours (REQ-033's email, alphabet and hashing), marking that user's earlier unused codes `replaced`.
   - WHEN the same email has been sent 3 codes by request in the last hour THE SYSTEM SHALL send no more for that hour, answering the same 202; WHEN one source address has made 10 code requests in the last hour THE SYSTEM SHALL refuse its requests with 429 and `Retry-After`.
@@ -308,7 +308,7 @@ See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
 - Interfaces: `POST /v1/code-requests` · `POST /v1/me/code-requests` · `table:anjtv_invites` · `table:anjtv_users`
 
 ### REQ-037: Account menu in the TV app
-- Status: Proposed
+- Status: Implemented
 - Acceptance criteria:
   - WHEN a signed-in TV calls `GET /v1/me` THE SYSTEM SHALL return its user's `user_id` and `email`; WHEN it calls `GET /v1/me/devices` THE SYSTEM SHALL list that user's active devices (`device_id`, `device_name`, `created_at`, `last_seen_at`, `is_this_device`); WHEN it calls `DELETE /v1/me/devices/{device_id}` for one of them THE SYSTEM SHALL revoke it, and for any other device SHALL answer 404.
   - WHEN the viewer opens "My anjtv" (from the top of the Guide) THE SYSTEM SHALL show an Account section with the user's email and a Devices section listing the user's TVs with "Unpair" on each and "Send me a code for another TV".
@@ -437,6 +437,7 @@ See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
 
 ## Changelog
 <!-- Newest first. ISO 8601 UTC. One line per change: what changed and why. -->
+- 2026-12-14T18:00:00.000Z: REQ-033 to REQ-037 Implemented (SPEC-005, both phases released, PHASE-02 as `release-2026-12-14.1`); SPEC-005 Implemented, plan rows Released. REQ-003, REQ-004, REQ-016, REQ-021 and REQ-022 stay Proposed until SPEC-001 finishes.
 - 2026-12-14T17:35:00.000Z: No requirement change. SPEC-003 implementation plan written (`docs/plans/SPEC-003-plan.md`): three phases (cue scan and storage, break placement, console override and rescan).
 - 2026-12-14T17:30:00.000Z: REQ-019 tweak (direct update, Anjana): Guide grid boxes show the show title instead of the episode title; the details view is unchanged.
 - 2026-12-14T17:20:43.000Z: SPEC-003 approved by Anjana (chat); REQ-031, REQ-038 and REQ-039 stay Proposed until built.
