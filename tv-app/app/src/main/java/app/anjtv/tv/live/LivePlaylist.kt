@@ -4,8 +4,15 @@ import app.anjtv.tv.data.NowPlaying
 import app.anjtv.tv.data.Segment
 import java.time.Instant
 
-/** One segment as a clip of its file: play [startMs, endMs) of `url`. */
-data class Clip(val key: String, val url: String, val startMs: Long, val endMs: Long, val segment: Segment)
+/** One segment as a clip of its file: play [startMs, endMs) of `url`, with its Plex subtitles (REQ-041). */
+data class Clip(
+    val key: String,
+    val url: String,
+    val startMs: Long,
+    val endMs: Long,
+    val segment: Segment,
+    val subtitles: List<SideSubtitle> = emptyList(),
+)
 
 /**
  * Turns now-playing into clips the player queues back to back (REQ-017). The current segment
@@ -27,5 +34,6 @@ object LivePlaylist {
     }
 
     private fun clip(segment: Segment, backendUrl: String, startMs: Long, endMs: Long) =
-        Clip(segment.startTime, backendUrl.trimEnd('/') + segment.mediaUrl, startMs, endMs, segment)
+        Clip(segment.startTime, backendUrl.trimEnd('/') + segment.mediaUrl, startMs, endMs, segment,
+            SideSubtitle.of(segment, backendUrl))
 }

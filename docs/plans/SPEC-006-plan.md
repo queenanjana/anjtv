@@ -141,7 +141,7 @@
 | PHASE-02 | UC-003 | T01 | #120 | Done |
 | PHASE-02 | UC-003 | T02 | #120 | Done |
 | PHASE-02 | UC-003 | T03 | #120 | Done |
-| PHASE-02 | UC-004 | T01 | #120 | Not started |
+| PHASE-02 | UC-004 | T01 | #120 | Done |
 
 ## Risks and Open Questions
 - Media3 side-loaded subtitles need the device token on the request. The app's OkHttp client already adds it for `/v1/media`; the subtitle URL goes through the same data source factory.

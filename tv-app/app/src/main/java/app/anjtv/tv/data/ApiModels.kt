@@ -71,7 +71,13 @@ data class Segment(
     @SerialName("segment_start_time") val startTime: String,
     @SerialName("segment_end_time") val endTime: String,
     @SerialName("program_title") val programTitle: String,
+    /** English subtitles from Plex for this segment's file (REQ-041); older backends send none. */
+    val subtitles: List<SubtitleRef> = emptyList(),
 )
+
+/** One subtitle the backend serves at [url] (`/v1/subtitles/{id}`), in [format] `srt`, `vtt` or `ass`. */
+@Serializable
+data class SubtitleRef(val language: String, val format: String, val url: String)
 
 @Serializable
 data class Program(

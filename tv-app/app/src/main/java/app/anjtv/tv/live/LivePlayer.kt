@@ -1,6 +1,7 @@
 package app.anjtv.tv.live
 
 import android.content.Context
+import android.net.Uri
 import android.util.Log
 import androidx.annotation.OptIn
 import androidx.media3.common.C
@@ -116,6 +117,7 @@ class LivePlayer(
         return MediaItem.Builder()
             .setMediaId(clip.key)
             .setUri(clip.url)
+            .setSubtitleConfigurations(clip.subtitles.map(::subtitle))
             .setClippingConfiguration(
                 MediaItem.ClippingConfiguration.Builder()
                     .setStartPositionMs(clip.startMs)
@@ -124,6 +126,13 @@ class LivePlayer(
             )
             .build()
     }
+
+    /** A Plex subtitle beside the file; the clipping on the item applies to it too, so cues stay in step. */
+    private fun subtitle(side: SideSubtitle): MediaItem.SubtitleConfiguration =
+        MediaItem.SubtitleConfiguration.Builder(Uri.parse(side.url))
+            .setMimeType(side.mimeType)
+            .setLanguage(side.language)
+            .build()
 
     companion object {
         private const val TAG = "LivePlayer"
