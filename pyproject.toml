@@ -21,6 +21,7 @@ anjtv-migrate = "anjtv.migrate:main"
 anjtv-build = "anjtv.build:main"
 anjtv-sync = "anjtv.plex.sync:main"
 anjtv-device-cert = "anjtv.device_cert:main"
+anjtv-cue-scan = "anjtv.cues.scan:main"
 
 [tool.setuptools]
 packages = { find = { include = ["anjtv*", "fs42*"] } }
