@@ -29,6 +29,7 @@ class LiveTvController(
     private val scope: CoroutineScope,
     private val onUnauthorized: () -> Unit,
     private val onTuned: suspend (Int) -> Unit,
+    private val onSubtitles: suspend (Boolean) -> Unit,
     private val clock: ServerClock = ServerClock(),
 ) {
     var channels by mutableStateOf<List<Channel>>(emptyList())
@@ -55,7 +56,7 @@ class LiveTvController(
     private val cursor = TuneCursor()
 
     /** The Guide (REQ-019), drawn over live TV while open. */
-    val guide = GuideController(api, scope, clock, onUnauthorized)
+    val guide = GuideController(api, scope, clock, onUnauthorized, onSubtitles = ::setSubtitles)
 
     /** "My anjtv" (REQ-037), opened from the top of the Guide. */
     val account = AccountController(api, scope, onUnauthorized)
@@ -75,8 +76,15 @@ class LiveTvController(
         DebugState["screen"] = if (failed) "NoSignal" else "LiveTv"
     }
 
-    /** OK in the Guide (REQ-019): tune a program on now; a future one shows its details; "My anjtv" opens. */
+    /**
+     * OK in the Guide (REQ-019): tune a program on now; a future one shows its details; "My anjtv"
+     * opens; "Subtitles" switches (REQ-042).
+     */
     fun selectInGuide() {
+        if (guide.subtitlesFocused) {
+            guide.toggleSubtitles()
+            return
+        }
         if (guide.accountFocused) {
             guide.close()
             account.open()
@@ -87,14 +95,25 @@ class LiveTvController(
         tune(number)
     }
 
+    /** Straight away on the channel behind the Guide and every later one; saved for restarts (REQ-042). */
+    private fun setSubtitles(on: Boolean) {
+        player.setSubtitles(on)
+        scope.launch { onSubtitles(on) }
+    }
+
     val player = LivePlayer(context, client,
         onSegment = ::onSegment,
         onRunningLow = { scope.launch { topUp() } },
         onFailure = { unauthorized -> if (unauthorized) onUnauthorized() else fail() })
 
-    /** Load the line-up and tune `preferred` (the last channel watched), or the first channel. */
-    fun start(preferred: Int?) {
+    /**
+     * Load the line-up and tune `preferred` (the last channel watched), or the first channel, with
+     * subtitles as last set (REQ-042).
+     */
+    fun start(preferred: Int?, subtitlesOn: Boolean) {
         this.preferred = preferred
+        player.setSubtitles(subtitlesOn)
+        guide.showSubtitles(subtitlesOn)
         tuneJob?.cancel()
         tuneJob = scope.launch {
             val list = call { api.channels().channels } ?: return@launch

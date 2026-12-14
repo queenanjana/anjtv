@@ -395,7 +395,7 @@ See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
   - WHEN a file has more than one English audio track THE SYSTEM SHALL prefer the one marked default, then the one the box can decode best (REQ-030 still applies).
   - WHEN a segment plays THE SYSTEM SHALL record the selected audio track's language (or `und`) in the app's debug state.
 - Specs: [SPEC-006](specs/SPEC-006-english-audio-subtitles.md)
-- Tests: `tests/acceptance/tv_app/test_audio_language.py` (acceptance, pending)
+- Tests: `tests/acceptance/tv_app/test_audio_language.py` (acceptance); `tv-app/app/src/test/java/app/anjtv/tv/live/TrackPreferencesTest.kt` (unit)
 - Interfaces: `screen:LiveTv` · `GET /v1/media/{media_id}`
 
 ### REQ-041: English subtitles
@@ -410,7 +410,7 @@ See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
   - WHEN subtitles are off THE SYSTEM SHALL show no subtitles.
   - WHEN a segment plays THE SYSTEM SHALL record whether subtitles are on and the language of the subtitle track showing (or `none`) in the app's debug state.
 - Specs: [SPEC-006](specs/SPEC-006-english-audio-subtitles.md)
-- Tests: `tests/acceptance/tv_app/test_subtitles.py`, `tests/acceptance/api/test_subtitles.py` (acceptance, pending)
+- Tests: `tests/acceptance/tv_app/test_subtitles.py` (acceptance; the Plex and channel 97 tests pending until SPEC-006-PHASE-02), `tests/acceptance/api/test_subtitles.py` (acceptance, pending); `tv-app/app/src/test/java/app/anjtv/tv/live/TrackPreferencesTest.kt` (unit)
 - Interfaces: `screen:LiveTv` · `GET /v1/channels/{channel_number}/now-playing` · `GET /v1/subtitles/{subtitle_id}` · `field:segment.subtitles` · `table:anjtv_subtitle_streams` · `cli:anjtv-sync`
 
 ### REQ-042: Subtitles toggle in the Guide
@@ -420,8 +420,8 @@ See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
   - WHEN the toggle is switched THE SYSTEM SHALL apply it straight away to the channel playing behind the Guide and to every channel tuned after it.
   - WHEN the app restarts THE SYSTEM SHALL keep the last toggle setting; a newly set-up TV starts with subtitles off.
 - Specs: [SPEC-006](specs/SPEC-006-english-audio-subtitles.md)
-- Tests: `tests/acceptance/tv_app/test_subtitles.py` (acceptance, pending)
-- Interfaces: `screen:Guide` · `screen:LiveTv`
+- Tests: `tests/acceptance/tv_app/test_subtitles.py` (acceptance); `tv-app/app/src/test/java/app/anjtv/tv/guide/GuideControllerTest.kt` (unit)
+- Interfaces: `screen:Guide` · `screen:LiveTv` · `field:subtitles_enabled`
 
 ### REQ-032: Refresh breaks without rebuilding
 - Status: Implemented
@@ -476,6 +476,8 @@ See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
 ## Changelog
 <!-- Newest first. ISO 8601 UTC. One line per change: what changed and why. -->
 - 2026-12-14T21:30:00.000Z SPEC-003-PHASE-01 (#112): revision 2 built: scheduled items scanned first, then newest; budget 240 min by default, set on the console's Sync page (`/v1/admin/cue-scan-settings`, `anjtv_settings`); `test_cue_order.py` and `test_cue_settings.py` enabled.
+- 2026-12-14T21:20:53.000Z: No requirement change. SPEC-006's migration renamed `0092_subtitle_streams.sql` (SPEC-003 #112 took 0090 and 0091); PR #117 merged with main after #112.
+- 2026-12-14T20:53:12.000Z: SPEC-006-PHASE-01 built (PR #117): the TV app prefers English audio (REQ-040), shows English subtitles inside the file when on and none when off (REQ-041 criteria 1, 6–8), and the Guide has the Subtitles switch, saved on the TV as `subtitles_enabled` (REQ-042). Tests lines updated; REQ-040 to REQ-042 stay Proposed until phase 2 is released.
 - 2026-12-14T20:50:27.000Z: SPEC-003 plan revision 2 (UC-010, UC-011 in phase 1) approved by 223433117+queenanjana@users.noreply.github.com (chat).
 - 2026-12-14T20:37:04.000Z: No requirement change. SPEC-006 implementation plan approved by Anjana (chat).
 - 2026-12-14T20:36:44.000Z: SPEC-003 revision 2 approved by 223433117+queenanjana@users.noreply.github.com (chat).

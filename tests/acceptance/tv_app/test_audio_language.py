@@ -5,7 +5,7 @@ channel 98 has French audio only (SPEC-006 adds both to the staging seed).
 """
 import pytest
 
-pytestmark = [pytest.mark.spec("SPEC-006"), pytest.mark.pending]
+pytestmark = [pytest.mark.spec("SPEC-006")]
 
 MULTI_AUDIO_CHANNEL = 96
 FRENCH_ONLY_CHANNEL = 98

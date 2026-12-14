@@ -2,6 +2,14 @@
 
 Newest first. One entry per released phase.
 
+## SPEC-006-PHASE-01: English audio, in-file subtitles and the Guide toggle (2026-12-14)
+- Shows whose file has an English audio track now play it, even when another language is marked as the default. Files without English keep playing their default track.
+- The Guide has a **Subtitles: Off / On** button right of **My anjtv** (Up from the first row, then Right; OK switches it). On shows English subtitles that are inside the file; other languages never show, even when marked default. Off shows none. It applies straight away and to every channel, and the TV remembers it; new TVs start with it off.
+- English subtitles from Plex (`.srt` files beside the media, or downloaded by Plex) come in phase 2.
+- The app's debug state reports `audio_language`, `subtitles_enabled`, `subtitle_language` and `guide_focus_subtitles`.
+- Staging gains channels 96 (French audio marked default, English second, English and French subtitles inside) and 98 (French only), made by `scripts/dev/acceptance-setup.sh`.
+- Unit and acceptance tests are written, but per the manual-tests rule they weren't run. Install the new APK on each box from Android Studio.
+
 ## SPEC-003-PHASE-01: Find and store cue points (2026-12-14)
 - After every Plex sync, anjtv scans new and changed episodes in the background for their natural ad breaks: chapter markers first, otherwise moments that are both black and silent (a dark scene with sound doesn't count). Results go in the new `anjtv_cue_points` table (migration `0090_cue_points.sql`), one row per media item, with an `admin_override` column for phase 3.
 - Each run takes episodes on the next 7 days of schedule first (soonest airing first), then the rest, newest first, so new shows and movies go ahead of the backlog.

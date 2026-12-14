@@ -14,12 +14,16 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
-/** Opens, loads and moves the Guide (REQ-019), fed by `GET /v1/guide` (REQ-013). */
+/**
+ * Opens, loads and moves the Guide (REQ-019), fed by `GET /v1/guide` (REQ-013). Its header holds
+ * "My anjtv" (REQ-037) and the Subtitles switch (REQ-042), which calls [onSubtitles] when flipped.
+ */
 class GuideController(
     private val api: AnjtvApi,
     private val scope: CoroutineScope,
     private val clock: ServerClock,
     private val onUnauthorized: () -> Unit,
+    private val onSubtitles: (Boolean) -> Unit = {},
 ) {
     var isOpen by mutableStateOf(false)
         private set
@@ -32,6 +36,11 @@ class GuideController(
         private set
     /** "My anjtv" above the grid has the focus (REQ-037): Up from the first row reaches it. */
     var accountFocused by mutableStateOf(false)
+        private set
+    /** "Subtitles", right of "My anjtv" (REQ-042): Right from "My anjtv" reaches it. */
+    var subtitlesFocused by mutableStateOf(false)
+        private set
+    var subtitlesOn by mutableStateOf(false)
         private set
 
     private var loadJob: Job? = null
@@ -62,6 +71,7 @@ class GuideController(
         loadJob?.cancel()
         isOpen = false
         focusAccount(false)
+        focusSubtitles(false)
         grid = null
         details = null
         listOf("rows", "column_minutes", "visible_hours", "now_marker", "window_start", "window_end",
@@ -90,19 +100,49 @@ class GuideController(
     fun moveRow(delta: Int) {
         val current = grid ?: return
         when {
-            accountFocused -> if (delta > 0) focusAccount(false)
+            accountFocused || subtitlesFocused -> if (delta > 0) {
+                focusAccount(false)
+                focusSubtitles(false)
+            }
             delta < 0 && current.focusRow == 0 -> focusAccount(true)
             else -> show(current.moveRow(delta))
         }
     }
 
+    /** Left/Right: through time in the grid, or between the header buttons. */
     fun moveTime(delta: Int) {
-        if (!accountFocused) grid?.let { show(it.moveTime(delta)) }
+        when {
+            accountFocused -> if (delta > 0) {
+                focusAccount(false)
+                focusSubtitles(true)
+            }
+            subtitlesFocused -> if (delta < 0) {
+                focusSubtitles(false)
+                focusAccount(true)
+            }
+            else -> grid?.let { show(it.moveTime(delta)) }
+        }
+    }
+
+    /** OK on "Subtitles": flip it; [onSubtitles] saves it and tells the player (REQ-042). */
+    fun toggleSubtitles() {
+        showSubtitles(!subtitlesOn)
+        onSubtitles(subtitlesOn)
+    }
+
+    /** The setting as saved, for the button's label. */
+    fun showSubtitles(on: Boolean) {
+        subtitlesOn = on
     }
 
     private fun focusAccount(on: Boolean) {
         accountFocused = on
         DebugState["guide_focus_account"] = if (on) "true" else null
+    }
+
+    private fun focusSubtitles(on: Boolean) {
+        subtitlesFocused = on
+        DebugState["guide_focus_subtitles"] = if (on) "true" else null
     }
 
     private fun show(next: GuideGrid) {

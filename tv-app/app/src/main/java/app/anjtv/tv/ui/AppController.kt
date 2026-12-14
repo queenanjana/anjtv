@@ -72,10 +72,11 @@ class AppController(
         DebugState["debug_token"] = saved.token
         live?.release()
         val controller = LiveTvController(context, client, anjtvApi(saved.backendUrl, client), saved.backendUrl, scope,
-            onUnauthorized = ::onUnauthorized, onTuned = settings::saveLastChannel, clock = clock)
+            onUnauthorized = ::onUnauthorized, onTuned = settings::saveLastChannel,
+            onSubtitles = settings::saveSubtitlesEnabled, clock = clock)
         live = controller
         show(Screen.LiveTv(controller))
-        controller.start(settings.lastChannel())
+        controller.start(settings.lastChannel(), settings.subtitlesEnabled())
     }
 
     /** The backend refused the token (revoked, REQ-016): forget it and pair again. */

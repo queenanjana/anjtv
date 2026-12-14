@@ -4,6 +4,7 @@
 - Author: Claude (for Anjana)
 - Created: 2026-12-14T17:50:00.000Z
 - Revised: 2026-12-14T17:55:00.000Z (Anjana: English only, in-file and/or Plex subtitles, no folder scan; off means none)
+- Corrected: 2026-12-14T21:20:53.000Z (migration file renamed `0092_subtitle_streams.sql`: SPEC-003 took 0090 and 0091 in #112; no requirement or design change)
 - PR: #113
 - Approved by: 223433117+queenanjana@users.noreply.github.com (chat)
 - Approved at: 2026-12-14T17:56:07.000Z
@@ -57,7 +58,7 @@
 - API changes:
   - `GET /v1/channels/{channel_number}/now-playing`: each segment (current and upcoming) gains `subtitles`, a list of `{ "language": "en", "format": "srt" | "vtt" | "ass", "url": "/v1/subtitles/{subtitle_id}" }`. Additive: older apps ignore it (the app's JSON parser ignores unknown keys).
   - New `GET /v1/subtitles/{subtitle_id}` (device token, like `/v1/media`): looks up the recorded stream and fetches it from Plex (`GET {plex}/library/streams/{stream_id}` with `X-Plex-Token`, through the existing Plex client with its connect and read timeouts), then returns it with `Content-Type` `application/x-subrip`, `text/vtt` or `text/x-ssa` and `Cache-Control: private, max-age=3600`. The Plex token never reaches the device. Errors are RFC 9457 problem details (404 unknown id, 502 Plex unreachable or erroring).
-- Data model / migrations: new table `anjtv_subtitle_streams` (`subtitle_id` INTEGER PRIMARY KEY, `media_item_id` FK to `anjtv_media_items` ON DELETE CASCADE, `plex_stream_id` TEXT, `format` TEXT, `language` TEXT, `updated_at` TEXT; unique on `media_item_id`, `plex_stream_id`). Migration `0090_subtitle_streams.sql`. The Plex sync already fetches each item's full metadata; it reads `Media[].Part[].Stream[]` with `streamType` 3 and a `key` (external), keeps English text formats, and replaces the item's rows. Subtitles that Plex downloads later arrive with the next sync (webhook or daily run).
+- Data model / migrations: new table `anjtv_subtitle_streams` (`subtitle_id` INTEGER PRIMARY KEY, `media_item_id` FK to `anjtv_media_items` ON DELETE CASCADE, `plex_stream_id` TEXT, `format` TEXT, `language` TEXT, `updated_at` TEXT; unique on `media_item_id`, `plex_stream_id`). Migration `0092_subtitle_streams.sql`. The Plex sync already fetches each item's full metadata; it reads `Media[].Part[].Stream[]` with `streamType` 3 and a `key` (external), keeps English text formats, and replaces the item's rows. Subtitles that Plex downloads later arrive with the next sync (webhook or daily run).
 - Matching segments to subtitles: now-playing maps a segment's file to its media item by `local_path` (as the Guide already does, REQ-013) and lists that item's rows.
 - TV app:
   - `LivePlayer` sets `TrackSelectionParameters` on its `ExoPlayer`: `setPreferredAudioLanguage("en")`; when subtitles are on, `setPreferredTextLanguage("en")` with `setSelectUndeterminedTextLanguage(false)` and text tracks in other languages left unselected; when off, the text track type is disabled (`setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)`).
@@ -124,6 +125,6 @@ Tier 2 review: compared REQ-004 (auth), REQ-005 (Plex sync), REQ-014 (now playin
 Post-implementation check: to fill in after implementation.
 
 ## Rollout / Migration
-- Server: deploy as usual; migration `0090_subtitle_streams.sql` runs on start. The next Plex sync fills `anjtv_subtitle_streams` (or start one from the console). Older apps ignore the new `subtitles` field.
+- Server: deploy as usual; migration `0092_subtitle_streams.sql` runs on start. The next Plex sync fills `anjtv_subtitle_streams` (or start one from the console). Older apps ignore the new `subtitles` field.
 - App: install the new APK on each box. Subtitles start off.
 - Suggested phases (the plan decides): 1) English audio, in-file subtitles and the Guide toggle (app only); 2) Plex subtitles (server sync, endpoint, and app).
