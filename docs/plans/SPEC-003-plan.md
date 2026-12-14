@@ -247,14 +247,14 @@ Phase 1 adds a table (a data model change), so its phase PR asks for Anjana's re
 ## Status
 | Phase | Use case | Task | Phase PR | State |
 |---|---|---|---|---|
-| PHASE-01 | UC-001 | T01 | | Not started |
-| PHASE-01 | UC-001 | T02 | | Not started |
-| PHASE-01 | UC-001 | T03 | | Not started |
-| PHASE-01 | UC-002 | T01 | | Not started |
-| PHASE-01 | UC-002 | T02 | | Not started |
-| PHASE-01 | UC-003 | T01 | | Not started |
-| PHASE-01 | UC-003 | T02 | | Not started |
-| PHASE-01 | UC-003 | T03 | | Not started |
+| PHASE-01 | UC-001 | T01 | #112 | Done |
+| PHASE-01 | UC-001 | T02 | #112 | Done |
+| PHASE-01 | UC-001 | T03 | #112 | Done |
+| PHASE-01 | UC-002 | T01 | #112 | Done |
+| PHASE-01 | UC-002 | T02 | #112 | Done |
+| PHASE-01 | UC-003 | T01 | #112 | Done |
+| PHASE-01 | UC-003 | T02 | #112 | Done |
+| PHASE-01 | UC-003 | T03 | #112 | Done |
 | PHASE-01 | UC-010 | T01 | | Not started |
 | PHASE-01 | UC-011 | T01 | | Not started |
 | PHASE-01 | UC-011 | T02 | | Not started |
