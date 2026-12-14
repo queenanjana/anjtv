@@ -159,3 +159,12 @@ def test_content_page_shows_and_filters_cue_sources(client):
     assert '"none,not_scanned"' in script
     for label in ('"Chapters"', '"Black + silence"', '"Manual"', '"Not scanned"'):
         assert label in script
+
+
+@pytest.mark.req("REQ-038")
+def test_sync_page_sets_the_cue_scan_budget(client):
+    client.post("/admin/session", json={"admin_key": KEY})
+    script = client.get("/admin/static/sync.js").text
+    assert '"Cue-point scan"' in script and '"Nightly budget (minutes)"' in script
+    assert '"Save budget"' in script and "/v1/admin/cue-scan-settings" in script
+    assert '"Not scanned"' in script
