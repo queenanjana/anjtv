@@ -1,6 +1,6 @@
 # Requirements: anjtv
 
-- Last updated: 2026-12-14T17:55:00.000Z
+- Last updated: 2026-12-14T18:00:00.000Z
 
 What the application does now. Every functionality or behaviour change updates this file in the same change.
 See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
@@ -402,15 +402,16 @@ See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
 - Status: Proposed
 - Acceptance criteria:
   - WHEN subtitles are on and the playing file has an English subtitle track inside it (text or image) THE SYSTEM SHALL show it.
-  - WHEN subtitles are on and the file has no English subtitle track inside it but a subtitle file beside it (`<name>.en.srt`, `<name>.eng.srt`, `<name>.english.srt`, `.vtt`/`.ass`/`.ssa` alike, or an untagged `<name>.srt`) THE SYSTEM SHALL show that subtitle file, timed to the file, from the live position.
-  - WHEN a client calls `GET /v1/channels/{channel_number}/now-playing` THE SYSTEM SHALL list, for each segment, the subtitle files found beside its media file in `subtitles` (each with `language`, `format` and `url`), or an empty list.
-  - WHEN a client requests `GET /v1/subtitles/{subtitle_id}` with a device token THE SYSTEM SHALL return that subtitle file; WHEN the id isn't a known subtitle file THE SYSTEM SHALL respond 404 with problem details and never read paths outside the catalogue's media folders.
+  - WHEN subtitles are on and the file has no English subtitle track inside it but Plex lists an English external subtitle for that media item THE SYSTEM SHALL show the Plex subtitle, timed to the file, from the live position.
+  - WHEN the Plex sync runs THE SYSTEM SHALL record, for each media item, the external subtitle streams Plex lists in English (language code `eng`/`en`) with a text format the app can show (SRT, WebVTT, ASS/SSA), and drop ones Plex no longer lists.
+  - WHEN a client calls `GET /v1/channels/{channel_number}/now-playing` THE SYSTEM SHALL list, for each segment, its recorded English subtitles in `subtitles` (each with `language` `en`, `format` and `url`), or an empty list.
+  - WHEN a client requests `GET /v1/subtitles/{subtitle_id}` with a device token THE SYSTEM SHALL fetch that subtitle from Plex and return it; WHEN the id isn't a recorded subtitle THE SYSTEM SHALL respond 404 with problem details; WHEN Plex can't be reached THE SYSTEM SHALL respond 502 with problem details, and the app keeps playing without subtitles.
   - WHEN subtitles are on and a segment has no English subtitles (a commercial, filler, or a show without them) THE SYSTEM SHALL show none and keep playing.
-  - WHEN subtitles are off THE SYSTEM SHALL show only English subtitle tracks that the file marks as forced (for foreign-language lines).
+  - WHEN subtitles are off THE SYSTEM SHALL show no subtitles.
   - WHEN a segment plays THE SYSTEM SHALL record whether subtitles are on and the language of the subtitle track showing (or `none`) in the app's debug state.
 - Specs: [SPEC-006](specs/SPEC-006-english-audio-subtitles.md)
 - Tests: `tests/acceptance/tv_app/test_subtitles.py`, `tests/acceptance/api/test_subtitles.py` (acceptance, pending)
-- Interfaces: `screen:LiveTv` · `GET /v1/channels/{channel_number}/now-playing` · `GET /v1/subtitles/{subtitle_id}` · `field:segment.subtitles`
+- Interfaces: `screen:LiveTv` · `GET /v1/channels/{channel_number}/now-playing` · `GET /v1/subtitles/{subtitle_id}` · `field:segment.subtitles` · `table:anjtv_subtitle_streams` · `cli:anjtv-sync`
 
 ### REQ-042: Subtitles toggle in the Guide
 - Status: Proposed
@@ -472,6 +473,7 @@ See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
 
 ## Changelog
 <!-- Newest first. ISO 8601 UTC. One line per change: what changed and why. -->
+- 2026-12-14T18:00:00.000Z: SPEC-006 revised in review (Anjana): REQ-041 English only, from inside the file and/or from Plex (external streams recorded at sync in `anjtv_subtitle_streams` and fetched through the Plex API), no folder scan; off means no subtitles.
 - 2026-12-14T17:55:00.000Z: SPEC-006 written for review (Anjana): REQ-040 (English audio track first), REQ-041 (English subtitles, inside the file or beside it, served by `GET /v1/subtitles/{subtitle_id}`) and REQ-042 (Subtitles toggle in the Guide) proposed.
 - 2026-12-14T17:35:00.000Z: No requirement change. SPEC-003 implementation plan written (`docs/plans/SPEC-003-plan.md`): three phases (cue scan and storage, break placement, console override and rescan).
 - 2026-12-14T17:30:00.000Z: REQ-019 tweak (direct update, Anjana): Guide grid boxes show the show title instead of the episode title; the details view is unchanged.

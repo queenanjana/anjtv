@@ -2,7 +2,7 @@
 
 Staging channels (SPEC-006 adds them to the staging seed):
   96  MKV with English and French subtitle tracks inside
-  97  MP4 with no subtitle track inside and `<name>.en.srt` beside it
+  97  MP4 with no subtitle track inside; its fake Plex item lists an English external SRT
   98  MKV with only a French subtitle track
 """
 import pytest
@@ -10,7 +10,7 @@ import pytest
 pytestmark = [pytest.mark.spec("SPEC-006"), pytest.mark.pending]
 
 EMBEDDED_CHANNEL = 96
-SIDECAR_CHANNEL = 97
+PLEX_SUBS_CHANNEL = 97
 NO_ENGLISH_CHANNEL = 98
 
 
@@ -40,11 +40,11 @@ def test_req041_embedded_english_subtitles_show(tv):
 
 
 @pytest.mark.req("REQ-041", "REQ-042")
-def test_req041_sidecar_english_subtitles_show(tv):
-    """[REQ-041][SPEC-006] With subtitles on, `<name>.en.srt` beside the file shows."""
+def test_req041_plex_english_subtitles_show(tv):
+    """[REQ-041][SPEC-006] With subtitles on, the English subtitle Plex lists for the item shows."""
     tv.launch_configured()
     _set_subtitles(tv, True)
-    tv.tune(SIDECAR_CHANNEL)
+    tv.tune(PLEX_SUBS_CHANNEL)
     assert tv.state().get("subtitle_language") == "en", tv.state()
 
 
@@ -60,10 +60,10 @@ def test_req041_no_english_subtitles_keeps_playing(tv):
 
 @pytest.mark.req("REQ-041")
 def test_req041_off_shows_no_subtitles(tv):
-    """[REQ-041][SPEC-006] With subtitles off, no (non-forced) subtitles show."""
+    """[REQ-041][SPEC-006] With subtitles off, no subtitles show."""
     tv.launch_configured()
     _set_subtitles(tv, False)
-    for channel in (EMBEDDED_CHANNEL, SIDECAR_CHANNEL):
+    for channel in (EMBEDDED_CHANNEL, PLEX_SUBS_CHANNEL):
         tv.tune(channel)
         assert tv.state().get("subtitle_language") == "none", f"channel {channel}: {tv.state()}"
 
@@ -84,7 +84,7 @@ def test_req042_toggle_applies_to_every_channel(tv):
     """[REQ-042][SPEC-006] Once on, subtitles stay on across channel changes."""
     tv.launch_configured()
     _set_subtitles(tv, True)
-    for channel in (EMBEDDED_CHANNEL, SIDECAR_CHANNEL, EMBEDDED_CHANNEL):
+    for channel in (EMBEDDED_CHANNEL, PLEX_SUBS_CHANNEL, EMBEDDED_CHANNEL):
         tv.tune(channel)
         assert tv.state().get("subtitles_enabled") == "true"
         assert tv.state().get("subtitle_language") == "en", f"channel {channel}: {tv.state()}"
