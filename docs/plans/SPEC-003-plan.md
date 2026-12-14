@@ -1,12 +1,12 @@
 # SPEC-003 Implementation Plan: Commercial breaks at each episode's natural cue points
 
 - Spec: [SPEC-003](../specs/SPEC-003-commercial-cue-points.md)
-- Status: In Review
+- Status: Approved
 - Author: Claude (for Anjana)
 - Created: 2026-12-14T17:35:00.000Z
 - PR: #111
-- Approved by: 223433117+queenanjana@users.noreply.github.com (chat) for revision 1; revision 2 awaiting approval
-- Approved at: 2026-12-14T17:42:10.000Z (revision 1)
+- Approved by: 223433117+queenanjana@users.noreply.github.com (chat) for revision 1 and revision 2
+- Approved at: 2026-12-14T17:42:10.000Z (revision 1); 2026-12-14T20:50:27.000Z (revision 2)
 
 ## Overview
 Three phases. Phase 1 finds and stores cue points and shows each item's cue source in the console, so the admin can see how many episodes have cue points before anything about playback changes. Phase 2 places breaks at the stored cue points. Phase 3 adds the per-item cue-point page with override and rescan. Phases 2 and 3 both need phase 1 and nothing from each other, so they may run in parallel (they touch different files: the build and FS42 fork in phase 2, the admin API and console in phase 3).
@@ -278,4 +278,4 @@ Phase 1 adds a table (a data model change), so its phase PR asks for Anjana's re
 ## Change Log
 | Date | Change | Reason | PR | Approved by | Use cases affected |
 |---|---|---|---|---|---|
-| 2026-12-14T20:30:00.000Z | PHASE-01 gains UC-010 (scheduled episodes first) and UC-011 (budget in the console, default 4 hours) | SPEC-003 revision 2: the production library is 34,682 items, not ~1,800 | this PR | awaiting approval | UC-010, UC-011 added; UC-002 default budget 240 |
+| 2026-12-14T20:30:00.000Z | PHASE-01 gains UC-010 (scheduled episodes first) and UC-011 (budget in the console, default 4 hours) | SPEC-003 revision 2: the production library is 34,682 items, not ~1,800 | #116 | 223433117+queenanjana@users.noreply.github.com (chat, 2026-12-14T20:50:27.000Z) | UC-010, UC-011 added; UC-002 default budget 240 |
