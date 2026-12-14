@@ -141,7 +141,7 @@ private fun ProgramCell(cell: GuideCell, focused: Boolean, airedFraction: Float,
         if (!focused && airedFraction > 0f) {
             Box(Modifier.fillMaxHeight().fillMaxWidth(airedFraction).background(Color(0x59000000)))
         }
-        Text(cell.program?.title ?: "", color = if (focused) Color.Black else Color.White, fontSize = 16.sp,
+        Text(cell.label, color = if (focused) Color.Black else Color.White, fontSize = 16.sp,
             lineHeight = 18.sp, maxLines = if (wrap) 2 else 1, modifier = Modifier.padding(horizontal = 10.dp), overflow = TextOverflow.Ellipsis)
     }
 }

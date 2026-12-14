@@ -65,7 +65,7 @@ class GuideController(
         grid = null
         details = null
         listOf("rows", "column_minutes", "visible_hours", "now_marker", "window_start", "window_end",
-            "hours_ahead", "focus_channel", "focus_when", "focus_title").forEach { DebugState["guide_$it"] = null }
+            "hours_ahead", "focus_channel", "focus_when", "focus_title", "focus_label").forEach { DebugState["guide_$it"] = null }
     }
 
     /**
@@ -122,6 +122,7 @@ class GuideController(
         DebugState["guide_focus_channel"] = grid.focusedChannel?.number?.toString()
         DebugState["guide_focus_when"] = grid.focusWhen(now)
         DebugState["guide_focus_title"] = grid.focused()?.program?.title ?: ""
+        DebugState["guide_focus_label"] = grid.focused()?.label ?: ""
     }
 
     companion object {
