@@ -94,3 +94,32 @@ def save_scan(
             now,
         ),
     )
+
+
+def save_override(
+    connection: sqlite3.Connection,
+    media_item_id: int,
+    cue_times_ms: list[int],
+    stamp: FileStamp,
+) -> None:
+    """Store the admin's cue times as source `manual` with `admin_override` (REQ-039); scans
+    leave them alone from then on. The file stamp is the file as it is now, so a later
+    replacement shows as "file changed"."""
+    now = utc_stamp(utc_now())
+    connection.execute(
+        "INSERT INTO anjtv_cue_points (media_item_id, source, cue_times_ms, admin_override,"
+        " file_size, file_mtime, scanned_at, updated_at) VALUES (?, 'manual', ?, 1, ?, ?, NULL, ?)"
+        " ON CONFLICT (media_item_id) DO UPDATE SET"
+        " source = 'manual', cue_times_ms = excluded.cue_times_ms, admin_override = 1,"
+        " file_size = excluded.file_size, file_mtime = excluded.file_mtime,"
+        " updated_at = excluded.updated_at",
+        (media_item_id, json.dumps(cue_times_ms), stamp.size, stamp.mtime, now),
+    )
+
+
+def clear_override(connection: sqlite3.Connection, media_item_id: int) -> None:
+    """Let scans replace this item's cue times again (REQ-039)."""
+    connection.execute(
+        "UPDATE anjtv_cue_points SET admin_override = 0 WHERE media_item_id = ?",
+        (media_item_id,),
+    )

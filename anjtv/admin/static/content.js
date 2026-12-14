@@ -75,6 +75,7 @@ pages.content = async (root) => {
       box.checked = selected.has(item.media_item_id);
       return el("li", {}, el("label", {}, box, " ", itemLabel(item)),
         el("span", { class: "cue muted", title: "Where its commercial breaks go" }, `Cue points: ${cueLabel(item.cue_source)}`),
+        el("a", { href: `/admin/cue-points?media_item_id=${item.media_item_id}`, class: "cue-link" }, "Cue points"),
         item.categories.length ? el("span", { class: "tags" }, ...item.categories.map((c) => el("span", { class: "tag" }, c))) : "");
     });
     const pager = el("p", { class: "actions" },

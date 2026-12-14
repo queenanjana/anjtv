@@ -283,12 +283,12 @@ Phase 1 adds a table (a data model change), so its phase PR asks for Anjana's re
 | PHASE-02 | UC-006 | T01 | | Done |
 | PHASE-02 | UC-012 | T01 | | Done |
 | PHASE-02 | UC-012 | T02 | | Done |
-| PHASE-03 | UC-007 | T01 | | Blocked |
-| PHASE-03 | UC-007 | T02 | | Blocked |
-| PHASE-03 | UC-008 | T01 | | Blocked |
-| PHASE-03 | UC-008 | T02 | | Blocked |
-| PHASE-03 | UC-009 | T01 | | Blocked |
-| PHASE-03 | UC-009 | T02 | | Blocked |
+| PHASE-03 | UC-007 | T01 | | Done |
+| PHASE-03 | UC-007 | T02 | | Done |
+| PHASE-03 | UC-008 | T01 | | Done |
+| PHASE-03 | UC-008 | T02 | | Done |
+| PHASE-03 | UC-009 | T01 | | Done |
+| PHASE-03 | UC-009 | T02 | | Done |
 
 ## Risks and Open Questions
 - Scan cost: UC-001-T03 measures it on real episodes before the first full run; if a scan is slower than expected the nightly budget simply spreads the first pass over more nights.

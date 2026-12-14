@@ -25,6 +25,7 @@ STATIC_FILES = {
     "admin.js",
     "channels.js",
     "content.js",
+    "cue-points.js",
     "categories.js",
     "sync.js",
     "invites.js",
