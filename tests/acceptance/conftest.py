@@ -33,7 +33,9 @@ def pytest_configure(config):
 def pytest_collection_modifyitems(config, items):
     for item in items:
         if item.get_closest_marker("pending"):
-            item.add_marker(pytest.mark.skip(reason=PENDING_REASON))
+            spec = item.get_closest_marker("spec")
+            reason = f"{spec.args[0]} not implemented" if spec and spec.args else PENDING_REASON
+            item.add_marker(pytest.mark.skip(reason=reason))
 
 
 def _env(name):

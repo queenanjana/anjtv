@@ -35,6 +35,13 @@
           "genres": ["Science Fiction"],
           "labels": ["anjtv-acceptance"],
           "episodes_from": {"glob": "/media/shows/sitcoms/*", "plex_prefix": "/data/media", "local_prefix": "/media"}
+        },
+        {
+          "title": "Acceptance Cue Points",
+          "year": 1996,
+          "summary": "Generated clips with known cue points (REQ-031, REQ-038, REQ-039, SPEC-003).",
+          "collections": ["anjtv: Acceptance Cue Points"],
+          "episodes_from": {"glob": "/media/shows/cuepoints/*", "plex_prefix": "/data/media", "local_prefix": "/media"}
         }
       ]
     },

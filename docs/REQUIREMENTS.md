@@ -397,10 +397,51 @@ See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
 - Tests: `tests/acceptance/commercials/test_refresh_breaks.py` (acceptance), `tests/unit/test_break_refresh.py`, `tests/unit/test_placeholder_clip.py`, `tests/unit/test_admin_channels.py`, `tests/unit/test_admin_console.py`, `tests/unit/test_build.py` (unit)
 - Interfaces: `POST /v1/admin/rebuilds` · `screen:AdminSync` · `GET /v1/sync-runs/latest` · `table:anjtv_sync_runs` · `GET /v1/guide` · `GET /v1/channels/{channel_number}/now-playing` · `GET /v1/media/{media_id}` · `file:runtime/commercial_placeholder.mp4`
 
+### REQ-031: Commercial breaks at natural cue points
+- Status: Proposed
+- Acceptance criteria:
+  - WHEN a schedule is built for a media item with cue points THE SYSTEM SHALL start every commercial break at one of its cue points, and SHALL NOT break the episode anywhere else.
+  - WHEN a media item has more cue points than the slot has breaks THE SYSTEM SHALL use, for each break, the unused cue point closest in time to an even split of the episode (break k of n aims at k/(n+1) of its length).
+  - WHEN a media item has fewer cue points than the slot has breaks THE SYSTEM SHALL use every cue point and fill the slot's spare time with longer breaks, not extra breaks.
+  - WHEN a media item has no cue points (`none` or `not_scanned`) THE SYSTEM SHALL space its breaks evenly, as today.
+- Specs: [SPEC-003](specs/SPEC-003-commercial-cue-points.md)
+- Tests: `tests/acceptance/cue_points/test_break_placement.py` (acceptance, pending)
+- Interfaces: `cli:anjtv-build` · `table:anjtv_cue_points` · `GET /v1/channels/{channel_number}/now-playing` · `GET /v1/guide`
+
+### REQ-038: Cue-point scan and storage
+- Status: Proposed
+- Acceptance criteria:
+  - WHEN a media item is scanned THE SYSTEM SHALL use the file's chapter markers as its cue points when it has at least one chapter boundary more than 60 s from either end, and SHALL otherwise use the moments where black frames and silence occur together (each at least 0.3 s).
+  - WHEN a black stretch has sound, or a silence has picture, THE SYSTEM SHALL NOT treat it as a cue point.
+  - WHEN a scan finds cue points THE SYSTEM SHALL drop any within 60 s of either end of the file and any that would leave a segment shorter than 60 s.
+  - WHEN a scan finishes THE SYSTEM SHALL store, in `anjtv_cue_points`, the media item's cue times (milliseconds), their source (`chapters`, `black_silence` or `none`), the file's size and modified time, and when it was scanned.
+  - WHEN `anjtv-sync` finishes THE SYSTEM SHALL scan, in the background, every media item that has no cue-point row or whose file's size or modified time has changed since its last scan, and SHALL NOT scan any other item again.
+  - WHEN a scan run reaches its time budget (`ANJTV_CUE_SCAN_MAX_MINUTES`, default 120) THE SYSTEM SHALL stop after the current file and leave the rest for the next run.
+  - WHEN the admin lists media items (`GET /v1/admin/media-items`) THE SYSTEM SHALL show each item's `cue_source` (`chapters`, `black_silence`, `manual`, `none` or `not_scanned`) and SHALL filter by it (`cue_source=…`), so the items whose breaks are spaced evenly can be listed.
+- Specs: [SPEC-003](specs/SPEC-003-commercial-cue-points.md)
+- Tests: `tests/acceptance/cue_points/test_cue_scan.py` (acceptance, pending)
+- Interfaces: `cli:anjtv-cue-scan` · `cli:anjtv-sync` · `table:anjtv_cue_points` · `table:anjtv_media_items` · `file:/etc/anjtv/anjtv.env` · `GET /v1/admin/media-items`
+
+### REQ-039: View, override and rescan cue points in the console
+- Status: Proposed
+- Acceptance criteria:
+  - WHEN the admin opens a media item's cue points (console, or `GET /v1/admin/media-items/{media_item_id}/cue-points`) THE SYSTEM SHALL show its cue times, their source, whether they are an admin override, when it was scanned, and whether the file has changed since then.
+  - WHEN the admin saves cue times (`PUT /v1/admin/media-items/{media_item_id}/cue-points` with `cue_times_ms`) THE SYSTEM SHALL store them with source `manual` and `admin_override` set, and use them for schedules built from then on.
+  - WHEN cue times are saved that are not strictly increasing or not inside the file (greater than 0 and less than its duration) THE SYSTEM SHALL reject them with 422 and `application/problem+json`, and keep the stored ones.
+  - WHEN a media item has `admin_override` set THE SYSTEM SHALL keep its cue times on every later scan, even after its file is replaced, and SHALL show that the file has changed since the override.
+  - WHEN the admin chooses "Remove override and rescan" (`POST /v1/admin/media-items/{media_item_id}/cue-scans`) THE SYSTEM SHALL clear `admin_override`, scan the file again straight away, and return the new cue points.
+  - WHEN the admin views the content list THE SYSTEM SHALL show each item's cue source and let the admin filter to items with no cue points.
+- Specs: [SPEC-003](specs/SPEC-003-commercial-cue-points.md)
+- Tests: `tests/acceptance/cue_points/test_cue_admin.py` (acceptance, pending)
+- Interfaces: `screen:AdminContent` · `screen:AdminCuePoints` · `GET /v1/admin/media-items/{media_item_id}/cue-points` · `PUT /v1/admin/media-items/{media_item_id}/cue-points` · `POST /v1/admin/media-items/{media_item_id}/cue-scans` · `table:anjtv_cue_points`
+
 ## Changelog
 <!-- Newest first. ISO 8601 UTC. One line per change: what changed and why. -->
 - 2026-12-14T17:30:00.000Z: REQ-019 tweak (direct update, Anjana): Guide grid boxes show the show title instead of the episode title; the details view is unchanged.
+- 2026-12-14T17:20:43.000Z: SPEC-003 approved by Anjana (chat); REQ-031, REQ-038 and REQ-039 stay Proposed until built.
+- 2026-12-14T17:15:00.000Z: SPEC-003 written for review (Anjana): REQ-031 (breaks at natural cue points) rewritten, REQ-038 (cue-point scan and storage in `anjtv_cue_points`) and REQ-039 (view, override with `admin_override`, and rescan in the console) proposed.
 - 2026-12-14T17:00:00.000Z: REQ-013 bug fix (direct update): the daily `anjtv-build --extend` run rebuilt FS42's catalogue under new IDs while keeping the schedule, so guide programs lost their Plex title, episode and summary. Kept blocks are now re-pointed to the renumbered catalogue entries by file path; criterion added.
+- 2026-12-13T13:25:00.000Z: REQ-031 proposed in draft SPEC-003 (Anjana): commercial breaks at each episode's natural ad-break cue points; written down to revisit soon, not built.
 - 2026-12-13T21:00:00.000Z SPEC-005-PHASE-02 (#107): users, sign-in with email and code, new codes on request, devices by user and the TV account menu built; revision 2 acceptance tests enabled and linked (REQ-016, REQ-021, REQ-022, REQ-035, REQ-036, REQ-037). Staging shortens the code-request window (`ANJTV_CODE_REQUEST_WINDOW_MINUTES`, default 60) so the tests can follow each other.
 - 2026-12-13T20:45:00.000Z: SPEC-005 revised (Anjana): REQ-035 to REQ-037 proposed (users, new codes by email, the TV app's account menu); REQ-003, REQ-004, REQ-016, REQ-021, REQ-022, REQ-033 and REQ-034 changed: devices and codes belong to users, the TV signs in with email and code, the device list shows users with pages of 50 and a user search.
 - 2026-12-13T14:45:00.000Z: REQ-033 and REQ-034 proposed and REQ-003, REQ-004, REQ-016 changed in SPEC-005 (Anjana): the admin invites people by email; the emailed one-time code signs a TV in; the app's server address defaults to a build-time setting.
