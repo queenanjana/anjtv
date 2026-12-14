@@ -281,8 +281,8 @@ Phase 1 adds a table (a data model change), so its phase PR asks for Anjana's re
 | PHASE-02 | UC-004 | T01 | | Done |
 | PHASE-02 | UC-005 | T01 | | Done |
 | PHASE-02 | UC-006 | T01 | | Done |
-| PHASE-02 | UC-012 | T01 | | In progress |
-| PHASE-02 | UC-012 | T02 | | Blocked |
+| PHASE-02 | UC-012 | T01 | | Done |
+| PHASE-02 | UC-012 | T02 | | Done |
 | PHASE-03 | UC-007 | T01 | | Blocked |
 | PHASE-03 | UC-007 | T02 | | Blocked |
 | PHASE-03 | UC-008 | T01 | | Blocked |

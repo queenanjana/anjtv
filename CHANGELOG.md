@@ -6,7 +6,8 @@ Newest first. One entry per released phase.
 - Schedules built from now on put each commercial break at one of the episode's stored cue points: chapters, or black-and-silent moments. Before every build `anjtv-build` copies `anjtv_cue_points` into FS42's `chapter_points`, replacing FS42's own copies.
 - When an episode has more cue points than its slot has breaks, break k of n goes at the cue point nearest k/(n+1) of the episode. With fewer, every cue point is used and the breaks get longer. A single break is cut in at its cue point instead of playing after the episode.
 - Episodes not scanned yet, or with no cue points, keep evenly spaced breaks.
-- Today's schedule keeps its breaks until it's rebuilt (Rebuild now on the Sync page); the daily extend uses cue points for new days.
+- **Move breaks to cue points** on the Sync page (or `anjtv-build --move-breaks`, `POST /v1/admin/rebuilds` with `"mode": "cues"`) applies cue points to the schedule already built: every program that hasn't started is re-cut at its cue points, with the same commercials, and keeps its start and end. Use it after scans have run; the daily extend uses cue points for new days anyway.
+- Fixed: the latest run in the sync history (`GET /v1/sync-runs/latest`) now includes its summary, so a run's mode shows.
 - Unit tests were run by hand for the files this phase touched; the unit, integration and acceptance suites weren't run (manual-tests rule).
 
 ## SPEC-006-PHASE-01: English audio, in-file subtitles and the Guide toggle (2026-12-14)

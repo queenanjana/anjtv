@@ -168,3 +168,10 @@ def test_sync_page_sets_the_cue_scan_budget(client):
     assert '"Cue-point scan"' in script and '"Nightly budget (minutes)"' in script
     assert '"Save budget"' in script and "/v1/admin/cue-scan-settings" in script
     assert '"Not scanned"' in script
+
+
+@pytest.mark.req("REQ-031")
+def test_sync_page_moves_breaks_to_cue_points(client):
+    client.post("/admin/session", json={"admin_key": KEY})
+    script = client.get("/admin/static/sync.js").text
+    assert '"Move breaks to cue points"' in script and '{ mode: "cues" }' in script
