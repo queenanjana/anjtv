@@ -1,12 +1,12 @@
 # SPEC-006 Implementation Plan: English audio and subtitles
 
 - Spec: [SPEC-006](../specs/SPEC-006-english-audio-subtitles.md)
-- Status: In Review
+- Status: Approved
 - Author: Claude (for Anjana)
 - Created: 2026-12-14T18:25:00.000Z
 - PR: #115
-- Approved by:
-- Approved at:
+- Approved by: 223433117+queenanjana@users.noreply.github.com (chat)
+- Approved at: 2026-12-14T20:37:04.000Z
 
 <!-- Status: Draft → In Review → Approved → Implemented (or Superseded).
      Same approval as a spec. See .claude/rules/dev-standards/implementation-plans.md. -->
