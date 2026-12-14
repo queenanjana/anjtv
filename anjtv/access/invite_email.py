@@ -1,4 +1,4 @@
-"""The invite email (REQ-033): the code, when it expires, and how to enter it on the TV."""
+"""The code email (REQ-033, REQ-036): the email and code to type, the expiry, and how on the TV."""
 
 from __future__ import annotations
 
@@ -33,12 +33,13 @@ def compose(to: str, code: str, expires_at: datetime) -> EmailMessage:
     message.set_content(
         "Hello,\n\n"
         "You're invited to watch anjtv, a 90s-style TV service.\n\n"
+        f"Email: {to}\n"
         f"Invite code: {code}\n\n"
         f"The code works once, for one TV, and expires at {expiry}.\n\n"
         "To set up your TV:\n"
         "1. Install and open the anjtv app on your Google TV.\n"
         "2. Press OK to accept the server address.\n"
-        '3. Choose "Enter invite code" and type the code above.\n\n'
-        "If the code has expired, ask for a new invite.\n"
+        "3. Type your email and the code above, then choose Sign in.\n\n"
+        'If the code has expired, type just your email and choose "Send me a new code".\n'
     )
     return message

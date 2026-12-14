@@ -4,7 +4,10 @@ import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import app.anjtv.tv.BuildConfig
 import app.anjtv.tv.DebugState
+import app.anjtv.tv.data.CodeRequest
+import app.anjtv.tv.data.InviteRedemptionRequest
 import app.anjtv.tv.data.SavedPairing
 import app.anjtv.tv.data.ServerClock
 import app.anjtv.tv.data.Settings
@@ -41,6 +44,7 @@ class AppController(
     var screen by mutableStateOf<Screen>(Screen.Loading)
         private set
     private var pairingJob: Job? = null
+    private var inviteJob: Job? = null
     private var pairingUrl: String? = null
     private var token: String? = null
     private var live: LiveTvController? = null
@@ -48,13 +52,16 @@ class AppController(
     private fun show(next: Screen) {
         screen = next
         DebugState["screen"] = next.tag
-        DebugState["pairing_code"] = (next as? Screen.Setup)?.pairingCode
+        val setup = next as? Screen.Setup
+        DebugState["pairing_code"] = setup?.pairingCode
+        DebugState["backend_address"] = setup?.backendUrl
+        DebugState["setup_message"] = setup?.message
     }
 
     fun start() = scope.launch {
         show(Screen.Loading)
         val saved = settings.pairing()
-        if (saved == null) show(Screen.Setup(settings.backendUrl() ?: "")) else connect(saved)
+        if (saved == null) show(Screen.Setup(setupAddress())) else connect(saved)
     }
 
     private suspend fun connect(saved: SavedPairing) {
@@ -84,8 +91,10 @@ class AppController(
         DebugState["device_id"] = null
         DebugState["debug_token"] = null
         DebugState["channel"] = null
-        show(Screen.Setup(settings.backendUrl() ?: ""))
+        show(Screen.Setup(setupAddress()))
     }
+
+    private suspend fun setupAddress() = initialBackendAddress(settings.backendUrl(), BuildConfig.DEFAULT_BACKEND_URL)
 
     /** The Guide key: opens or closes the Guide on live TV (REQ-019); true when it was handled. */
     fun toggleGuide(): Boolean {
@@ -109,6 +118,43 @@ class AppController(
         pairingJob?.cancel()
         pairingUrl = url
         pairingJob = scope.launch { pair(url) }
+    }
+
+    /** Email and emailed code (REQ-016, REQ-034): signs the TV in without the admin approving it. */
+    fun submitInviteCode(typedEmail: String, typedCode: String) {
+        val url = pairingUrl ?: return
+        val email = normalizeEmail(typedEmail) ?: return setupMessage(ENTER_EMAIL)
+        val code = normalizeInviteCode(typedCode)
+        if (code.isEmpty()) return setupMessage(ENTER_CODE)
+        // The IME's Go action and the Enter key can both submit the same code: send it once.
+        if (inviteJob?.isActive == true) return
+        inviteJob = scope.launch {
+            val request = InviteRedemptionRequest(email, code)
+            val result = runCatching { anjtvApi(url, httpClient { null }).redeemInvite(request) }
+            val redeemed = result.getOrElse { error ->
+                setupMessage(inviteRefusalMessage(error, url))
+                return@launch
+            }
+            pairingJob?.cancel()
+            settings.savePairing(url, redeemed.deviceId, redeemed.deviceToken)
+            connect(SavedPairing(url, redeemed.deviceId, redeemed.deviceToken))
+        }
+    }
+
+    /** "Send me a new code" with just an email (REQ-016, REQ-036). */
+    fun requestNewCode(typedEmail: String) {
+        val url = pairingUrl ?: return
+        val email = normalizeEmail(typedEmail) ?: return setupMessage(ENTER_EMAIL)
+        if (inviteJob?.isActive == true) return
+        inviteJob = scope.launch {
+            val error = runCatching { anjtvApi(url, httpClient { null }).requestCode(CodeRequest(email)) }.exceptionOrNull()
+            setupMessage(codeRequestMessage(error, url))
+        }
+    }
+
+    /** A message on Setup, only while Setup still shows (a sign-in may have moved on). */
+    private fun setupMessage(text: String) {
+        (screen as? Screen.Setup)?.let { show(it.copy(message = text)) }
     }
 
     private suspend fun pair(url: String) {

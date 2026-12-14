@@ -2,6 +2,15 @@
 
 Newest first. One entry per released phase.
 
+## SPEC-005-PHASE-02: Users, sign-in with email and code, and the TV account menu (2026-12-13)
+- On first run, Setup fills in the anjtv server, `http://192.168.4.71:4242`; press OK to accept it, or change it. The address comes from `anjtv.defaultBackendUrl` in `tv-app/gradle.properties` (or `-Panjtv.defaultBackendUrl=...` at build time), so a new production address is a one-line change and a new APK.
+- Everyone invited is now a **user** with a number and an email. Set `ANJTV_ADMIN_EMAIL` in `/etc/anjtv/anjtv.env` to your own address before deploying: it becomes a user (user #1 on a new database) and owns every TV paired before users existed.
+- Beside the pairing code, Setup has **Or sign in with your invite**: type the email and its 6-character code, then Sign in. Every wrong email or code gets the same answer ("That email and code don't match an invitation…"). With just the email, **Send me a new code** emails one if that address is registered, and says the same either way (3 codes an hour per email, 10 requests an hour per address).
+- The Guide has a **My anjtv** button above the grid (Up from the first row): it shows the account's email and its TVs, with Unpair on each (unpairing this TV goes back to Setup) and **Send me a code for another TV**.
+- Console: a **Users** page (list, Add user); the Devices page shows each TV's user, 50 a page, with Search by user and Previous/Next, and the pairing approval picks the user (your own preselected); the Invites page shows whether a code was an invite or asked for on a TV.
+- API: `GET`/`POST /v1/users`, `POST /v1/code-requests`, `/v1/me`, `/v1/me/devices`, `DELETE /v1/me/devices/{device_id}`, `POST /v1/me/code-requests`; `POST /v1/invite-redemptions` needs `email` with `invite_code`; `GET /v1/devices` gains `user_id`, `user_email`, `user` and `page` (replacing `invite_email`). Migration `0081_users.sql` turns everyone already invited into users.
+- Unit tests (Python and Kotlin) and acceptance tests are written, but per the manual-tests rule they weren't run. The APK wasn't built here (the cloud session has no Android SDK); the `tv-app` workflow builds it.
+
 ## SPEC-005-PHASE-01: Email invites in the console (2026-12-13)
 - The console has an **Invites** page. Type an email address and press Send: the person gets a 6-character code that signs in one TV. It works once and expires after 24 hours. The page lists every invite (Waiting, Email failed, Used, Expired, Cancelled) with Resend (a new code; the old one stops working) and Cancel.
 - `POST /v1/invite-redemptions` turns a code into a device token. Every bad code gets the same answer. Five wrong codes from one address lock it out for 15 minutes (`ANJTV_INVITE_LOCKOUT_MINUTES`), and 30 overall lock out everyone.

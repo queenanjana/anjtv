@@ -2,7 +2,7 @@
 
 import pytest
 
-pytestmark = [pytest.mark.spec("SPEC-005"), pytest.mark.pending]
+pytestmark = [pytest.mark.spec("SPEC-005")]
 
 
 @pytest.mark.req("REQ-037")

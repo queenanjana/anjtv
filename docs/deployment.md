@@ -30,7 +30,8 @@ for these steps; [local-dev-mac.md](dev/local-dev-mac.md) explains the Mac setup
    `limactl shell anjtv-host sudo incus exec anjtv -- nano /etc/anjtv/anjtv.env`, then deploy again.
    They also run a fake SMTP server for the invite tests (`anjtv-fake-smtp.service`,
    `scripts/dev/fake-smtp.sh`): it trusts its own throwaway CA, points the `ANJTV_SMTP_*` settings at
-   `localhost:2525` while they are empty, sets `ANJTV_INVITE_LOCKOUT_MINUTES=1`, and saves each email in
+   `localhost:2525` while they are empty, sets `ANJTV_INVITE_LOCKOUT_MINUTES=1`,
+   `ANJTV_CODE_REQUEST_WINDOW_MINUTES=1` and `ANJTV_ADMIN_EMAIL=anjtv-admin@example.com` (when empty), and saves each email in
    `/var/lib/anjtv-fake-smtp/mail/` (recipients at `@smtp-reject.example` are refused).
 4. Open `http://127.0.0.1:4242` and log in with `ANJTV_API_KEY` from the env file:
    `limactl shell anjtv-host sudo incus exec anjtv -- grep ANJTV_API_KEY /etc/anjtv/anjtv.env`.
@@ -88,6 +89,14 @@ for these steps; [local-dev-mac.md](dev/local-dev-mac.md) explains the Mac setup
 - Until they are set, Send answers "Invite email not sent" and keeps the invite as "Email failed";
   press Resend once they are in place.
 - `ANJTV_INVITE_LOCKOUT_MINUTES` (default 15) is how long an address is locked out after 5 wrong codes.
+- `ANJTV_CODE_REQUEST_WINDOW_MINUTES` (default 60) is the window for the new-code limits (3 codes per
+  email, 10 requests per address); leave it unset outside staging.
+- Set `ANJTV_ADMIN_EMAIL=<your own address>` before deploying users (REQ-035): at start-up anjtv
+  registers it as a user (user #1 on a new database) and gives it every TV that has no user yet,
+  such as TVs paired before users existed. A pairing approved without picking a user goes to it too.
+- Everyone invited becomes a user. A TV signs in with the email and its code; someone registered can
+  type just their email and choose "Send me a new code" (3 codes an hour per email). The console's
+  Users page lists users; the Devices page shows each TV's user, 50 a page, with "Search by user".
 
 ## Self-built boxes: client certificates (optional mTLS)
 - A Linux box can be made to need a client certificate as well as its device token (REQ-024). Set in

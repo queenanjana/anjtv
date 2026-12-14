@@ -1,4 +1,4 @@
-"""Drives the anjtv Google TV app over adb for the tv_app acceptance tests (REQ-016 to REQ-020, REQ-030).
+"""Drives the anjtv Google TV app over adb for the tv_app acceptance tests (REQ-016 to REQ-020, REQ-030, REQ-037).
 
 The Guide (REQ-019) reports its grid as `anjtv.guide_*` lines.
 
@@ -174,6 +174,69 @@ class TvDriver:
         focus = self.state()
         assert focus.get("guide_focus_channel") == str(channel) and focus.get("guide_focus_when") == when, \
             f"guide focus is not on channel {channel} ({when}): {self._shown()}"
+
+    def _clear_field(self) -> None:
+        self._shell("input", "keyevent", "KEYCODE_MOVE_END", *["KEYCODE_DEL"] * CLEAR_FIELD_KEYS)
+
+    def _type_email(self, email: str) -> None:
+        """Setup's sign-in shows with the pairing code, its Email field focused (REQ-016, SPEC-005).
+
+        Up (from the buttons or the Code field) returns to Email after an earlier step; then the
+        field is cleared, so typing never appends to what an earlier step left there.
+        """
+        self.read_pairing_code()
+        self.press("DPAD_UP", times=3)
+        self._clear_field()
+        self._shell("input", "text", shlex.quote(email))
+
+    def _wait_for_setup_answer(self, before: str | None) -> None:
+        self._wait_until(lambda s: s.get("screen") != "Setup" or s.get("setup_message") not in (None, before), 20)
+
+    def enter_invite_code(self, email: str, code: str) -> None:
+        """Sign in with an email and its emailed code: Enter moves from Email to Code, Enter signs in."""
+        before = self.state().get("setup_message")
+        self._type_email(email)
+        self.press("ENTER")
+        self._clear_field()
+        self._shell("input", "text", shlex.quote(code))
+        self.press("ENTER")
+        self._wait_for_setup_answer(before)
+
+    def request_new_code(self, email: str) -> None:
+        """Type just the email and choose "Send me a new code" (Down to Sign in, Right, OK) (REQ-036)."""
+        before = self.state().get("setup_message")
+        self._type_email(email)
+        self.press("DPAD_DOWN", times=2)
+        self.press("DPAD_RIGHT")
+        self.press("DPAD_CENTER")
+        self._wait_for_setup_answer(before)
+
+    def open_account_menu(self) -> None:
+        """Open the Guide, go Up past the first row to "My anjtv", and press OK (REQ-037)."""
+        self.press("MENU")
+        rows = self.guide_grid().row_channels
+        for _ in range(len(rows) + 1):
+            if self.state().get("guide_focus_account") == "true":
+                break
+            self.press("DPAD_UP")
+        assert self.state().get("guide_focus_account") == "true", f"My anjtv not focused: {self._shown()}"
+        self.press("DPAD_CENTER")
+        assert self._wait_until(lambda s: s.get("screen") == "AccountMenu" and bool(s.get("account_devices")), 15), \
+            f"the account menu did not load: {self._shown()}"
+
+    def choose(self, item: str, max_presses: int = 20) -> None:
+        """Move the account menu's focus to `item` (`SendCode`, `Unpair:<device_id>`) and press OK."""
+        state = self.state()
+        items = ["SendCode", *[f"Unpair:{d}" for d in state.get("account_devices", "").split(",") if d]]
+        assert item in items, f"{item} is not in the account menu: {items}"
+        key = "DPAD_DOWN" if items.index(item) > items.index(state.get("account_focus", "SendCode")) else "DPAD_UP"
+        for _ in range(max_presses):
+            if self.state().get("account_focus") == item:
+                break
+            self.press(key)
+        before = self.state().get("account_message")
+        self.press("DPAD_CENTER")
+        self._wait_until(lambda s: s.get("screen") != "AccountMenu" or s.get("account_message") not in (None, before), 20)
 
     def read_pairing_code(self) -> str:
         current = self._wait_until(lambda s: bool(s.get("pairing_code")), 20)

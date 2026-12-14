@@ -4,14 +4,13 @@ import pytest
 
 from tests.acceptance.access.mailbox import latest_code, unique_address
 
-pytestmark = [pytest.mark.spec("SPEC-005"), pytest.mark.pending]
+pytestmark = [pytest.mark.spec("SPEC-005")]
 
 
 def _sign_in(admin, anon, cli, address=None):
     """A new TV for `address` (a new user by default): (headers, device_id, address)."""
     address = address or unique_address()
-    admin("POST", "/v1/users", json={"email": address})
-    anon("POST", "/v1/code-requests", json={"email": address})
+    admin("POST", "/v1/invites", json={"email": address})  # not a code request: those are limited per address
     count = len([i for i in admin("GET", "/v1/invites").json()["invites"] if i["email"] == address])
     body = anon("POST", "/v1/invite-redemptions",
                 json={"email": address, "invite_code": latest_code(cli, address, count=count)}).json()

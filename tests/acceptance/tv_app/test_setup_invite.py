@@ -1,7 +1,7 @@
 # Change history
 # 2026-12-13T20:45:00.000Z SPEC-005 (REQ-016, REQ-034): previously typed only the invite code;
 #   SPEC-005's revision has Setup take the email with the code and offer "Send me a new code".
-#   Now enters both, checks the new refusal text, and adds the new-code case. Still pending.
+#   Now enters both, checks the new refusal text, and adds the new-code case. Enabled by PHASE-02 (#107).
 #   Approved by: 223433117+queenanjana@users.noreply.github.com (chat, 2026-12-13T20:45:24.000Z).
 """[REQ-016][SPEC-005] Google TV app setup: default server address and invite codes (driven over adb)."""
 
@@ -11,7 +11,7 @@ import pytest
 
 from tests.acceptance.access.mailbox import latest_code, unique_address, wait_out_lockout
 
-pytestmark = [pytest.mark.spec("SPEC-005"), pytest.mark.pending]
+pytestmark = [pytest.mark.spec("SPEC-005")]
 
 
 @pytest.mark.req("REQ-016")

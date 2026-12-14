@@ -19,6 +19,7 @@ object Screens {
     const val CHANNEL_BANNER = "ChannelBanner"
     const val GUIDE = "Guide"
     const val PROGRAM_DETAILS = "ProgramDetails"
+    const val ACCOUNT_MENU = "AccountMenu"
 }
 
 @OptIn(ExperimentalComposeUiApi::class)
@@ -28,7 +29,8 @@ fun AnjtvApp(controller: AppController) {
         Box(Modifier.fillMaxSize().background(Color.Black).semantics { testTagsAsResourceId = true }) {
             when (val screen = controller.screen) {
                 Screen.Loading -> Unit
-                is Screen.Setup -> SetupScreen(screen, controller::submitBackendAddress)
+                is Screen.Setup -> SetupScreen(screen, controller::submitBackendAddress, controller::submitInviteCode,
+                    controller::requestNewCode)
                 is Screen.LiveTv -> LiveTvScreen(screen.live)
             }
         }

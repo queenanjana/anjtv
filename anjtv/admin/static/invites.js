@@ -1,8 +1,10 @@
-// Invites page (REQ-033): email someone a one-time code for their TV, and resend or cancel invites.
+// Invites page (REQ-033, REQ-036): email someone a one-time code for their TV, and resend or cancel
+// invites; codes people asked for themselves are listed too.
 "use strict";
 
 const INVITE_STATUS = {
   pending: "Waiting", send_failed: "Email failed", redeemed: "Used", expired: "Expired", cancelled: "Cancelled",
+  replaced: "Replaced by a newer code",
 };
 
 pages.invites = async (root) => {
@@ -46,7 +48,8 @@ pages.invites = async (root) => {
           `Invite to ${invite.email} cancelled.`) }, "Cancel"),
     ] : [];
     return el("tr", {},
-      el("td", {}, invite.email),
+      el("td", {}, invite.email, el("span", { class: "muted", style: "display:block" },
+        invite.source === "request" ? "Asked for on a TV" : "Invite")),
       el("td", {}, INVITE_STATUS[invite.status] || invite.status, el("br"), el("span", { class: "muted" }, detail)),
       el("td", {}, timeText(invite.created_at)),
       el("td", {}, ...actions));
