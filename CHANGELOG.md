@@ -2,6 +2,14 @@
 
 Newest first. One entry per released phase.
 
+## SPEC-006-PHASE-01: English audio, in-file subtitles and the Guide toggle (2026-12-14)
+- Shows whose file has an English audio track now play it, even when another language is marked as the default. Files without English keep playing their default track.
+- The Guide has a **Subtitles: Off / On** button right of **My anjtv** (Up from the first row, then Right; OK switches it). On shows English subtitles that are inside the file; other languages never show, even when marked default. Off shows none. It applies straight away and to every channel, and the TV remembers it; new TVs start with it off.
+- English subtitles from Plex (`.srt` files beside the media, or downloaded by Plex) come in phase 2.
+- The app's debug state reports `audio_language`, `subtitles_enabled`, `subtitle_language` and `guide_focus_subtitles`.
+- Staging gains channels 96 (French audio marked default, English second, English and French subtitles inside) and 98 (French only), made by `scripts/dev/acceptance-setup.sh`.
+- Unit and acceptance tests are written, but per the manual-tests rule they weren't run. Install the new APK on each box from Android Studio.
+
 ## SPEC-005-PHASE-02: Users, sign-in with email and code, and the TV account menu (2026-12-13)
 - On first run, Setup fills in the anjtv server, `http://192.168.4.71:4242`; press OK to accept it, or change it. The address comes from `anjtv.defaultBackendUrl` in `tv-app/gradle.properties` (or `-Panjtv.defaultBackendUrl=...` at build time), so a new production address is a one-line change and a new APK.
 - Everyone invited is now a **user** with a number and an email. Set `ANJTV_ADMIN_EMAIL` in `/etc/anjtv/anjtv.env` to your own address before deploying: it becomes a user (user #1 on a new database) and owns every TV paired before users existed.
