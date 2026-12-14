@@ -114,7 +114,7 @@
 
 | Task | Summary | Depends on |
 |---|---|---|
-| SPEC-006-UC-004-T01 | `Segment` gains `subtitles` (default empty list). `LivePlayer.item()` adds `SubtitleConfiguration`s (URI with the device's auth, MIME type, language `en`), with the in-file English track preferred, and subtitle load errors ignored. Unit test `LivePlayerSubtitleItemTest`. Remove the pending marker from `test_req041_plex_english_subtitles_show`. | UC-003-T02 |
+| SPEC-006-UC-004-T01 | `Segment` gains `subtitles` (default empty list). `LivePlayer.item()` adds `SubtitleConfiguration`s (URI with the device's auth, MIME type, language `en`), with the in-file English track preferred, and subtitle load errors ignored. Unit test `LivePlayerSubtitleItemTest`. Remove the pending markers from `test_req041_plex_english_subtitles_show`, `test_req041_off_shows_no_subtitles` and `test_req042_toggle_applies_to_every_channel` (the last two tune channel 97). | UC-003-T02 |
 
 #### Phase end
 - Update `docs/REQUIREMENTS.md` (REQ-040 to REQ-042 Implemented, tests lines), the spec's status and post-implementation check, `CHANGELOG.md` (SPEC-006-PHASE-02), and set this plan's status rows.
@@ -137,7 +137,7 @@
 | PHASE-01 | UC-001 | T01 | #117 | Done |
 | PHASE-01 | UC-001 | T02 | #117 | Done |
 | PHASE-01 | UC-002 | T01 | #117 | Done |
-| PHASE-01 | UC-002 | T02 | #117 | Not started |
+| PHASE-01 | UC-002 | T02 | #117 | Done |
 | PHASE-02 | UC-003 | T01 | | Blocked |
 | PHASE-02 | UC-003 | T02 | | Blocked |
 | PHASE-02 | UC-003 | T03 | | Blocked |
@@ -151,3 +151,4 @@
 ## Change Log
 | Date | Change | Reason | PR | Approved by | Use cases affected |
 |---|---|---|---|---|---|
+| 2026-12-14 | `test_req041_off_shows_no_subtitles` and `test_req042_toggle_applies_to_every_channel` stay pending in phase 1 and are enabled by UC-004-T01 | both tune staging channel 97, which phase 2 adds; enabled in phase 1 they would fail for a missing channel. Their criteria (UC-002 #2, #6) are still covered in phase 1 by the unit tests and the other toggle tests | #117 | Claude (small plan change in a phase being implemented, Anjana's standing exception) | SPEC-006-UC-002, SPEC-006-UC-004 |

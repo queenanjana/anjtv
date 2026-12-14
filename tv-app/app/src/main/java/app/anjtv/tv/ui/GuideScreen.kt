@@ -59,6 +59,7 @@ fun GuideScreen(guide: GuideController, clock: () -> Instant) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("GUIDE", color = GOLD, fontSize = 32.sp, fontWeight = FontWeight.Bold)
             AccountButton(guide.accountFocused, Modifier.padding(start = 32.dp))
+            SubtitlesButton(guide.subtitlesOn, guide.subtitlesFocused, Modifier.padding(start = 16.dp))
         }
         val grid = guide.grid
         if (grid == null) {
@@ -95,6 +96,16 @@ private fun AccountButton(focused: Boolean, modifier: Modifier) {
     Box(modifier.background(if (focused) GOLD else ROW_BLUE).border(if (focused) 3.dp else 0.dp, Color.White)
         .padding(horizontal = 16.dp, vertical = 6.dp).testTag("MyAnjtv")) {
         Text("My anjtv", color = if (focused) Color.Black else Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+/** "Subtitles: Off/On" (REQ-042): Right from "My anjtv" focuses it, OK switches it. */
+@Composable
+private fun SubtitlesButton(on: Boolean, focused: Boolean, modifier: Modifier) {
+    Box(modifier.background(if (focused) GOLD else ROW_BLUE).border(if (focused) 3.dp else 0.dp, Color.White)
+        .padding(horizontal = 16.dp, vertical = 6.dp).testTag("Subtitles")) {
+        Text(if (on) "Subtitles: On" else "Subtitles: Off", color = if (focused) Color.Black else Color.White,
+            fontSize = 18.sp, fontWeight = FontWeight.Bold)
     }
 }
 
