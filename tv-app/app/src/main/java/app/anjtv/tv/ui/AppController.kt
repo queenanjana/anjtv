@@ -75,7 +75,7 @@ class AppController(
             onUnauthorized = ::onUnauthorized, onTuned = settings::saveLastChannel, clock = clock)
         live = controller
         show(Screen.LiveTv(controller))
-        controller.start(settings.lastChannel())
+        controller.start(settings.lastChannel(), settings.subtitlesEnabled())
     }
 
     /** The backend refused the token (revoked, REQ-016): forget it and pair again. */

@@ -23,7 +23,7 @@ import okhttp3.OkHttpClient
 /**
  * Media3 player for one channel's clips (REQ-017). It reports the playing segment and whether
  * the queue is running low, and passes failures on (401 → Setup, others → No Signal).
- * English audio plays first (REQ-040, [TrackPreferences]).
+ * English audio plays first (REQ-040) and English subtitles show when on (REQ-041), by [TrackPreferences].
  */
 @OptIn(UnstableApi::class)
 class LivePlayer(
@@ -45,7 +45,8 @@ class LivePlayer(
 
     init {
         DebugState["ffmpeg_audio_decoders"] = ffmpegAudioDecoders()
-        player.trackSelectionParameters = TrackPreferences.parameters(player.trackSelectionParameters)
+        setSubtitles(false)
+        DebugState["subtitle_language"] = TrackPreferences.NONE
         player.addListener(object : Player.Listener {
             override fun onMediaItemTransition(item: MediaItem?, reason: Int) {
                 item?.let { clips[it.mediaId] }?.let { onSegment(it.segment) }
@@ -71,6 +72,8 @@ class LivePlayer(
                 if (!audio.supported) Log.w(TAG, "no decoder for audio ${audio.format}; playing video only")
                 DebugState["audio_language"] = TrackPreferences.selectedLanguage(
                     TrackPreferences.choices(tracks, C.TRACK_TYPE_AUDIO)) ?: TrackPreferences.UNDETERMINED
+                DebugState["subtitle_language"] = TrackPreferences.selectedLanguage(
+                    TrackPreferences.choices(tracks, C.TRACK_TYPE_TEXT)) ?: TrackPreferences.NONE
             }
 
             override fun onPlayerError(error: PlaybackException) {
@@ -78,6 +81,12 @@ class LivePlayer(
                 onFailure(status == 401)
             }
         })
+    }
+
+    /** Subtitles on or off (REQ-041, REQ-042); applies to what plays now and every later clip. */
+    fun setSubtitles(on: Boolean) {
+        player.trackSelectionParameters = TrackPreferences.parameters(player.trackSelectionParameters, on)
+        DebugState["subtitles_enabled"] = on.toString()
     }
 
     val queuedKeys: List<String> get() = (0 until player.mediaItemCount).map { player.getMediaItemAt(it).mediaId }

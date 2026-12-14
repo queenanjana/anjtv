@@ -92,9 +92,13 @@ class LiveTvController(
         onRunningLow = { scope.launch { topUp() } },
         onFailure = { unauthorized -> if (unauthorized) onUnauthorized() else fail() })
 
-    /** Load the line-up and tune `preferred` (the last channel watched), or the first channel. */
-    fun start(preferred: Int?) {
+    /**
+     * Load the line-up and tune `preferred` (the last channel watched), or the first channel, with
+     * subtitles as last set (REQ-042).
+     */
+    fun start(preferred: Int?, subtitlesOn: Boolean) {
         this.preferred = preferred
+        player.setSubtitles(subtitlesOn)
         tuneJob?.cancel()
         tuneJob = scope.launch {
             val list = call { api.channels().channels } ?: return@launch
