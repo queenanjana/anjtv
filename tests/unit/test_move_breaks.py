@@ -197,3 +197,22 @@ def test_items_without_cue_points_get_their_breaks_at_the_end(tmp_path):
     path = _db(tmp_path, [(NOW + datetime.timedelta(hours=1), _even_plan())])
     assert move_breaks.move_breaks(path, {}, NOW) == {"Star Trek": 1}
     assert _breaks(_plans(path)[0]) == [["a", "b", "c", "end"]]
+
+
+@pytest.mark.req("REQ-031")
+def test_only_the_given_files_move(tmp_path):
+    """SPEC-003 revision 4: after a scan or an override, only that item's programs move."""
+    later = NOW + datetime.timedelta(minutes=20)
+    path = _db(tmp_path, [(later, _even_plan())])
+    cues = {os.path.realpath(EPISODE): [420_000, 1_100_000]}
+    assert move_breaks.move_breaks(path, cues, NOW, {"/other.mkv"}) == {"Star Trek": 0}
+    assert _plans(path) == [_even_plan()]
+    moved = move_breaks.move_breaks(path, cues, NOW, {os.path.realpath(EPISODE)})
+    assert moved == {"Star Trek": 1}
+
+
+@pytest.mark.req("REQ-031")
+def test_automatic_move_without_a_schedule_does_nothing(tmp_path):
+    path = tmp_path / "anjtv.db"
+    sqlite3.connect(path).close()
+    assert move_breaks.move_upcoming(path, ["/media/e1.mkv"]) == {}

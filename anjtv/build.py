@@ -134,6 +134,8 @@ def build(
         if run_fs42 and confs
         else {}
     )
+    if run_fs42 and confs:  # REQ-031: breaks to cue points, or after the episode
+        move_breaks.move_upcoming(db.db_path())
     for status in statuses:
         if status.channel_number in errors:
             status.off_air_reasons.append(errors[status.channel_number])

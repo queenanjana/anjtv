@@ -11,6 +11,9 @@ For each block that hasn't started and plays one file (in one piece or several):
    while that brings it nearer its target length (the spare time shared out as FS42 does), and the
    break after the file takes the rest.
 The block plays the same clips for the same total time, so nothing after it moves.
+
+The move runs by itself after every build or extend, and for one item after a scan, a rescan or a
+saved override (`move_upcoming`); the console's Move breaks runs it for everything (`run`).
 """
 
 from __future__ import annotations
@@ -18,6 +21,7 @@ from __future__ import annotations
 import datetime
 import itertools
 import json
+import logging
 import os
 import sqlite3
 from contextlib import closing
@@ -25,6 +29,8 @@ from pathlib import Path
 from typing import Any
 
 from anjtv.cues import fs42_export
+
+log = logging.getLogger(__name__)
 
 Entry = dict[str, Any]
 # A cut this close to where it already is counts as unchanged (floating point in stored plans).
@@ -127,9 +133,13 @@ def recut(plan: list[Entry], cues_ms: list[int]) -> list[Entry] | None:
 
 
 def move_breaks(
-    db_path: Path, cues: dict[str, list[int]], now: datetime.datetime
+    db_path: Path,
+    cues: dict[str, list[int]],
+    now: datetime.datetime,
+    paths: set[str] | None = None,
 ) -> dict[str, int]:
-    """Re-cut every block that hasn't started; programs moved, by station name."""
+    """Re-cut every block that hasn't started (only those playing `paths`, real file paths, when
+    given); programs moved, by station name."""
     moved: dict[str, int] = {}
     with closing(sqlite3.connect(db_path)) as connection, connection:
         connection.execute("BEGIN IMMEDIATE")  # a build waits; nothing is half-done
@@ -143,7 +153,10 @@ def move_breaks(
             features = [e for e in plan if e.get("content_type") == "feature"]
             if not features:
                 continue
-            new = recut(plan, cues.get(os.path.realpath(features[0]["path"]), []))
+            real = os.path.realpath(features[0]["path"])
+            if paths is not None and real not in paths:
+                continue
+            new = recut(plan, cues.get(real, []))
             if new is None:
                 continue
             connection.execute(
@@ -158,3 +171,22 @@ def run(db_path: Path, source_db: Path) -> dict[str, Any]:
     """`anjtv-build --move-breaks`: the run history's summary."""
     moved = move_breaks(db_path, fs42_export.load(source_db), datetime.datetime.now())
     return {"mode": "cues", "programs_moved": moved, "total": sum(moved.values())}
+
+
+def move_upcoming(
+    db_path: Path, media_paths: list[str] | None = None
+) -> dict[str, int]:
+    """The automatic move (REQ-031 criterion 11): every program not yet started, or only those
+    playing `media_paths`. A database with no schedule yet, or one another writer holds past the
+    wait, is logged and left; the next build's move catches up."""
+    paths = None if media_paths is None else {os.path.realpath(p) for p in media_paths}
+    try:
+        moved = move_breaks(
+            db_path, fs42_export.load(db_path), datetime.datetime.now(), paths
+        )
+    except sqlite3.OperationalError as exc:
+        log.warning("breaks not moved: %s", exc)
+        return {}
+    if sum(moved.values()):
+        log.info("moved breaks in %d programs", sum(moved.values()))
+    return moved

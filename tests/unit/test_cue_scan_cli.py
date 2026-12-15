@@ -6,6 +6,7 @@ import os
 import pytest
 
 from anjtv import db
+from anjtv.channels import move_breaks
 from anjtv.cues import budget, detect, order, scan, store
 
 
@@ -159,3 +160,15 @@ def test_changed_run_scans_scheduled_items_first(library, capsys, monkeypatch):
     )
     code, _ = _run(capsys, "--all-changed")
     assert code == 0 and calls == [str(files[2]), str(files[1])]
+
+
+@pytest.mark.req("REQ-031", "REQ-038")
+def test_a_scan_moves_that_items_upcoming_breaks(library, capsys, monkeypatch):
+    """SPEC-003 revision 4: each stored scan moves the breaks of that file's programs."""
+    files, _ = library
+    moved = []
+    monkeypatch.setattr(
+        move_breaks, "move_upcoming", lambda db_path, paths: moved.append(paths)
+    )
+    _run(capsys, "--media-item-id", "1")
+    assert moved == [[str(files[1])]]

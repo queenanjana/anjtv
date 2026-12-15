@@ -7,6 +7,7 @@
 - `PUT …/cue-points` with `cue_times_ms`: save the times as an admin override (source `manual`).
   They must be whole milliseconds, strictly increasing and inside the file (0 < t < duration).
 - `POST …/cue-scans`: clear the override and scan the file now; 409 while another scan runs.
+After a save or a scan, the item's programs that haven't started move their breaks (REQ-031).
 """
 
 from __future__ import annotations
@@ -20,6 +21,7 @@ from fastapi import APIRouter, Body, Depends
 from anjtv import db
 from anjtv.api.auth import require_admin_key
 from anjtv.api.problems import ProblemError
+from anjtv.channels import move_breaks
 from anjtv.cues import detect, scan, store
 
 router = APIRouter(prefix="/v1/admin", dependencies=[Depends(require_admin_key)])
@@ -116,6 +118,8 @@ def put_cue_points(
     stamp = _stamp(item["local_path"])
     with db.transaction() as connection:
         store.save_override(connection, media_item_id, times, stamp)
+    move_breaks.move_upcoming(db.db_path(), [item["local_path"]])  # REQ-031
+    with db.connect() as connection:
         return _view(connection, item)
 
 
@@ -146,4 +150,6 @@ def rescan(media_item_id: int) -> dict[str, Any]:
                 result.fade_times_ms,
                 result.chapter_times_ms,
             )
+        move_breaks.move_upcoming(db.db_path(), [item["local_path"]])  # REQ-031
+        with db.connect() as connection:
             return _view(connection, item)

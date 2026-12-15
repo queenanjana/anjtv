@@ -22,6 +22,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from anjtv import cli_support, db
+from anjtv.channels import move_breaks
 from anjtv.cues import budget, detect, order, store
 
 EXIT_BUSY = 3
@@ -112,6 +113,9 @@ def scan_one(media_item_id: int, path: str, summary: Summary) -> None:
             result.fade_times_ms,
             result.chapter_times_ms,
         )
+    move_breaks.move_upcoming(
+        db.db_path(), [path]
+    )  # REQ-031: its upcoming breaks follow
     summary.scanned += 1
     summary.items.append(
         {

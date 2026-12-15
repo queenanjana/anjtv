@@ -8,6 +8,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from anjtv import api, db
+from anjtv.channels import move_breaks
 from anjtv.cues import detect, store
 
 KEY = "unit-admin-key-c9a1"
@@ -143,3 +144,15 @@ def test_rescan_waits_for_no_one_while_another_scan_runs(client, tmp_path):
         response = client.post(_url(suffix="cue-scans"))
     assert response.status_code == 409
     assert client.get(_url()).json()["admin_override"] is True
+
+
+@pytest.mark.req("REQ-031", "REQ-039")
+def test_saving_or_rescanning_moves_the_items_breaks(client, episode, monkeypatch):
+    """SPEC-003 revision 4: an override or a rescan moves that item's upcoming breaks."""
+    moved = []
+    monkeypatch.setattr(
+        move_breaks, "move_upcoming", lambda db_path, paths: moved.append(paths)
+    )
+    assert client.put(_url(), json={"cue_times_ms": [300_000]}).status_code == 200
+    assert client.post(_url(suffix="cue-scans")).status_code == 200
+    assert moved == [[str(episode)], [str(episode)]]

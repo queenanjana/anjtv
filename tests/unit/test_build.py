@@ -4,9 +4,9 @@ import json
 
 import pytest
 
-from anjtv import build
+from anjtv import build, fs42_runner
 from anjtv.channels import break_refresh, catalog, move_breaks, stations
-from anjtv.channels.schema import Channel
+from anjtv.channels.schema import Channel, load_lineup
 
 req = pytest.mark.req
 
@@ -226,3 +226,19 @@ def test_move_breaks_keeps_the_schedule(media, tmp_path, monkeypatch, capsys):
     )
     assert build.main(["--no-env-file", "--move-breaks", "--json"]) == 0
     assert json.loads(capsys.readouterr().out)["mode"] == "cues"
+
+
+@req("REQ-031")
+def test_live_build_moves_breaks_after_fs42(media, tmp_path, monkeypatch):
+    """SPEC-003 revision 4: every build or extend ends with the automatic move."""
+    calls = []
+    monkeypatch.setattr(fs42_runner, "build_stations", lambda n, d, r: {})
+    monkeypatch.setattr(
+        move_breaks, "move_upcoming", lambda db_path: calls.append(db_path)
+    )
+    channels = load_lineup(_config(tmp_path, media), set())
+    out = tmp_path / "state" / "confs"
+    build.build(channels, out, 1, run_fs42=True, reset=False)
+    assert len(calls) == 1
+    build.build(channels, out, 1, run_fs42=False)
+    assert len(calls) == 1
