@@ -36,6 +36,7 @@ fieldset { border: 1px solid #dde; margin: 0 0 1rem; padding: .5rem .75rem; min-
 /* Cue points page (REQ-039) */
 .timeline { position: relative; height: 1.4rem; margin: .8rem 0; border-radius: .3rem; background: #dfe3ea; }
 .cue-mark { position: absolute; top: -.2rem; bottom: -.2rem; width: 3px; margin-left: -1px; background: #c0392b; }
+.fade-mark { position: absolute; top: .3rem; bottom: .3rem; width: 3px; margin-left: -1px; background: #34495e; }
 .tag.override { background: #ffe8b3; }
 .tag.warning { background: #ffd2cc; }
 .cues li { margin: .3rem 0; }

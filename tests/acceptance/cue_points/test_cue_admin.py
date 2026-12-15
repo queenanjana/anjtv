@@ -95,7 +95,6 @@ def page(base_url):
 
 
 @pytest.mark.req("REQ-039")
-@pytest.mark.pending
 def test_req039_console_shows_and_edits_cue_points(page, admin, cue_items, scan, clear_overrides):
     """[REQ-039][SPEC-003] The console lists cue sources, filters, edits an override and removes it."""
     from playwright.sync_api import expect

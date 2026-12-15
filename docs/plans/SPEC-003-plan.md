@@ -425,10 +425,10 @@ Phase 5 needs phase 4. Phase 4 adds two columns (a data model change), so its PR
 | PHASE-03 | UC-008 | T02 | | Done |
 | PHASE-03 | UC-009 | T01 | | Done |
 | PHASE-03 | UC-009 | T02 | | Done |
-| PHASE-04 | UC-013 | T01 | | Not started |
-| PHASE-04 | UC-013 | T02 | | Not started |
-| PHASE-04 | UC-014 | T01 | | Not started |
-| PHASE-04 | UC-014 | T02 | | Not started |
+| PHASE-04 | UC-013 | T01 | #126 | Done |
+| PHASE-04 | UC-013 | T02 | #126 | Done |
+| PHASE-04 | UC-014 | T01 | #126 | Done |
+| PHASE-04 | UC-014 | T02 | #126 | Done |
 | PHASE-04 | UC-015 | T01 | | Not started |
 | PHASE-04 | UC-015 | T02 | | Not started |
 | PHASE-04 | UC-016 | T01 | | Not started |

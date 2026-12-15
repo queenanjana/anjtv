@@ -1,6 +1,8 @@
 // Cue points page (REQ-039): one media item's commercial-break cue points on a timeline. The admin
 // edits the times (H:MM:SS.mmm) and saves them as an override, which scans keep, or removes the
 // override and rescans the file. Opened from a Content row: /admin/cue-points?media_item_id=N.
+// A scanned item also lists the fades and chapter markers its scan found; an unscanned one shows
+// no times, only "Not scanned" and Scan now (SPEC-003 revision 4).
 "use strict";
 
 const CUE_SOURCE_NAMES = { chapters: "Chapters", black_silence: "Black + silence", manual: "Manual",
@@ -19,15 +21,23 @@ function cueMs(text) {
   return ((Number(h) * 60 + Number(m)) * 60 + Number(s)) * 1000 + Number(frac.padEnd(3, "0"));
 }
 
-function cueTimeline(times, durationMs) {
+function cueTimeline(times, durationMs, fades = []) {
   const bar = el("div", { class: "timeline", role: "img",
-    "aria-label": `${times.length} cue points along the episode` });
+    "aria-label": `${times.length} cue points and ${fades.length} fades along the episode` });
   if (!durationMs) return bar;
-  for (const ms of times) {
-    if (ms === null || ms <= 0 || ms >= durationMs) continue;
-    bar.append(el("span", { class: "cue-mark", style: `left: ${(100 * ms) / durationMs}%`, title: cueText(ms) }));
-  }
+  const mark = (ms, cls) => {
+    if (ms === null || ms <= 0 || ms >= durationMs) return;
+    bar.append(el("span", { class: cls, style: `left: ${(100 * ms) / durationMs}%`, title: cueText(ms) }));
+  };
+  for (const ms of fades) mark(ms, "fade-mark");
+  for (const ms of times) mark(ms, "cue-mark");
   return bar;
+}
+
+function foundList(name, times) {
+  return el("div", {}, el("h2", {}, name),
+    times.length ? el("ul", { class: "found", "aria-label": name }, ...times.map((ms) => el("li", {}, cueText(ms))))
+      : el("p", { class: "muted" }, "None found."));
 }
 
 pages["cue-points"] = async (root) => {
@@ -35,6 +45,10 @@ pages["cue-points"] = async (root) => {
   const path = `/v1/admin/media-items/${encodeURIComponent(id)}`;
   const message = el("p", { role: "status", class: "muted" });
   const show = (data) => {
+    if (data.scan_status === "not_scanned") {
+      showUnscanned(data);
+      return;
+    }
     const times = [...data.cue_times_ms];
     const title = data.show_title ? `${data.show_title} · ${data.title}` : data.title;
     const badges = el("p", { class: "tags" },
@@ -44,7 +58,7 @@ pages["cue-points"] = async (root) => {
         data.admin_override ? "File changed since override" : "File changed since scan") : "");
     const timeline = el("div");
     const list = el("ol", { class: "cues" });
-    const redraw = () => timeline.replaceChildren(cueTimeline(times, data.duration_ms));
+    const redraw = () => timeline.replaceChildren(cueTimeline(times, data.duration_ms, data.fade_times_ms));
     const drawList = () => {
       list.replaceChildren(...times.map((ms, index) => {
         const input = el("input", { type: "text", id: `cue-${index + 1}`, value: ms === null ? "" : cueText(ms),
@@ -86,6 +100,30 @@ pages["cue-points"] = async (root) => {
       el("p", { class: "muted" }, `Length ${data.duration_ms ? cueText(data.duration_ms) : "unknown"} · ` +
         `last scanned ${timeText(data.scanned_at)}`),
       badges, timeline, list, el("p", { class: "actions" }, add, save, rescan), message,
+      foundList("Fades", data.fade_times_ms), foundList("Chapters", data.chapter_times_ms),
+      el("p", {}, el("a", { href: "/admin/content" }, "Back to Content")));
+  };
+  const showUnscanned = (data) => {
+    const title = data.show_title ? `${data.show_title} · ${data.title}` : data.title;
+    const scanNow = el("button", { type: "button", class: "pure-button pure-button-primary" }, "Scan now");
+    scanNow.addEventListener("click", async () => {
+      scanNow.disabled = true;
+      message.textContent = "Scanning the file…";
+      try {
+        const next = await api("POST", `${path}/cue-scans`);
+        root.replaceChildren();
+        show(next);
+        message.textContent = "Scanned.";
+      } catch (problem) {
+        message.textContent = problem.message;
+        scanNow.disabled = false;
+      }
+    });
+    root.append(el("h1", {}, "Cue points"), el("p", {}, title),
+      el("p", { class: "tags" }, el("span", { class: "tag warning" }, "Not scanned")),
+      el("p", { class: "muted" }, "This episode hasn't been scanned, so it has no cue points. " +
+        "Its break time comes after the episode until it is scanned."),
+      el("p", { class: "actions" }, scanNow), message,
       el("p", {}, el("a", { href: "/admin/content" }, "Back to Content")));
   };
   show(await api("GET", `${path}/cue-points`));
