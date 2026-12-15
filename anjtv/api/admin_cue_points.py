@@ -132,6 +132,12 @@ def rescan(media_item_id: int) -> dict[str, Any]:
         with db.transaction() as connection:
             store.clear_override(connection, media_item_id)
             store.save_scan(
-                connection, media_item_id, result.source, result.cue_times_ms, stamp
+                connection,
+                media_item_id,
+                result.source,
+                result.cue_times_ms,
+                stamp,
+                result.fade_times_ms,
+                result.chapter_times_ms,
             )
             return _view(connection, item)

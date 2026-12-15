@@ -1,8 +1,9 @@
 """Find a video file's natural ad-break cue points (REQ-038).
 
-Chapter markers win when the file has usable ones. Otherwise one ffmpeg pass over a scaled-down
-picture finds black stretches and silences; a cue point is the middle of each moment that is
-both black and silent, so dark scenes with sound (and quiet scenes with picture) don't count.
+Every file gets both passes (SPEC-003 revision 4): its chapter markers, and one ffmpeg pass over a
+scaled-down picture that finds its fades, the middle of each moment that is both black and silent,
+so dark scenes with sound (and quiet scenes with picture) don't count. The cue points are the
+chapter markers when any are usable, else the fades.
 """
 
 from __future__ import annotations
@@ -11,7 +12,7 @@ import json
 import logging
 import re
 import subprocess
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 EDGE_S = 60.0  # no cue point this close to the start or the end
 MIN_SEGMENT_S = 60.0  # no segment shorter than this between cue points
@@ -41,6 +42,8 @@ class Probe:
 class Result:
     source: str  # chapters, black_silence or none
     cue_times_ms: list[int]
+    fade_times_ms: list[int] = field(default_factory=list)
+    chapter_times_ms: list[int] = field(default_factory=list)
 
 
 def _run(cmd: list[str], timeout_s: float) -> subprocess.CompletedProcess[str]:
@@ -134,13 +137,20 @@ def scan_black_silence(path: str, info: Probe) -> list[float]:
     return black_silence_midpoints(result.stderr, has_audio=info.has_audio)
 
 
+def _ms(times_s: list[float]) -> list[int]:
+    return [int(t * 1000) for t in times_s]
+
+
 def detect(path: str) -> Result:
-    """Chapters if any survive the 60 s rules, else black with silence, else none."""
+    """Fades and chapters, both always; cue points are the chapters if any survive the 60 s
+    rules, else the fades, else none."""
     info = probe(path)
-    chapters = keep_usable([s for s in info.chapter_starts_s if s > 0], info.duration_s)
+    chapters = _ms(
+        keep_usable([s for s in info.chapter_starts_s if s > 0], info.duration_s)
+    )
+    fades = _ms(keep_usable(scan_black_silence(path, info), info.duration_s))
     if chapters:
-        return Result("chapters", [int(c * 1000) for c in chapters])
-    cues = keep_usable(scan_black_silence(path, info), info.duration_s)
-    if cues:
-        return Result("black_silence", [int(c * 1000) for c in cues])
-    return Result("none", [])
+        return Result("chapters", chapters, fades, chapters)
+    if fades:
+        return Result("black_silence", fades, fades, chapters)
+    return Result("none", [], fades, chapters)

@@ -74,6 +74,19 @@ def test_changed_scan_skips_unchanged_and_rescans_replaced(library, capsys):
 
 
 @pytest.mark.req("REQ-038")
+def test_row_from_before_revision_4_is_scanned_again(library, capsys):
+    """SPEC-003 revision 4: a row with no fade list counts as not scanned."""
+    files, calls = library
+    _run(capsys, "--all-changed")
+    with db.transaction() as connection:
+        connection.execute(
+            "UPDATE anjtv_cue_points SET fade_times_ms = NULL WHERE media_item_id = 1"
+        )
+    _run(capsys, "--all-changed")
+    assert len(calls) == 3 and calls[-1] == str(files[1])
+
+
+@pytest.mark.req("REQ-038")
 def test_modified_time_alone_counts_as_changed(library, capsys):
     files, calls = library
     _run(capsys, "--all-changed")
