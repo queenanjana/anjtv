@@ -66,9 +66,9 @@
 - WHEN a media item on an `even` channel has more cue points than the slot has breaks THE SYSTEM SHALL use, for each break, the unused cue point closest in time to an even split of the episode (break k of n aims at k/(n+1) of its length).
 - WHEN a media item on an `even` channel has fewer cue points than the slot has breaks THE SYSTEM SHALL use every cue point and fill the slot's spare time with longer breaks, not extra breaks.
 - WHEN a media item has no cue points (`none` or `not_scanned`), on any channel, THE SYSTEM SHALL play the episode without a break and put all of the slot's spare time in one break after it ends. (Revision 4: its breaks were spaced evenly.)
-- WHEN a media item airs on a `sitcom` channel THE SYSTEM SHALL break the episode only at its fades (or at its admin-set cue times, REQ-039), and SHALL NOT break at a chapter marker with no fade within 5 s of it. (Revision 4)
-- WHEN a media item on a `sitcom` channel has fades between 60 s and 240 s THE SYSTEM SHALL put the opening break at one of them: the earliest one within 5 s of a chapter marker, else the earliest. (Revision 4)
-- WHEN a media item on a `sitcom` channel has fades between 35 % and 65 % of its length THE SYSTEM SHALL put the act break at one of them: of those within 5 s of a chapter marker (or all of them if none is), the one nearest half its length. (Revision 4)
+- WHEN a media item airs on a `sitcom` channel THE SYSTEM SHALL break the episode only at its fades (or at its admin-set cue times, REQ-039), and SHALL NOT use its chapter markers. (Revision 4)
+- WHEN a media item on a `sitcom` channel has fades between 60 s and 240 s THE SYSTEM SHALL put the opening break at the earliest of them. (Revision 4)
+- WHEN a media item on a `sitcom` channel has fades between 35 % and 65 % of its length THE SYSTEM SHALL put the act break at the one nearest half its length. (Revision 4)
 - WHEN a media item airs on a `sitcom` channel THE SYSTEM SHALL always put a break after the episode ends, and SHALL give each of the three breaks (opening, act, end) a third of the slot's spare time, as near as whole clips allow; a break whose window has no fade is left out and its third goes to the end break, so an item with no fades in either window plays without a break. (Revision 4)
 - WHEN the admin starts "Move breaks to cue points" (console Sync page, or `POST /v1/admin/rebuilds` with `"mode": "cues"`) THE SYSTEM SHALL, for every scheduled program that hasn't started yet, move its breaks by the rules above for its channel's pattern and its item's current cue points (which can split an end break into breaks inside the episode, or join breaks into one at the end), keeping the program's start and end time, which program airs, and the same commercials and filler in the same order; programs already on air stay as they are, and the run is recorded in the sync/rebuild history (kind `rebuild`, `mode` `cues`). (Revision 3; revision 4 adds the patterns and breaks at the end.)
 - WHEN a scan stores a media item's cue points (background scan or "Remove override and rescan"), or the admin saves an override, THE SYSTEM SHALL straight away move the breaks of that item's scheduled programs that haven't started, as "Move breaks to cue points" does; WHEN a channel's break pattern changes, or a build or schedule extension adds programs, THE SYSTEM SHALL do the same for that channel's programs that haven't started. (Revision 4)
@@ -191,7 +191,7 @@ Blocks that play several files, and programs already on air, are left alone.
 - **Upstream code.** `clip_break_points` is in our FS42 fork; the change is small and keeps its inputs and outputs.
 - **Revision 4: missed fades.** Some episodes cut straight from the theme to a scene with no fade. They get no opening break and a longer end break. Fix one by hand with an override, which counts as fades on a `sitcom` channel.
 - **Revision 4: scan cost.** Files with chapters now get the full black and silence pass too, about 15 s to 2 min per sitcom episode on production. Scheduled episodes still go first, and the schedule runs 8 days ahead, so an airing episode is normally scanned days before it airs.
-- **Revision 4: the 5 s chapter tolerance.** Encoders place chapter marks near, not exactly on, the black frame. 5 s is a starting value; it can be tuned in a later direct update if real episodes need it.
+- **Revision 4: no chapters on `sitcom` channels.** A tie-break that preferred fades with a chapter marker within 5 s was proposed and dropped in review (Anjana): it saved nothing, since every file gets the fade pass anyway, and wasn't backed by data. Chapters still set `even` channels' cue points and are shown on the Cue points page.
 - **Alternatives.** Keeping cue points only in FS42's tables (keyed by path, with no tie to Plex items and no override) was rejected: Anjana wants them in anjtv's tables, editable. Plex markers and comskip are out of scope (above).
 
 ## Test Plan
@@ -199,7 +199,7 @@ Fixture: `tests/acceptance/cue_points/conftest.py` makes four 22-minute clips on
 1. chapters at 264 s, 528 s, 792 s and 1056 s;
 2. black and silence together at 400 s, 800 s and 1100 s, plus a black stretch with sound at 600 s;
 3. no chapters, black or silence;
-4. (revision 4) fades at 120, 200, 600, 700 and 1000 s and chapter markers at 200, 400, 600 and 1000 s: on a `sitcom` channel the opening break is at 200 s and the act break at 600 s.
+4. (revision 4) fades at 120, 200, 600, 700 and 1000 s and chapter markers at 200, 400, 600 and 1000 s: on a `sitcom` channel the opening break is at 120 s (the earliest fade in 60–240 s) and the act break at 700 s (the fade nearest 660 s); the chapter markers at 200 and 600 s don't change that.
 
 Revision 4 also makes a never-scanned copy of clip 4 (`unscanned_item`), with background scans paused while it exists, and sets a channel's `break_pattern` through the channel API.
 
@@ -230,7 +230,7 @@ Revision 4 also makes a never-scanned copy of clip 4 (`unscanned_item`), with ba
 | REQ-039 | `cue_points/test_cue_admin.py::test_req039_console_shows_and_edits_cue_points` | |
 | REQ-031 (rev 4) | `cue_points/test_sitcom_breaks.py::test_req031_break_pattern_set_on_channel` | channel schema `break_pattern` |
 | REQ-031 (rev 4) | `cue_points/test_sitcom_breaks.py::test_req031_break_pattern_in_the_console` | |
-| REQ-031 (rev 4) | `cue_points/test_sitcom_breaks.py::test_req031_sitcom_opening_and_act_breaks_at_fades` | window and chapter-preference picks |
+| REQ-031 (rev 4) | `cue_points/test_sitcom_breaks.py::test_req031_sitcom_opening_and_act_breaks_at_fades` | window picks |
 | REQ-031 (rev 4) | `cue_points/test_sitcom_breaks.py::test_req031_sitcom_chapters_without_fades_not_used` | |
 | REQ-031 (rev 4) | `cue_points/test_sitcom_breaks.py::test_req031_sitcom_three_equal_breaks_with_one_at_the_end` | dealing clips into breaks |
 | REQ-031 (rev 4) | `cue_points/test_sitcom_breaks.py::test_req031_sitcom_missing_window_time_goes_to_end` | |

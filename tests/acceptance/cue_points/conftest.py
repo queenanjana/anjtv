@@ -7,7 +7,7 @@ Four generated 22-minute clips live in ACCEPTANCE_CUE_MEDIA_DIR on the backend h
   2 black/silence: black frames with silence at 400, 800 and 1100 s; black with sound at 600 s
   3 plain:         no chapters, black frames or silence
   4 sitcom:        fades (black with silence) at 120, 200, 600, 700 and 1000 s; chapter markers at
-                   200, 400, 600 and 1000 s (SPEC-003 revision 4: opening break 200 s, act break 600 s)
+                   200, 400, 600 and 1000 s (SPEC-003 revision 4: opening break 120 s, act break 700 s)
 """
 import os
 import uuid
@@ -23,8 +23,8 @@ GAP_S = 1.5  # length of each black/silent gap in clip 2
 TOLERANCE_MS = 1000
 SITCOM_FADES_S = [120, 200, 600, 700, 1000]
 SITCOM_CHAPTERS_S = [200, 400, 600, 1000]
-SITCOM_OPENING_S = 200  # the earliest fade in 60-240 s with a chapter marker on it
-SITCOM_ACT_S = 600  # of the fades in 35-65 % with a chapter marker on them, the nearest 660 s
+SITCOM_OPENING_S = 120  # the earliest fade in 60-240 s (chapters are not used on sitcom channels)
+SITCOM_ACT_S = 700  # the fade in 35-65 % nearest 660 s, though 600 s has a chapter marker
 
 CLIPS = {
     "chapters": "1_chapters.mp4",
