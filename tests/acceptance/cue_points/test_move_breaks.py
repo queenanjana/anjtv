@@ -1,3 +1,9 @@
+# Change history
+# 2026-12-15T04:00:00.000Z SPEC-003 revision 4 (REQ-031): test_req031_no_cue_points_stay_as_they_are
+#   asserted that a move leaves an item with no cue points as built (then evenly spaced); revision 4
+#   changes REQ-031 so such an item's breaks are all at the end, built and moved alike; now asserts
+#   no cut before and after the move. Pending until SPEC-003 revision 4 is built.
+#   Approved by: pending (SPEC-003 revision 4 PR).
 """[REQ-031][SPEC-003] Move breaks to cue points in the schedule already built (revision 3).
 
 The channel is built while the item has no stored cue points only if no earlier test scanned it,
@@ -52,14 +58,15 @@ def test_req031_move_breaks_in_place(api, admin, cue_items, scan, single_item_ch
 
 
 @pytest.mark.req("REQ-031")
+@pytest.mark.pending
 def test_req031_no_cue_points_stay_as_they_are(api, admin, cue_items, scan, single_item_channel):
-    """[REQ-031][SPEC-003] An item with no cue points keeps its evenly spaced breaks."""
+    """[REQ-031][SPEC-003] An item with no cue points keeps all its break time at the end."""
     item = cue_items["plain"]
     scan("--media-item-id", str(item["media_item_id"]))
     number = single_item_channel(item, 97)
-    before = _next_airing_cuts_ms(api, number)
+    assert _next_airing_cuts_ms(api, number) == []
     assert _move(admin).status_code == 200
-    assert _next_airing_cuts_ms(api, number) == before
+    assert _next_airing_cuts_ms(api, number) == []
 
 
 @pytest.fixture

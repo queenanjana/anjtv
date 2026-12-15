@@ -1,3 +1,9 @@
+# Change history
+# 2026-12-15T04:00:00.000Z SPEC-003 revision 4 (REQ-031): test_req031_no_cue_points_spaced_evenly
+#   asserted evenly spaced breaks for a file with no cue points; it would fail because revision 4
+#   changes REQ-031 to put all of such a file's break time after the episode; renamed
+#   test_req031_no_cue_points_breaks_at_end, now asserts no cut and one break at the end.
+#   Pending until SPEC-003 revision 4 is built. Approved by: pending (SPEC-003 revision 4 PR).
 """[REQ-031][SPEC-003] Commercial breaks at natural cue points.
 
 Each test builds a channel whose only content is one generated clip, then reads the program
@@ -56,11 +62,12 @@ def test_req031_extra_cue_points_chosen_by_time(api, cue_items, scan, single_ite
 
 
 @pytest.mark.req("REQ-031")
-def test_req031_no_cue_points_spaced_evenly(api, cue_items, scan, single_item_channel):
-    """[REQ-031][SPEC-003] A file with no cue points still gets evenly spaced breaks."""
+@pytest.mark.pending
+def test_req031_no_cue_points_breaks_at_end(api, cue_items, scan, single_item_channel):
+    """[REQ-031][SPEC-003] A file with no cue points plays without a break, then all break time at the end."""
+    from tests.acceptance.cue_points.conftest import airing
+
     item = cue_items["plain"]
     scan("--media-item-id", str(item["media_item_id"]))
-    cuts = _cut_points_ms(api, single_item_channel(item, 93))
-    assert cuts, "expected at least one break"
-    step = LENGTH_S * 1000 / (len(cuts) + 1)
-    assert all(abs(c - step * (i + 1)) <= TOLERANCE_MS for i, c in enumerate(cuts))
+    cuts, breaks = airing(api, single_item_channel(item, 93))
+    assert cuts == [] and len(breaks) == 1
