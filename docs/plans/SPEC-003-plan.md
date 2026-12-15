@@ -4,7 +4,7 @@
 - Status: In Review
 - Author: Claude (for Anjana)
 - Created: 2026-12-14T17:35:00.000Z
-- PR: #111, revision 4: pending
+- PR: #111, revision 4: #125
 - Approved by: 223433117+queenanjana@users.noreply.github.com (chat) for revision 1, revision 2 and revision 3; revision 4 not yet approved
 - Approved at: 2026-12-14T17:42:10.000Z (revision 1); 2026-12-14T20:50:27.000Z (revision 2); 2026-12-14T21:30:01.000Z (revision 3)
 
@@ -450,4 +450,4 @@ Phase 5 needs phase 4. Phase 4 adds two columns (a data model change), so its PR
 |---|---|---|---|---|---|
 | 2026-12-14T20:30:00.000Z | PHASE-01 gains UC-010 (scheduled episodes first) and UC-011 (budget in the console, default 4 hours) | SPEC-003 revision 2: the production library is 34,682 items, not ~1,800 | #116 | 223433117+queenanjana@users.noreply.github.com (chat, 2026-12-14T20:50:27.000Z) | UC-010, UC-011 added; UC-002 default budget 240 |
 | 2026-12-14T21:29:00.000Z | PHASE-02 gains UC-012 (move breaks to cue points without a rebuild) | SPEC-003 revision 3 (Anjana) | #119 | 223433117+queenanjana@users.noreply.github.com (chat, 2026-12-14T21:30:01.000Z) | UC-012 added |
-| 2026-12-15T04:10:00.000Z | Adds PHASE-04 (UC-013 to UC-016) and PHASE-05 (UC-017, UC-018); deprecates UC-006 | SPEC-003 revision 4 (Anjana): sitcom breaks at fades, breaks at the end with no cue points, moves after scans, scan status | pending | not yet approved | UC-006 deprecated; UC-013 to UC-018 added |
+| 2026-12-15T04:10:00.000Z | Adds PHASE-04 (UC-013 to UC-016) and PHASE-05 (UC-017, UC-018); deprecates UC-006 | SPEC-003 revision 4 (Anjana): sitcom breaks at fades, breaks at the end with no cue points, moves after scans, scan status | #125 | not yet approved | UC-006 deprecated; UC-013 to UC-018 added |
