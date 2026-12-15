@@ -389,7 +389,7 @@ See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
 - Interfaces: `screen:LiveTv` · `GET /v1/media/{media_id}`
 
 ### REQ-040: English audio track first
-- Status: Proposed
+- Status: Implemented
 - Acceptance criteria:
   - WHEN a channel plays a segment whose file has an English audio track (language `en` or `eng`) THE SYSTEM SHALL play that track, even when another track is marked as the default.
   - WHEN the file has no English audio track THE SYSTEM SHALL play the track the file marks as default, or the first one, as before.
@@ -400,7 +400,7 @@ See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
 - Interfaces: `screen:LiveTv` · `GET /v1/media/{media_id}`
 
 ### REQ-041: English subtitles
-- Status: Proposed
+- Status: Implemented
 - Acceptance criteria:
   - WHEN subtitles are on and the playing file has an English subtitle track inside it (text or image) THE SYSTEM SHALL show it.
   - WHEN subtitles are on and the file has no English subtitle track inside it but Plex lists an English external subtitle for that media item THE SYSTEM SHALL show the Plex subtitle, timed to the file, from the live position.
@@ -415,7 +415,7 @@ See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
 - Interfaces: `screen:LiveTv` · `GET /v1/channels/{channel_number}/now-playing` · `GET /v1/subtitles/{subtitle_id}` · `field:segment.subtitles` · `table:anjtv_subtitle_streams` · `cli:anjtv-sync`
 
 ### REQ-042: Subtitles toggle in the Guide
-- Status: Proposed
+- Status: Implemented
 - Acceptance criteria:
   - WHEN the Guide is open THE SYSTEM SHALL show a "Subtitles: Off" / "Subtitles: On" button next to "My anjtv"; Up from the first row then Right focuses it, and OK switches it.
   - WHEN the toggle is switched THE SYSTEM SHALL apply it straight away to the channel playing behind the Guide and to every channel tuned after it.
@@ -478,6 +478,7 @@ See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
 ## Changelog
 <!-- Newest first. ISO 8601 UTC. One line per change: what changed and why. -->
 - 2026-12-15T01:55:00.000Z REQ-017 (bug fix): the TV app re-reads now-playing every 30 s and replaces queued segments that changed, retuning if the playing one did. Before, a refresh only appended segments with new start times, so breaks moved after the app had queued a program (19:30 CST Golden Girls on 2026-12-14) still played at their old places.
+- 2026-12-15T01:08:44.000Z: REQ-040, REQ-041 and REQ-042 Implemented (SPEC-006, both phases released as `release-2026-12-14.10`, deployed to prod); SPEC-006 Implemented, plan rows Released.
 - 2026-12-14T23:40:00.000Z SPEC-003-PHASE-03: view, override and rescan cue points built (REQ-039): `GET`/`PUT /v1/admin/media-items/{media_item_id}/cue-points`, `POST …/cue-scans`, the console's Cue points page linked from each Content item; `test_cue_admin.py` enabled (corrected to the built console: Content items are a list, the filter sits under Filters, its first option is Any; the list key is `media_items`) and linked. Status stays Proposed until the phase is released.
 - 2026-12-14T21:55:00.000Z SPEC-003-PHASE-02: "Move breaks to cue points" built (REQ-031 revision 3): `anjtv-build --move-breaks`, `POST /v1/admin/rebuilds` `"mode": "cues"` and the Sync page button; `test_move_breaks.py` enabled and linked.
 - 2026-12-14T21:50:00.000Z: REQ-032 bug fix (direct update): `GET /v1/sync-runs/latest` (and a waited `POST /v1/admin/rebuilds`) now include the run's `summary`, so the history shows a run's mode as REQ-032 says; it was left out of the latest run.

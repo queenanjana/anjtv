@@ -1,6 +1,6 @@
 # SPEC-006: English audio and subtitles
 
-- Status: Approved
+- Status: Implemented
 - Author: Claude (for Anjana)
 - Created: 2026-12-14T17:50:00.000Z
 - Revised: 2026-12-14T17:55:00.000Z (Anjana: English only, in-file and/or Plex subtitles, no folder scan; off means none)

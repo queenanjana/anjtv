@@ -1,7 +1,7 @@
 # SPEC-006 Implementation Plan: English audio and subtitles
 
 - Spec: [SPEC-006](../specs/SPEC-006-english-audio-subtitles.md)
-- Status: Approved
+- Status: Implemented
 - Author: Claude (for Anjana)
 - Created: 2026-12-14T18:25:00.000Z
 - PR: #115
@@ -134,14 +134,14 @@
 ## Status
 | Phase | Use case | Task | Phase PR | State |
 |---|---|---|---|---|
-| PHASE-01 | UC-001 | T01 | #117 | Done |
-| PHASE-01 | UC-001 | T02 | #117 | Done |
-| PHASE-01 | UC-002 | T01 | #117 | Done |
-| PHASE-01 | UC-002 | T02 | #117 | Done |
-| PHASE-02 | UC-003 | T01 | #120 | Done |
-| PHASE-02 | UC-003 | T02 | #120 | Done |
-| PHASE-02 | UC-003 | T03 | #120 | Done |
-| PHASE-02 | UC-004 | T01 | #120 | Done |
+| PHASE-01 | UC-001 | T01 | #117 | Released |
+| PHASE-01 | UC-001 | T02 | #117 | Released |
+| PHASE-01 | UC-002 | T01 | #117 | Released |
+| PHASE-01 | UC-002 | T02 | #117 | Released |
+| PHASE-02 | UC-003 | T01 | #120 | Released |
+| PHASE-02 | UC-003 | T02 | #120 | Released |
+| PHASE-02 | UC-003 | T03 | #120 | Released |
+| PHASE-02 | UC-004 | T01 | #120 | Released |
 
 ## Risks and Open Questions
 - Media3 side-loaded subtitles need the device token on the request. The app's OkHttp client already adds it for `/v1/media`; the subtitle URL goes through the same data source factory.
