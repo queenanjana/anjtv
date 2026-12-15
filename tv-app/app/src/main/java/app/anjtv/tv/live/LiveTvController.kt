@@ -52,6 +52,7 @@ class LiveTvController(
     private val digits = DigitEntry()
     private var debugJob: Job? = null
     private var watchJob: Job? = null
+    private var refreshJob: Job? = null
     private var preferred: Int? = null
     private val cursor = TuneCursor()
 
@@ -123,6 +124,15 @@ class LiveTvController(
         }
         debugJob = debugJob ?: scope.launch { reportDebugState() }
         watchJob = watchJob ?: scope.launch { watchBackend() }
+        refreshJob = refreshJob ?: scope.launch { refreshQueue() }
+    }
+
+    /** Breaks moved after segments were queued are picked up within [REFRESH_MS] (REQ-017). */
+    private suspend fun refreshQueue() {
+        while (scope.isActive) {
+            delay(REFRESH_MS)
+            if (!failed) topUp()
+        }
     }
 
     /**
@@ -200,13 +210,14 @@ class LiveTvController(
         }
     }
 
+    /** Refreshes the queue from now-playing (REQ-017): when it runs low, and every [REFRESH_MS]. */
     private suspend fun topUp() {
         val number = channel?.number ?: return
         val generation = cursor.generation
         val nowPlaying = call { api.nowPlaying(number) } ?: return
         // A channel change while this was loading: these clips belong to the old channel.
         if (!cursor.isCurrent(generation)) return
-        player.append(LivePlaylist.newClips(player.queuedKeys, LivePlaylist.clips(nowPlaying, backendUrl, clock.now())))
+        player.apply(LivePlaylist.refresh(player.queuedClips, LivePlaylist.clips(nowPlaying, backendUrl, clock.now())))
     }
 
     private fun onSegment(segment: Segment) {
@@ -248,6 +259,7 @@ class LiveTvController(
         digitJob?.cancel()
         bannerJob?.cancel()
         watchJob?.cancel()
+        refreshJob?.cancel()
         debugJob?.cancel()
         account.close()
         player.release()
@@ -257,5 +269,6 @@ class LiveTvController(
         const val BANNER_MS = 5_000L
         const val HEARTBEAT_MS = 5_000L
         const val RETRY_MS = 10_000L
+        const val REFRESH_MS = 30_000L
     }
 }
