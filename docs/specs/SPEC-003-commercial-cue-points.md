@@ -1,6 +1,6 @@
 # SPEC-003: Commercial breaks at each episode's natural cue points
 
-- Status: In Review
+- Status: Approved
 - Author: Claude (for Anjana)
 - Created: 2026-12-13T13:25:00.000Z
 - Revised: 2026-12-14T17:15:00.000Z (design written; admin view, override and rescan added at Anjana's request)
@@ -8,8 +8,8 @@
 - Revision 3: 2026-12-14T21:29:00.000Z (Anjana: move breaks to cue points in the schedule already built, without a rebuild)
 - Revision 4: 2026-12-15T04:00:00.000Z (Anjana: a sitcom break pattern with breaks only at fades to black; breaks at the end for episodes with no cue points, on every channel; breaks moved automatically after each scan; scanned / unscanned status and filter in the console)
 - PR: #91, revision 2: #116, revision 3: #119, revision 4: #124
-- Approved by: 223433117+queenanjana@users.noreply.github.com (chat) for revision 1, revision 2 and revision 3; revision 4 not yet approved
-- Approved at: 2026-12-14T17:20:43.000Z (revision 1); 2026-12-14T20:36:44.000Z (revision 2); 2026-12-14T21:30:01.000Z (revision 3)
+- Approved by: 223433117+queenanjana@users.noreply.github.com (chat) for revision 1, revision 2, revision 3 and revision 4
+- Approved at: 2026-12-14T17:20:43.000Z (revision 1); 2026-12-14T20:36:44.000Z (revision 2); 2026-12-14T21:30:01.000Z (revision 3); 2026-12-15T04:05:37.000Z (revision 4)
 - Requirements: adds REQ-031, REQ-038, REQ-039 · changes REQ-031, REQ-038, REQ-039 (revision 4) · retires none
 - Interfaces: `cli:anjtv-build` · `cli:anjtv-sync` · `cli:anjtv-cue-scan` · `table:anjtv_cue_points` · `table:anjtv_media_items` · `file:/etc/anjtv/anjtv.env` · `table:anjtv_settings` · `GET /v1/admin/cue-scan-settings` · `PUT /v1/admin/cue-scan-settings` · `screen:AdminSync` · `GET /v1/admin/media-items` · `GET /v1/admin/media-items/{media_item_id}/cue-points` · `PUT /v1/admin/media-items/{media_item_id}/cue-points` · `POST /v1/admin/media-items/{media_item_id}/cue-scans` · `screen:AdminContent` · `screen:AdminCuePoints` · `GET /v1/channels/{channel_number}/now-playing` · `GET /v1/guide` · `table:anjtv_channels` · `table:liquid_blocks` · `POST /v1/admin/channels` · `PATCH /v1/admin/channels/{channel_number}` · `screen:AdminChannels`
 - Supersedes: none
