@@ -2,8 +2,8 @@
 # 2026-12-15T04:00:00.000Z SPEC-003 revision 4 (REQ-039): test_req039_console_shows_and_edits_cue_points
 #   chose the Cue points filter option "None or not scanned (even spacing)"; revision 4 changes
 #   REQ-031 so those items' breaks come at the end, and the option reads "None or not scanned
-#   (breaks at end)"; now selects that label, pending until SPEC-003 revision 4 is built.
-#   Approved by: pending (SPEC-003 revision 4 PR).
+#   (breaks at end)"; now selects that label; enabled by SPEC-003-UC-014-T02.
+#   Approved by: 223433117+queenanjana@users.noreply.github.com (chat).
 """[REQ-039][SPEC-003] View, override and rescan cue points (admin API and console)."""
 import os
 

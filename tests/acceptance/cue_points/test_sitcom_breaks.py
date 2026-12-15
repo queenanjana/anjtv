@@ -13,7 +13,7 @@ from tests.acceptance.cue_points.conftest import (
     close_to,
 )
 
-pytestmark = [pytest.mark.spec("SPEC-003"), pytest.mark.pending]
+pytestmark = [pytest.mark.spec("SPEC-003")]
 
 CLIP_SLACK_MS = 15_000  # breaks are whole clips, so a share can be off by about one clip
 
@@ -25,6 +25,7 @@ def _guide(api, number):
 
 
 @pytest.mark.req("REQ-031")
+@pytest.mark.pending  # SPEC-003-PHASE-05
 def test_req031_break_pattern_set_on_channel(admin):
     """[REQ-031][SPEC-003] A channel stores its break pattern; even is the default; others get 422."""
     number = 91
@@ -45,6 +46,7 @@ def test_req031_break_pattern_set_on_channel(admin):
 
 
 @pytest.mark.req("REQ-031")
+@pytest.mark.pending  # SPEC-003-PHASE-05
 def test_req031_sitcom_opening_and_act_breaks_at_fades(api, cue_items, scan, single_item_channel):
     """[REQ-031][SPEC-003] Opening break at the fade in 1:00-4:00, act break at the fade near the middle."""
     item = cue_items["sitcom"]
@@ -55,6 +57,7 @@ def test_req031_sitcom_opening_and_act_breaks_at_fades(api, cue_items, scan, sin
 
 
 @pytest.mark.req("REQ-031")
+@pytest.mark.pending  # SPEC-003-PHASE-05
 def test_req031_sitcom_three_equal_breaks_with_one_at_the_end(api, cue_items, scan, single_item_channel):
     """[REQ-031][SPEC-003] Opening, act and end breaks each get about a third of the spare time."""
     item = cue_items["sitcom"]
@@ -66,6 +69,7 @@ def test_req031_sitcom_three_equal_breaks_with_one_at_the_end(api, cue_items, sc
 
 
 @pytest.mark.req("REQ-031")
+@pytest.mark.pending  # SPEC-003-PHASE-05
 def test_req031_sitcom_missing_window_time_goes_to_end(api, cue_items, scan, single_item_channel):
     """[REQ-031][SPEC-003] No fade in 1:00-4:00: no opening break, and its third goes to the end break."""
     item = cue_items["black_silence"]  # fades at 400, 800 and 1100 s: only 800 s is in the act window
@@ -78,6 +82,7 @@ def test_req031_sitcom_missing_window_time_goes_to_end(api, cue_items, scan, sin
 
 
 @pytest.mark.req("REQ-031")
+@pytest.mark.pending  # SPEC-003-PHASE-05
 def test_req031_sitcom_chapters_without_fades_not_used(api, cue_items, scan, single_item_channel):
     """[REQ-031][SPEC-003] Chapter markers with no fade under them never break the episode."""
     item = cue_items["chapters"]
@@ -94,6 +99,7 @@ def test_req031_unscanned_item_breaks_at_end(api, unscanned_item, single_item_ch
 
 
 @pytest.mark.req("REQ-031")
+@pytest.mark.pending  # SPEC-003-PHASE-05
 def test_req031_scan_moves_upcoming_breaks(api, unscanned_item, scan, single_item_channel):
     """[REQ-031][SPEC-003] A finished scan moves the episode's upcoming breaks with no admin action."""
     number = single_item_channel(unscanned_item, 85, "sitcom")
@@ -106,6 +112,7 @@ def test_req031_scan_moves_upcoming_breaks(api, unscanned_item, scan, single_ite
 
 
 @pytest.mark.req("REQ-031")
+@pytest.mark.pending  # SPEC-003-PHASE-05
 def test_req031_override_moves_upcoming_breaks(api, admin, cue_items, scan, single_item_channel, clear_overrides):
     """[REQ-031][SPEC-003] Saving an override moves breaks straight away; on sitcom its times count as fades."""
     item = cue_items["sitcom"]
@@ -119,6 +126,7 @@ def test_req031_override_moves_upcoming_breaks(api, admin, cue_items, scan, sing
 
 
 @pytest.mark.req("REQ-031")
+@pytest.mark.pending  # SPEC-003-PHASE-05
 def test_req031_pattern_change_moves_upcoming_breaks(api, admin, cue_items, scan, single_item_channel):
     """[REQ-031][SPEC-003] Switching a channel to sitcom moves its upcoming breaks without a rebuild."""
     item = cue_items["sitcom"]
@@ -143,6 +151,7 @@ def page(base_url):
 
 
 @pytest.mark.req("REQ-031")
+@pytest.mark.pending  # SPEC-003-PHASE-05
 def test_req031_break_pattern_in_the_console(page, admin):
     """[REQ-031][SPEC-003] The Channels page sets a channel's break pattern."""
     import os
