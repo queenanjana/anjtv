@@ -2,6 +2,11 @@
 
 Newest first. One entry per released phase.
 
+## Fix: the TV picks up moved breaks (2026-12-15)
+- The TV app now checks the schedule every 30 seconds, and whenever its queue runs low. Queued segments that changed on the server (breaks moved to cue points, a program re-cut) are replaced before they play. If the segment playing now changed, the TV retunes at the live position.
+- Before, a refresh only added segments with new start times. A program's breaks moved after the TV had queued it still played at the old places: a mid-scene break, then the new break as well.
+- Install the new APK on each box. No server change.
+
 ## SPEC-003-PHASE-03: View, override and rescan cue points (2026-12-14)
 - Each item on the Content page has a **Cue points** link. Its page shows the cue points on a timeline and as times (H:MM:SS.mmm), with the source, when it was last scanned, and badges for **Admin override** and **File changed since override** (or since scan).
 - The admin can edit, add or remove times and **Save as override**: they're stored as source Manual and later scans keep them, even if the file is replaced. Times must be strictly increasing and inside the file, or the save is refused (422).
