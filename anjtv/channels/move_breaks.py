@@ -1,11 +1,16 @@
-"""Move breaks to cue points without a rebuild (REQ-031 revision 3, SPEC-003).
+"""Move breaks to cue points without a rebuild (REQ-031 revisions 3 and 4, SPEC-003).
 
 Like Refresh breaks (`break_refresh`), this edits FS42's stored plans (`liquid_blocks.plan_json`)
 in one transaction and never runs FS42's builder, so which program airs and when stays the same.
-For each block that hasn't started and plays one file in pieces with breaks between them, the
-pieces are re-cut at the file's cue points. The breaks keep their clips and order; with fewer cue
-points than breaks, neighbouring breaks are joined. The block plays the same clips for the same
-total time, so nothing after it moves. Bumps before the first piece or after the last stay put.
+For each block that hasn't started and plays one file (in one piece or several):
+1. its break clips, every entry after the first piece that isn't the file, form one list in order;
+   bumps before the first piece stay where they are;
+2. the cut points come from the file's cue points: break k of n at the unused cue point nearest
+   k/(n+1) of the file, n being the number of breaks FS42 would make; no cue points, no cuts;
+3. the file is re-cut at those points and the clips are dealt out in order, each break taking clips
+   while that brings it nearer its target length (the spare time shared out as FS42 does), and the
+   break after the file takes the rest.
+The block plays the same clips for the same total time, so nothing after it moves.
 """
 
 from __future__ import annotations
@@ -24,6 +29,9 @@ from anjtv.cues import fs42_export
 Entry = dict[str, Any]
 # A cut this close to where it already is counts as unchanged (floating point in stored plans).
 SAME_S = 0.01
+# FS42's `break_duration` (station_io default; anjtv sets no other): one break per 120 s of spare
+# time, at least one, when the file has cue points.
+BREAK_S = 120.0
 
 
 def pick(cues_s: list[float], breaks: int, start: float, end: float) -> list[float]:
@@ -39,54 +47,83 @@ def pick(cues_s: list[float], breaks: int, start: float, end: float) -> list[flo
     return sorted(chosen)
 
 
-def join(groups: list[list[Entry]], count: int) -> list[list[Entry]]:
-    """Join neighbouring breaks so there are `count`, as evenly as possible, keeping order."""
-    joined: list[list[Entry]] = [[] for _ in range(count)]
-    for index, group in enumerate(groups):
-        joined[index * count // len(groups)].extend(group)
-    return joined
+def deal(clips: list[Entry], targets: list[float]) -> list[list[Entry]]:
+    """One break per target, then the rest. Each break takes at least one clip, then each next
+    clip while that brings it nearer its target; with no clips left, later breaks are empty."""
+    groups: list[list[Entry]] = []
+    index = 0
+    for target in targets:
+        group: list[Entry] = []
+        total = 0.0
+        while index < len(clips):
+            length = float(clips[index]["duration"])
+            if group and abs(total + length - target) >= abs(total - target) - SAME_S:
+                break
+            group.append(clips[index])
+            total += length
+            index += 1
+        groups.append(group)
+    groups.append(clips[index:])
+    return groups
 
 
-def _split(
-    plan: list[Entry],
-) -> tuple[list[Entry], list[Entry], list[list[Entry]], list[Entry]] | None:
-    """(prefix, pieces, breaks between pieces, suffix), or None unless one file plays in pieces."""
+def _layout(plan: list[Entry]) -> tuple[list[Entry], list[Entry], list[Entry]] | None:
+    """(bumps before the file, its pieces, every clip after the first piece), or None unless the
+    block plays one file and has clips to place."""
     features = [i for i, e in enumerate(plan) if e.get("content_type") == "feature"]
-    if len(features) < 2 or len({plan[i]["path"] for i in features}) != 1:
+    if not features or len({plan[i]["path"] for i in features}) != 1:
         return None
-    breaks = [plan[a + 1 : b] for a, b in itertools.pairwise(features)]
-    if any(not group for group in breaks):
+    clips = [e for e in plan[features[0] :] if e.get("content_type") != "feature"]
+    if not clips:
         return None
-    pieces = [plan[i] for i in features]
-    return plan[: features[0]], pieces, breaks, plan[features[-1] + 1 :]
+    return plan[: features[0]], [plan[i] for i in features], clips
+
+
+def even_cuts(
+    cues_s: list[float], start: float, end: float, spare: float
+) -> tuple[list[float], list[float]]:
+    """(cut points, each break's target length) for the `even` pattern."""
+    cuts = pick(cues_s, max(1, int(spare / BREAK_S)), start, end)
+    return cuts, [spare / len(cuts)] * len(cuts) if cuts else []
+
+
+def _same(old: list[Entry], new: list[Entry]) -> bool:
+    if len(old) != len(new):
+        return False
+    for a, b in zip(old, new):
+        if a.get("path") != b.get("path") or a.get("content_type") != b.get(
+            "content_type"
+        ):
+            return False
+        if abs(float(a["skip"]) - float(b["skip"])) >= SAME_S:
+            return False
+    return True
 
 
 def recut(plan: list[Entry], cues_ms: list[int]) -> list[Entry] | None:
-    """The plan cut at cue points, or None when there's nothing to change."""
-    parts = _split(plan)
+    """The plan cut at cue points (or with every break after the file when there are none), or
+    None when there's nothing to change."""
+    parts = _layout(plan)
     if parts is None:
         return None
-    prefix, pieces, breaks, suffix = parts
+    prefix, pieces, clips = parts
     start = float(pieces[0]["skip"])
     end = float(pieces[-1]["skip"]) + float(pieces[-1]["duration"])
-    cuts = pick([t / 1000 for t in cues_ms], len(breaks), start, end)
-    if not cuts:
-        return None
-    if len(cuts) < len(breaks):
-        breaks = join(breaks, len(cuts))
-    old_cuts = [float(p["skip"]) for p in pieces[1:]]
-    if len(old_cuts) == len(cuts) and all(
-        abs(a - b) < SAME_S for a, b in zip(old_cuts, cuts)
-    ):
-        return None
+    spare = sum(float(c["duration"]) for c in clips)
+    cuts, targets = even_cuts([t / 1000 for t in cues_ms], start, end, spare)
+    groups = deal(clips, targets)
+    while (
+        len(groups) > 1 and not groups[-2]
+    ):  # clips ran out: drop the empty breaks' cuts
+        groups.pop(-2)
+        cuts.pop()
     bounds = [start, *cuts, end]
     template = {k: v for k, v in pieces[0].items() if k not in ("skip", "duration")}
     new = list(prefix)
-    for index, (a, b) in enumerate(itertools.pairwise(bounds)):
+    for (a, b), group in zip(itertools.pairwise(bounds), groups):
         new.append({**template, "skip": a, "duration": b - a})
-        if index < len(breaks):
-            new.extend(breaks[index])
-    return new + list(suffix)
+        new.extend(group)
+    return None if _same(plan, new) else new
 
 
 def move_breaks(
@@ -106,8 +143,7 @@ def move_breaks(
             features = [e for e in plan if e.get("content_type") == "feature"]
             if not features:
                 continue
-            times = cues.get(os.path.realpath(features[0]["path"]))
-            new = recut(plan, times) if times else None
+            new = recut(plan, cues.get(os.path.realpath(features[0]["path"]), []))
             if new is None:
                 continue
             connection.execute(
