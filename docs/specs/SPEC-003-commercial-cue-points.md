@@ -7,7 +7,7 @@
 - Revision 2: 2026-12-14T20:30:00.000Z (Anjana, after a test scan on production: the library is 34,682 items, not ~1,800; scan scheduled episodes first, 4-hour default budget, budget editable in the console)
 - Revision 3: 2026-12-14T21:29:00.000Z (Anjana: move breaks to cue points in the schedule already built, without a rebuild)
 - Revision 4: 2026-12-15T04:00:00.000Z (Anjana: a sitcom break pattern with breaks only at fades to black; breaks at the end for episodes with no cue points, on every channel; breaks moved automatically after each scan; scanned / unscanned status and filter in the console)
-- PR: #91, revision 2: #116, revision 3: #119, revision 4: pending
+- PR: #91, revision 2: #116, revision 3: #119, revision 4: #124
 - Approved by: 223433117+queenanjana@users.noreply.github.com (chat) for revision 1, revision 2 and revision 3; revision 4 not yet approved
 - Approved at: 2026-12-14T17:20:43.000Z (revision 1); 2026-12-14T20:36:44.000Z (revision 2); 2026-12-14T21:30:01.000Z (revision 3)
 - Requirements: adds REQ-031, REQ-038, REQ-039 · changes REQ-031, REQ-038, REQ-039 (revision 4) · retires none
