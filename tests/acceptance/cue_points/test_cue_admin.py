@@ -1,3 +1,9 @@
+# Change history
+# 2026-12-15T04:00:00.000Z SPEC-003 revision 4 (REQ-039): test_req039_console_shows_and_edits_cue_points
+#   chose the Cue points filter option "None or not scanned (even spacing)"; revision 4 changes
+#   REQ-031 so those items' breaks come at the end, and the option reads "None or not scanned
+#   (breaks at end)"; now selects that label, pending until SPEC-003 revision 4 is built.
+#   Approved by: pending (SPEC-003 revision 4 PR).
 """[REQ-039][SPEC-003] View, override and rescan cue points (admin API and console)."""
 import os
 
@@ -89,6 +95,7 @@ def page(base_url):
 
 
 @pytest.mark.req("REQ-039")
+@pytest.mark.pending
 def test_req039_console_shows_and_edits_cue_points(page, admin, cue_items, scan, clear_overrides):
     """[REQ-039][SPEC-003] The console lists cue sources, filters, edits an override and removes it."""
     from playwright.sync_api import expect
@@ -102,7 +109,7 @@ def test_req039_console_shows_and_edits_cue_points(page, admin, cue_items, scan,
     row = page.get_by_role("listitem").filter(has_text=item["title"])
     expect(row.get_by_text("Chapters")).to_be_visible()
     page.get_by_text("Filters").click()
-    page.get_by_label("Cue points").select_option(label="None or not scanned (even spacing)")
+    page.get_by_label("Cue points").select_option(label="None or not scanned (breaks at end)")
     expect(page.get_by_role("listitem").filter(has_text=item["title"])).to_have_count(0)
     page.get_by_label("Cue points").select_option(label="Any")
     page.get_by_role("listitem").filter(has_text=item["title"]).get_by_role("link", name="Cue points").click()
