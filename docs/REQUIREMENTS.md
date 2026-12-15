@@ -189,8 +189,9 @@ See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
 - Acceptance criteria:
   - WHEN the app opens or a channel is tuned THE SYSTEM SHALL start playback at the live position (within 2 seconds of the schedule) and keep playing across segment boundaries without returning to a menu.
   - WHEN the app reopens THE SYSTEM SHALL tune the last watched channel.
+  - WHEN segments the app has already queued change on the backend (breaks moved, a program re-cut) THE SYSTEM SHALL pick up the change within 30 seconds and before those segments play: queued segments that no longer match are replaced, and a change to the segment playing now retunes at the live position.
 - Specs: [SPEC-001](specs/SPEC-001-plex-channels-guide-google-tv.md)
-- Tests: `tests/acceptance/tv_app/test_live_tuning.py` (acceptance, pending)
+- Tests: `tests/acceptance/tv_app/test_live_tuning.py` (acceptance, pending), `tv-app/app/src/test/java/app/anjtv/tv/live/LivePlaylistTest.kt` (unit)
 - Interfaces: `screen:LiveTv` · `GET /v1/channels/{channel_number}/now-playing` · `GET /v1/media/{media_id}`
 
 ### REQ-018: Changing channels
@@ -476,6 +477,7 @@ See `.claude/rules/dev-standards/requirements-specs.md` for the workflow.
 
 ## Changelog
 <!-- Newest first. ISO 8601 UTC. One line per change: what changed and why. -->
+- 2026-12-15T01:55:00.000Z REQ-017 (bug fix): the TV app re-reads now-playing every 30 s and replaces queued segments that changed, retuning if the playing one did. Before, a refresh only appended segments with new start times, so breaks moved after the app had queued a program (19:30 CST Golden Girls on 2026-12-14) still played at their old places.
 - 2026-12-15T01:08:44.000Z: REQ-040, REQ-041 and REQ-042 Implemented (SPEC-006, both phases released as `release-2026-12-14.10`, deployed to prod); SPEC-006 Implemented, plan rows Released.
 - 2026-12-14T23:40:00.000Z SPEC-003-PHASE-03: view, override and rescan cue points built (REQ-039): `GET`/`PUT /v1/admin/media-items/{media_item_id}/cue-points`, `POST …/cue-scans`, the console's Cue points page linked from each Content item; `test_cue_admin.py` enabled (corrected to the built console: Content items are a list, the filter sits under Filters, its first option is Any; the list key is `media_items`) and linked. Status stays Proposed until the phase is released.
 - 2026-12-14T21:55:00.000Z SPEC-003-PHASE-02: "Move breaks to cue points" built (REQ-031 revision 3): `anjtv-build --move-breaks`, `POST /v1/admin/rebuilds` `"mode": "cues"` and the Sync page button; `test_move_breaks.py` enabled and linked.

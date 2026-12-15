@@ -90,7 +90,10 @@ class LivePlayer(
         DebugState["subtitles_enabled"] = on.toString()
     }
 
-    val queuedKeys: List<String> get() = (0 until player.mediaItemCount).map { player.getMediaItemAt(it).mediaId }
+    /** Queued clips from the one playing now on. */
+    val queuedClips: List<Clip>
+        get() = (player.currentMediaItemIndex until player.mediaItemCount)
+            .mapNotNull { clips[player.getMediaItemAt(it).mediaId] }
 
     /** Replace the queue and start playing from the live position. */
     fun tune(fresh: List<Clip>) {
@@ -100,7 +103,21 @@ class LivePlayer(
         player.play()
     }
 
-    fun append(fresh: List<Clip>) = player.addMediaItems(fresh.map(::item))
+    /** Brings the queue in line with a refreshed schedule, so moved breaks play where they now are (REQ-017). */
+    fun apply(change: QueueChange) {
+        when (change) {
+            QueueChange.None -> Unit
+            is QueueChange.Retune -> tune(change.clips)
+            is QueueChange.Replace -> {
+                val from = player.currentMediaItemIndex + change.from
+                if (from < player.mediaItemCount) {
+                    (from until player.mediaItemCount).forEach { clips.remove(player.getMediaItemAt(it).mediaId) }
+                    player.removeMediaItems(from, player.mediaItemCount)
+                }
+                player.addMediaItems(change.clips.map(::item))
+            }
+        }
+    }
 
     /** Position in the file that is playing now, for the debug state (REQ-017 acceptance test). */
     fun filePositionMs(): Long? {
