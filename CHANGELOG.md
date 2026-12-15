@@ -2,6 +2,15 @@
 
 Newest first. One entry per released phase.
 
+## SPEC-003-PHASE-04: Fades in every file, scan status, and breaks at the end (2026-12-15)
+- Every cue-point scan now finds the file's fades (black with silence) and reads its chapter markers, even in files with chapters, and stores both (migration `0093_cue_fades.sql`). Cue points are still the chapters when usable, else the fades, so `even` channels pick the same times.
+- Rows scanned before this release count as **not scanned**: they show no cue points and get no breaks inside the episode until the nightly scan (or Scan now) rescans them, soonest airing first.
+- An episode with no cue points, or not scanned, on any channel, now plays without a break, and all its break time comes after it. When it gains cue points, that end break is split at them, with the same clips in order.
+- Breaks now move by themselves after every build and `--extend`, after each scan or rescan, and after an override is saved. The console's Move breaks still runs it for everything.
+- Console: each Content item shows **Scanned** or **Unscanned**, Filters gains **Scan** (All, Scanned, Unscanned), and the Cue points option reads "None or not scanned (breaks at end)". The Cue points page lists the **Fades** and **Chapters** found and marks fades on the bar; an unscanned item shows **Not scanned** with **Scan now**.
+- API: `scan_status` in `GET /v1/admin/media-items` (filter `scan_status=scanned|not_scanned`) and in `GET …/cue-points`, which also gains `fade_times_ms` and `chapter_times_ms`.
+- Deploy the server (the migration runs on start). Until the nightly scan catches up, older episodes play with their breaks at the end.
+
 ## Fix: the TV picks up moved breaks (2026-12-15)
 - The TV app now checks the schedule every 30 seconds, and whenever its queue runs low. Queued segments that changed on the server (breaks moved to cue points, a program re-cut) are replaced before they play. If the segment playing now changed, the TV retunes at the live position.
 - Before, a refresh only added segments with new start times. A program's breaks moved after the TV had queued it still played at the old places: a mid-scene break, then the new break as well.
