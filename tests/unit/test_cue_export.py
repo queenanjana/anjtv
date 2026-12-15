@@ -93,3 +93,11 @@ def test_a_sandbox_build_reads_the_live_cue_points(library, tmp_path, monkeypatc
 @pytest.mark.req("REQ-031")
 def test_no_database_yet_gives_no_points(tmp_path):
     assert fs42_export.export(str(tmp_path / "fs42.db"), tmp_path / "missing.db") == 0
+
+
+@pytest.mark.req("REQ-031", "REQ-038")
+def test_rows_from_before_revision_4_are_not_exported(library, tmp_path):
+    """SPEC-003 revision 4: an item that isn't scanned has no cue points for FS42."""
+    with db.transaction(library[0]) as connection:
+        connection.execute("UPDATE anjtv_cue_points SET fade_times_ms = NULL")
+    assert fs42_export.export(str(tmp_path / "fs42.db")) == 0

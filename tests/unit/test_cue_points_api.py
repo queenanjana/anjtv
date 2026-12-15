@@ -61,6 +61,19 @@ def test_view_shows_times_source_override_and_scan_state(client):
 
 
 @pytest.mark.req("REQ-039")
+def test_view_lists_fades_and_chapters(client):
+    """SPEC-003 revision 4: scan status, fades and chapters; an old row shows as not scanned."""
+    body = client.get(_url()).json()
+    assert body["scan_status"] == "scanned"
+    assert body["fade_times_ms"] == [] and body["chapter_times_ms"] == []
+    with db.transaction() as connection:
+        connection.execute("UPDATE anjtv_cue_points SET fade_times_ms = NULL")
+    old = client.get(_url()).json()
+    assert old["scan_status"] == "not_scanned" and old["source"] == "not_scanned"
+    assert old["cue_times_ms"] == [] and old["scanned_at"] is None
+
+
+@pytest.mark.req("REQ-039")
 def test_unscanned_and_unknown_items(client):
     body = client.get(_url(2)).json()
     assert (body["source"], body["cue_times_ms"], body["scanned_at"]) == (

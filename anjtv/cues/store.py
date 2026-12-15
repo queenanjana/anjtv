@@ -16,6 +16,9 @@ from anjtv.timeutil import utc_now, utc_stamp
 
 SOURCES = ("chapters", "black_silence", "manual", "none")
 NOT_SCANNED = "not_scanned"
+SCANNED = "scanned"
+# A row that counts as scanned (SPEC-003 revision 4), for queries on anjtv_cue_points.
+SCANNED_SQL = "(fade_times_ms IS NOT NULL OR admin_override = 1)"
 
 
 @dataclass(frozen=True)

@@ -43,7 +43,8 @@ def load(source_db: Path) -> dict[str, list[int]]:
         rows = connection.execute(
             "SELECT m.local_path, c.cue_times_ms FROM anjtv_cue_points c"
             " JOIN anjtv_media_items m USING (media_item_id)"
-            f" WHERE c.source IN ({', '.join('?' * len(PLACED))})",
+            f" WHERE c.source IN ({', '.join('?' * len(PLACED))})"
+            " AND (c.fade_times_ms IS NOT NULL OR c.admin_override = 1)",
             PLACED,
         ).fetchall()
     points: dict[str, list[int]] = {}

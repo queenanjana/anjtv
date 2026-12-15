@@ -1,8 +1,9 @@
 """`GET /v1/admin/media-items` (admin key): search and filter synced media, paged (REQ-029).
 
 Filters: `query` (title or show), `show`, `year`, `collection`, `genre`, `category`,
-`channel_number` (the items that channel's rules select) and `cue_source` (one or more of
-`chapters`, `black_silence`, `manual`, `none`, `not_scanned`, comma-separated; REQ-038). `page` counts from 1; `page_size`
+`channel_number` (the items that channel's rules select), `cue_source` (one or more of
+`chapters`, `black_silence`, `manual`, `none`, `not_scanned`, comma-separated; REQ-038) and
+`scan_status` (`scanned` or `not_scanned`; SPEC-003 revision 4). `page` counts from 1; `page_size`
 defaults to 50, at most 200.
 """
 
@@ -51,6 +52,18 @@ def _cue_sources(raw: str | None) -> frozenset[str]:
     return wanted
 
 
+def _scan_status(raw: str | None) -> str | None:
+    if not raw:
+        return None
+    if raw not in media_search.SCAN_STATUSES:
+        raise ProblemError(
+            422,
+            "Unknown scan status",
+            f"scan_status must be one of {', '.join(media_search.SCAN_STATUSES)}; got {raw}",
+        )
+    return raw
+
+
 @router.get("/media-items")
 def list_media_items(
     query: str | None = None,
@@ -61,6 +74,7 @@ def list_media_items(
     category: str | None = None,
     channel_number: int | None = None,
     cue_source: str | None = None,
+    scan_status: str | None = None,
     page: int = Query(1, ge=1),
     page_size: int = Query(50, ge=1, le=200),
 ) -> dict[str, Any]:
@@ -77,5 +91,6 @@ def list_media_items(
             category=category or None,
             channel=channel,
             cue_sources=_cue_sources(cue_source),
+            scan_status=_scan_status(scan_status),
         )
         return media_search.search(connection, filters, page, page_size)
