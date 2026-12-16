@@ -3,7 +3,7 @@
 #   asserted evenly spaced breaks for a file with no cue points; it would fail because revision 4
 #   changes REQ-031 to put all of such a file's break time after the episode; renamed
 #   test_req031_no_cue_points_breaks_at_end, now asserts no cut and one break at the end.
-#   Pending until SPEC-003 revision 4 is built. Approved by: pending (SPEC-003 revision 4 PR).
+#   Enabled by SPEC-003-UC-015-T02. Approved by: 223433117+queenanjana@users.noreply.github.com (chat).
 """[REQ-031][SPEC-003] Commercial breaks at natural cue points.
 
 Each test builds a channel whose only content is one generated clip, then reads the program
@@ -62,7 +62,6 @@ def test_req031_extra_cue_points_chosen_by_time(api, cue_items, scan, single_ite
 
 
 @pytest.mark.req("REQ-031")
-@pytest.mark.pending
 def test_req031_no_cue_points_breaks_at_end(api, cue_items, scan, single_item_channel):
     """[REQ-031][SPEC-003] A file with no cue points plays without a break, then all break time at the end."""
     from tests.acceptance.cue_points.conftest import airing

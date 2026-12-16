@@ -22,6 +22,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from anjtv import cli_support, db
+from anjtv.channels import move_breaks
 from anjtv.cues import budget, detect, order, store
 
 EXIT_BUSY = 3
@@ -85,10 +86,13 @@ def _items_in_scan_order() -> list[tuple[int, str]]:
 
 
 def needs_scan(saved: store.CuePoints | None, stamp: store.FileStamp) -> bool:
-    """No row yet, or the file's size or modified time changed since the last scan."""
+    """Not scanned (no row, or a row from before revision 4), or the file's size or modified
+    time changed since the last scan. An admin override is never rescanned."""
     if saved is None:
         return True
-    return not saved.admin_override and saved.stamp != stamp
+    if saved.admin_override:
+        return False
+    return not saved.scanned or saved.stamp != stamp
 
 
 def scan_one(media_item_id: int, path: str, summary: Summary) -> None:
@@ -101,8 +105,17 @@ def scan_one(media_item_id: int, path: str, summary: Summary) -> None:
         return
     with db.transaction() as connection:
         store.save_scan(
-            connection, media_item_id, result.source, result.cue_times_ms, stamp
+            connection,
+            media_item_id,
+            result.source,
+            result.cue_times_ms,
+            stamp,
+            result.fade_times_ms,
+            result.chapter_times_ms,
         )
+    move_breaks.move_upcoming(
+        db.db_path(), [path]
+    )  # REQ-031: its upcoming breaks follow
     summary.scanned += 1
     summary.items.append(
         {

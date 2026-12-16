@@ -1,10 +1,13 @@
 """One media item's cue points in the admin API (REQ-039, SPEC-003).
 
-- `GET /v1/admin/media-items/{media_item_id}/cue-points`: times, source, admin override, scan
-  time and whether the file changed since (its size or modified time differs).
+- `GET /v1/admin/media-items/{media_item_id}/cue-points`: scan status, times, source, admin
+  override, scan time, whether the file changed since (its size or modified time differs), and the
+  fades and chapter markers the scan found. An item not scanned (no row, or a row from before
+  SPEC-003 revision 4) has no times at all.
 - `PUT …/cue-points` with `cue_times_ms`: save the times as an admin override (source `manual`).
   They must be whole milliseconds, strictly increasing and inside the file (0 < t < duration).
 - `POST …/cue-scans`: clear the override and scan the file now; 409 while another scan runs.
+After a save or a scan, the item's programs that haven't started move their breaks (REQ-031).
 """
 
 from __future__ import annotations
@@ -18,6 +21,7 @@ from fastapi import APIRouter, Body, Depends
 from anjtv import db
 from anjtv.api.auth import require_admin_key
 from anjtv.api.problems import ProblemError
+from anjtv.channels import move_breaks
 from anjtv.cues import detect, scan, store
 
 router = APIRouter(prefix="/v1/admin", dependencies=[Depends(require_admin_key)])
@@ -45,7 +49,8 @@ def _stamp(path: str) -> store.FileStamp:
 
 
 def _view(connection: sqlite3.Connection, item: sqlite3.Row) -> dict[str, Any]:
-    saved = store.get(connection, item["media_item_id"])
+    found = store.get(connection, item["media_item_id"])
+    saved = found if found is not None and found.scanned else None
     return {
         "media_item_id": item["media_item_id"],
         "title": item["title"],
@@ -54,8 +59,11 @@ def _view(connection: sqlite3.Connection, item: sqlite3.Row) -> dict[str, Any]:
         "episode_number": item["episode_number"],
         "year": item["year"],
         "duration_ms": item["duration_ms"],
+        "scan_status": store.SCANNED if saved else store.NOT_SCANNED,
         "source": saved.source if saved else store.NOT_SCANNED,
         "cue_times_ms": list(saved.cue_times_ms) if saved else [],
+        "fade_times_ms": list(saved.fade_times_ms or ()) if saved else [],
+        "chapter_times_ms": list(saved.chapter_times_ms or ()) if saved else [],
         "admin_override": bool(saved and saved.admin_override),
         "scanned_at": saved.scanned_at if saved else None,
         "file_changed": bool(saved and saved.stamp != _stamp(item["local_path"])),
@@ -110,6 +118,8 @@ def put_cue_points(
     stamp = _stamp(item["local_path"])
     with db.transaction() as connection:
         store.save_override(connection, media_item_id, times, stamp)
+    move_breaks.move_upcoming(db.db_path(), [item["local_path"]])  # REQ-031
+    with db.connect() as connection:
         return _view(connection, item)
 
 
@@ -132,6 +142,14 @@ def rescan(media_item_id: int) -> dict[str, Any]:
         with db.transaction() as connection:
             store.clear_override(connection, media_item_id)
             store.save_scan(
-                connection, media_item_id, result.source, result.cue_times_ms, stamp
+                connection,
+                media_item_id,
+                result.source,
+                result.cue_times_ms,
+                stamp,
+                result.fade_times_ms,
+                result.chapter_times_ms,
             )
+        move_breaks.move_upcoming(db.db_path(), [item["local_path"]])  # REQ-031
+        with db.connect() as connection:
             return _view(connection, item)

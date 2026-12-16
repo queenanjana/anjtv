@@ -15,6 +15,7 @@ from anjtv.cues import store as cue_store
 from anjtv.plex import media_items, rules
 
 CUE_SOURCES = (*cue_store.SOURCES, cue_store.NOT_SCANNED)
+SCAN_STATUSES = (cue_store.SCANNED, cue_store.NOT_SCANNED)
 
 
 @dataclass(frozen=True)
@@ -27,6 +28,7 @@ class Filters:
     category: str | None = None
     channel: Channel | None = None  # items the channel's rules select
     cue_sources: frozenset[str] = frozenset()  # any of CUE_SOURCES (REQ-038)
+    scan_status: str | None = None  # one of SCAN_STATUSES (SPEC-003 revision 4)
 
 
 def _has(values: tuple[str, ...], wanted: str) -> bool:
@@ -55,6 +57,7 @@ def _keep(item: media_items.MediaItem, f: Filters) -> bool:
 def as_dict(
     media_item_id: int, item: media_items.MediaItem, cue_source: str
 ) -> dict[str, Any]:
+    scanned = cue_source != cue_store.NOT_SCANNED
     return {
         "media_item_id": media_item_id,
         **item.summary_dict(),
@@ -65,7 +68,15 @@ def as_dict(
         "labels": list(item.labels),
         "categories": list(item.categories),
         "cue_source": cue_source,
+        "scan_status": cue_store.SCANNED if scanned else cue_store.NOT_SCANNED,
     }
+
+
+def _status_matches(cue_source: str, wanted: str | None) -> bool:
+    if wanted is None:
+        return True
+    scanned = cue_source != cue_store.NOT_SCANNED
+    return scanned == (wanted == cue_store.SCANNED)
 
 
 def search(
@@ -78,7 +89,10 @@ def search(
         )
     )
     cues = dict(
-        connection.execute("SELECT media_item_id, source FROM anjtv_cue_points")
+        connection.execute(
+            "SELECT media_item_id, source FROM anjtv_cue_points"
+            f" WHERE {cue_store.SCANNED_SQL}"
+        )
     )
 
     def cue_source(item: media_items.MediaItem) -> str:
@@ -89,6 +103,7 @@ def search(
         for i in media_items.load_all(connection)
         if _keep(i, filters)
         and (not filters.cue_sources or cue_source(i) in filters.cue_sources)
+        and _status_matches(cue_source(i), filters.scan_status)
     ]
     start = (page - 1) * page_size
     return {

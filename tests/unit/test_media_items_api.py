@@ -167,3 +167,27 @@ def test_unknown_cue_source_is_rejected(client):
     response = client.get("/v1/admin/media-items", params={"cue_source": "guess"})
     assert response.status_code == 422
     assert response.headers["content-type"].startswith("application/problem+json")
+
+
+@pytest.mark.req("REQ-038", "REQ-039")
+def test_scan_status_shown_and_filtered(client):
+    """SPEC-003 revision 4: scan_status per item and its filter; old rows count as not scanned."""
+    _cue(client, "Pilot", "chapters")
+    _cue(client, "Elf", "none")
+    with db.connect() as connection:
+        connection.execute(
+            "UPDATE anjtv_cue_points SET fade_times_ms = NULL WHERE media_item_id ="
+            " (SELECT media_item_id FROM anjtv_media_items WHERE title = 'Elf')"
+        )
+    items = client.get("/v1/admin/media-items").json()["media_items"]
+    status = {i["title"]: (i["scan_status"], i["cue_source"]) for i in items}
+    assert status["Pilot"] == ("scanned", "chapters")
+    assert status["Elf"] == ("not_scanned", "not_scanned")
+    assert _titles(client, scan_status="scanned") == ["Pilot"]
+    assert set(_titles(client, scan_status="not_scanned")) == {
+        "Naked Time",
+        "Elf",
+        "Heat",
+    }
+    response = client.get("/v1/admin/media-items", params={"scan_status": "maybe"})
+    assert response.status_code == 422

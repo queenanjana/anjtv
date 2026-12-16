@@ -1,4 +1,7 @@
-"""[REQ-031] Move breaks to cue points in the built schedule, keeping every program's times."""
+"""[REQ-031] Move breaks to cue points in the built schedule, keeping every program's times.
+
+SPEC-003 revision 4: clips are pooled and dealt out by target length; no cue points, all at the end.
+"""
 
 import datetime
 import json
@@ -52,6 +55,17 @@ def _cuts(plan):
     return [e["skip"] for e in plan if e["content_type"] == "feature"][1:]
 
 
+def _breaks(plan):
+    """Clip names of each break after a piece of the file, the last one after the file ends."""
+    groups: list[list[str]] = []
+    for e in plan:
+        if e["content_type"] == "feature":
+            groups.append([])
+        elif groups:
+            groups[-1].append(e["path"].rsplit("/", 1)[1].removesuffix(".mp4"))
+    return groups
+
+
 def _length(plan):
     return sum(e["duration"] for e in plan)
 
@@ -66,7 +80,8 @@ def test_breaks_move_to_cue_points_with_the_same_clips_and_length():
         e["path"] for e in plan if e["content_type"] != "feature"
     ]
     assert _length(new) == pytest.approx(_length(plan))
-    assert new[-1]["path"].endswith("end.mp4")
+    # 240 s spare in two breaks: 120 s each, as FS42 shares it
+    assert _breaks(new) == [["a", "b"], ["c", "end"], []]
 
 
 @pytest.mark.req("REQ-031")
@@ -91,18 +106,47 @@ def test_fewer_cue_points_join_breaks_into_longer_ones():
     new = move_breaks.recut(plan, [700_000])
     assert new is not None
     assert _cuts(new) == [700.0]
-    breaks = [
-        e["path"].rsplit("/", 1)[1] for e in new if e["content_type"] != "feature"
-    ]
-    assert breaks == ["a.mp4", "b.mp4", "c.mp4"]
+    assert _breaks(new) == [["a", "b", "c"], []]
     assert _length(new) == pytest.approx(_length(plan))
 
 
 @pytest.mark.req("REQ-031")
+def test_no_cue_points_put_every_break_after_the_episode():
+    """SPEC-003 revision 4: one piece, then every clip in order."""
+    new = move_breaks.recut(_even_plan(), [])
+    assert new is not None
+    assert _cuts(new) == [] and _breaks(new) == [["a", "b", "c", "end"]]
+    assert new[0] == {**_feature(0, 1500), "skip": 0, "duration": 1500}
+    assert _length(new) == pytest.approx(_length(_even_plan()))
+
+
+@pytest.mark.req("REQ-031")
+def test_an_end_break_is_split_at_cue_points():
+    """SPEC-003 revision 4: a block with all its breaks at the end gains cue points."""
+    plan = [_ad("open"), _feature(0, 1500), _ad("a"), _ad("b"), _ad("c"), _ad("end")]
+    new = move_breaks.recut(plan, [420_000, 1_100_000])
+    assert new is not None
+    assert new[0]["path"].endswith("open.mp4")  # bumps before the episode stay
+    assert _cuts(new) == [420.0, 1100.0]
+    assert _breaks(new) == [["a", "b"], ["c", "end"], []]
+
+
+@pytest.mark.req("REQ-031")
+def test_breaks_run_out_of_clips():
+    """A long clip fills more than one target: the breaks with nothing left are dropped."""
+    plan = [_feature(0, 1500), _ad("long", 240)]
+    new = move_breaks.recut(plan, [420_000, 1_100_000])
+    assert new is not None
+    assert _cuts(new) == [420.0] and _breaks(new) == [["long"], []]
+
+
+@pytest.mark.req("REQ-031")
 def test_nothing_to_change():
-    assert move_breaks.recut(_even_plan(), []) is None
-    assert move_breaks.recut(_even_plan(), [500_000, 1_000_000]) is None
-    assert move_breaks.recut([_feature(0, 1500), _ad("a")], [700_000]) is None
+    moved = move_breaks.recut(_even_plan(), [500_000, 1_000_000])
+    assert moved is not None and _cuts(moved) == [500, 1000]  # only regrouped
+    assert move_breaks.recut(moved, [500_000, 1_000_000]) is None
+    assert move_breaks.recut([_feature(0, 1500), _ad("a")], []) is None
+    assert move_breaks.recut([_feature(0, 1500)], [700_000]) is None
     clips = [_feature(0, 300, "/c/1.mkv"), _ad("a"), _feature(0, 300, "/c/2.mkv")]
     assert move_breaks.recut(clips, [100_000]) is None
 
@@ -149,7 +193,26 @@ def test_only_programs_not_yet_started_move(tmp_path):
 
 
 @pytest.mark.req("REQ-031")
-def test_items_without_cue_points_stay(tmp_path):
+def test_items_without_cue_points_get_their_breaks_at_the_end(tmp_path):
     path = _db(tmp_path, [(NOW + datetime.timedelta(hours=1), _even_plan())])
-    assert move_breaks.move_breaks(path, {}, NOW) == {"Star Trek": 0}
+    assert move_breaks.move_breaks(path, {}, NOW) == {"Star Trek": 1}
+    assert _breaks(_plans(path)[0]) == [["a", "b", "c", "end"]]
+
+
+@pytest.mark.req("REQ-031")
+def test_only_the_given_files_move(tmp_path):
+    """SPEC-003 revision 4: after a scan or an override, only that item's programs move."""
+    later = NOW + datetime.timedelta(minutes=20)
+    path = _db(tmp_path, [(later, _even_plan())])
+    cues = {os.path.realpath(EPISODE): [420_000, 1_100_000]}
+    assert move_breaks.move_breaks(path, cues, NOW, {"/other.mkv"}) == {"Star Trek": 0}
     assert _plans(path) == [_even_plan()]
+    moved = move_breaks.move_breaks(path, cues, NOW, {os.path.realpath(EPISODE)})
+    assert moved == {"Star Trek": 1}
+
+
+@pytest.mark.req("REQ-031")
+def test_automatic_move_without_a_schedule_does_nothing(tmp_path):
+    path = tmp_path / "anjtv.db"
+    sqlite3.connect(path).close()
+    assert move_breaks.move_upcoming(path, ["/media/e1.mkv"]) == {}

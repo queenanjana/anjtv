@@ -8,6 +8,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from anjtv import api, db
+from anjtv.channels import move_breaks
 from anjtv.cues import detect, store
 
 KEY = "unit-admin-key-c9a1"
@@ -58,6 +59,19 @@ def test_view_shows_times_source_override_and_scan_state(client):
     assert body["source"] == "chapters" and body["cue_times_ms"] == [432_000, 816_000]
     assert body["admin_override"] is False and body["file_changed"] is False
     assert body["scanned_at"].endswith("Z") and body["duration_ms"] == 1_320_000
+
+
+@pytest.mark.req("REQ-039")
+def test_view_lists_fades_and_chapters(client):
+    """SPEC-003 revision 4: scan status, fades and chapters; an old row shows as not scanned."""
+    body = client.get(_url()).json()
+    assert body["scan_status"] == "scanned"
+    assert body["fade_times_ms"] == [] and body["chapter_times_ms"] == []
+    with db.transaction() as connection:
+        connection.execute("UPDATE anjtv_cue_points SET fade_times_ms = NULL")
+    old = client.get(_url()).json()
+    assert old["scan_status"] == "not_scanned" and old["source"] == "not_scanned"
+    assert old["cue_times_ms"] == [] and old["scanned_at"] is None
 
 
 @pytest.mark.req("REQ-039")
@@ -130,3 +144,15 @@ def test_rescan_waits_for_no_one_while_another_scan_runs(client, tmp_path):
         response = client.post(_url(suffix="cue-scans"))
     assert response.status_code == 409
     assert client.get(_url()).json()["admin_override"] is True
+
+
+@pytest.mark.req("REQ-031", "REQ-039")
+def test_saving_or_rescanning_moves_the_items_breaks(client, episode, monkeypatch):
+    """SPEC-003 revision 4: an override or a rescan moves that item's upcoming breaks."""
+    moved = []
+    monkeypatch.setattr(
+        move_breaks, "move_upcoming", lambda db_path, paths: moved.append(paths)
+    )
+    assert client.put(_url(), json={"cue_times_ms": [300_000]}).status_code == 200
+    assert client.post(_url(suffix="cue-scans")).status_code == 200
+    assert moved == [[str(episode)], [str(episode)]]

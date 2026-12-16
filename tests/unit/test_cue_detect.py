@@ -66,13 +66,14 @@ def test_probe_without_duration_is_an_error():
 
 
 @pytest.mark.req("REQ-038")
-def test_chapters_win_over_black_frames(monkeypatch):
+def test_chapters_win_but_fades_are_found_too(monkeypatch):
+    """SPEC-003 revision 4: a file with chapters still gets the fade pass."""
     info = detect.Probe(1320.0, (0.0, 264.0, 528.0), True)
     monkeypatch.setattr(detect, "probe", lambda path: info)
-    monkeypatch.setattr(
-        detect, "scan_black_silence", lambda path, i: pytest.fail("not needed")
+    monkeypatch.setattr(detect, "scan_black_silence", lambda path, i: [30.0, 400.5])
+    assert detect.detect("x.mp4") == detect.Result(
+        "chapters", [264_000, 528_000], [400_500], [264_000, 528_000]
     )
-    assert detect.detect("x.mp4") == detect.Result("chapters", [264_000, 528_000])
 
 
 @pytest.mark.req("REQ-038")
@@ -82,9 +83,11 @@ def test_falls_back_to_black_silence_then_none(monkeypatch):
     )  # the only chapter is too near the end
     monkeypatch.setattr(detect, "probe", lambda path: info)
     monkeypatch.setattr(detect, "scan_black_silence", lambda path, i: [400.5])
-    assert detect.detect("x.mp4") == detect.Result("black_silence", [400_500])
+    assert detect.detect("x.mp4") == detect.Result(
+        "black_silence", [400_500], [400_500], []
+    )
     monkeypatch.setattr(detect, "scan_black_silence", lambda path, i: [])
-    assert detect.detect("x.mp4") == detect.Result("none", [])
+    assert detect.detect("x.mp4") == detect.Result("none", [], [], [])
 
 
 @pytest.mark.req("REQ-038")

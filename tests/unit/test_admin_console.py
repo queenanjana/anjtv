@@ -155,7 +155,7 @@ def test_content_page_shows_and_filters_cue_sources(client):
     client.post("/admin/session", json={"admin_key": KEY})
     script = client.get("/admin/static/content.js").text
     assert '"Cue points"' in script and "cue_source" in script
-    assert '"None or not scanned (even spacing)"' in script
+    assert '"None or not scanned (breaks at end)"' in script
     assert '"none,not_scanned"' in script
     for label in ('"Chapters"', '"Black + silence"', '"Manual"', '"Not scanned"'):
         assert label in script
@@ -197,3 +197,29 @@ def test_cue_points_page_edits_and_rescans(client):
         "/admin/cue-points?media_item_id="
         in client.get("/admin/static/content.js").text
     )
+
+
+@pytest.mark.req("REQ-039", "REQ-038")
+def test_content_page_shows_and_filters_scan_status(client):
+    """SPEC-003 revision 4: Scanned / Unscanned badge and the Scan filter."""
+    client.post("/admin/session", json={"admin_key": KEY})
+    script = client.get("/admin/static/content.js").text
+    assert "scan_status" in script and '"Scan"' in script
+    for label in ('"All"', '"Scanned"', '"Unscanned"', '"not_scanned"'):
+        assert label in script
+
+
+@pytest.mark.req("REQ-039")
+def test_cue_points_page_lists_fades_and_chapters_or_not_scanned(client):
+    """SPEC-003 revision 4: found fades and chapters, or Not scanned with Scan now."""
+    client.post("/admin/session", json={"admin_key": KEY})
+    script = client.get("/admin/static/cue-points.js").text
+    for text in (
+        '"Fades"',
+        '"Chapters"',
+        "fade_times_ms",
+        "chapter_times_ms",
+        '"Not scanned"',
+        '"Scan now"',
+    ):
+        assert text in script

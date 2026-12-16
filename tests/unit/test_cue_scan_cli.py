@@ -6,6 +6,7 @@ import os
 import pytest
 
 from anjtv import db
+from anjtv.channels import move_breaks
 from anjtv.cues import budget, detect, order, scan, store
 
 
@@ -71,6 +72,19 @@ def test_changed_scan_skips_unchanged_and_rescans_replaced(library, capsys):
     files[2].write_bytes(b"replaced and longer")
     code, summary = _run(capsys, "--all-changed")
     assert code == 0 and summary["scanned"] == 1 and calls[-1] == str(files[2])
+
+
+@pytest.mark.req("REQ-038")
+def test_row_from_before_revision_4_is_scanned_again(library, capsys):
+    """SPEC-003 revision 4: a row with no fade list counts as not scanned."""
+    files, calls = library
+    _run(capsys, "--all-changed")
+    with db.transaction() as connection:
+        connection.execute(
+            "UPDATE anjtv_cue_points SET fade_times_ms = NULL WHERE media_item_id = 1"
+        )
+    _run(capsys, "--all-changed")
+    assert len(calls) == 3 and calls[-1] == str(files[1])
 
 
 @pytest.mark.req("REQ-038")
@@ -146,3 +160,15 @@ def test_changed_run_scans_scheduled_items_first(library, capsys, monkeypatch):
     )
     code, _ = _run(capsys, "--all-changed")
     assert code == 0 and calls == [str(files[2]), str(files[1])]
+
+
+@pytest.mark.req("REQ-031", "REQ-038")
+def test_a_scan_moves_that_items_upcoming_breaks(library, capsys, monkeypatch):
+    """SPEC-003 revision 4: each stored scan moves the breaks of that file's programs."""
+    files, _ = library
+    moved = []
+    monkeypatch.setattr(
+        move_breaks, "move_upcoming", lambda db_path, paths: moved.append(paths)
+    )
+    _run(capsys, "--media-item-id", "1")
+    assert moved == [[str(files[1])]]

@@ -5,7 +5,7 @@ import pytest
 
 from tests.acceptance.cue_points.conftest import SHOW, SITCOM_CHAPTERS_S, SITCOM_FADES_S, close_to
 
-pytestmark = [pytest.mark.spec("SPEC-003"), pytest.mark.pending]
+pytestmark = [pytest.mark.spec("SPEC-003")]
 
 
 def _cue_points(admin, item):

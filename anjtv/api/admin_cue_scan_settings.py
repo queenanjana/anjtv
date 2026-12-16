@@ -23,7 +23,8 @@ router = APIRouter(prefix="/v1/admin", dependencies=[Depends(require_admin_key)]
 def _counts(connection: sqlite3.Connection) -> dict[str, int]:
     counts = dict.fromkeys((*store.SOURCES, store.NOT_SCANNED), 0)
     for source, n in connection.execute(
-        "SELECT source, COUNT(*) FROM anjtv_cue_points GROUP BY source"
+        "SELECT source, COUNT(*) FROM anjtv_cue_points"
+        f" WHERE {store.SCANNED_SQL} GROUP BY source"
     ):
         counts[source] = n
     total = connection.execute("SELECT COUNT(*) FROM anjtv_media_items").fetchone()[0]

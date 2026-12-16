@@ -73,3 +73,27 @@ def test_file_stamp_reads_size_and_utc_mtime(tmp_path):
     path.write_bytes(b"12345")
     stamp = store.FileStamp.of(str(path))
     assert stamp.size == 5 and stamp.mtime.endswith("Z") and "T" in stamp.mtime
+
+
+@pytest.mark.req("REQ-038")
+def test_fades_and_chapters_are_stored(connection):
+    """SPEC-003 revision 4: both lists are kept, and the row counts as scanned."""
+    store.save_scan(connection, 7, "chapters", [300_000], STAMP, [120_000], [300_000])
+    saved = store.get(connection, 7)
+    assert saved is not None and saved.scanned and saved.cue_source == "chapters"
+    assert saved.fade_times_ms == (120_000,) and saved.chapter_times_ms == (300_000,)
+
+
+@pytest.mark.req("REQ-038")
+def test_row_from_before_revision_4_is_not_scanned(connection):
+    store.save_scan(connection, 7, "chapters", [300_000], STAMP)
+    connection.execute(
+        "UPDATE anjtv_cue_points SET fade_times_ms = NULL WHERE media_item_id = 7"
+    )
+    saved = store.get(connection, 7)
+    assert saved is not None and not saved.scanned and saved.cue_source == "not_scanned"
+    connection.execute(
+        "UPDATE anjtv_cue_points SET admin_override = 1 WHERE media_item_id = 7"
+    )
+    overridden = store.get(connection, 7)
+    assert overridden is not None and overridden.scanned
